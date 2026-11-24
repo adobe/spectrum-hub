@@ -22,9 +22,11 @@ The first branch, `pg-tests`, starts at
 changes and tests, so extract only the relevant test changes rather than apply
 the entire refactor commit.
 
-Phases 1 and 2 and the snippet-state fix are locally committed. Phases 3 through
-8 are planned, not implemented on these rollout branches. Confirm the next
-branch base before continuing; this plan does not choose bases for later slices.
+Phases 1 and 2 and the snippet-state fix are locally committed. Phase 3 is
+implemented on `pg-shell`, based on `pg-runtime` at planning commit `b6e74236`.
+Its shell and coordinator remain unused by production parents. Nothing has
+been published. Phases 4 through 8 remain planned. Confirm the next branch base
+before continuing; this plan does not choose bases for later slices.
 
 ## Release boundaries
 
@@ -93,16 +95,36 @@ The user confirmed these snippet changes are not live yet. Do not retain inline
 script fallbacks for cached previews for this slice. The general compatibility
 requirements for the later runtime rollout still apply.
 
-### Phases 3 and 4: sandbox prerequisites without activation
+### Phase 3: unused shell and coordinator
 
 Use the [sandbox implementation plan](../plans/2026-11-24-playground-sandbox.md)
 for the detailed tasks. Its task numbers are not rollout phase numbers.
 
-In phase 3, authenticate the new shell's bootstrap before it imports an adapter
-or accepts updates. Keep adapter selection local and allow-listed. Prepare the
-frame-scoped message channel, one-time initialization, navigation invalidation,
-and teardown in the coordinator and shell. Do not postpone these protections
-until after the parent activates the new shell in phase 5.
+The new shell is `blocks/playground/preview/index.html`. Its bootstrap requires
+the parent window, exact deployment origin, registered frame ID, protocol
+version, and one transferred port before it imports an adapter. Adapter paths
+come from the shell's local implementation allow-list, not initialization URLs.
+The page coordinator is a factory with no import-time singleton or observer.
+It owns representation-aware resource caching, registration, queued typed
+updates, theme broadcasts, errors, and a 30-second startup deadline.
+
+Initialization is one-time. Subsequent iframe loads retire the connection
+instead of reinitializing a navigated document. Removal, explicit unregister,
+and teardown release registrations and ports. Retired callbacks cannot affect
+a replacement registration.
+
+The unit suites cover both endpoints and asynchronous lifecycle failures.
+`test/a11y/blocks/playground-shell.spec.js` exercises the real shell and
+coordinator with test adapters, including sibling/foreign-parent rejection,
+frame isolation, navigation, visible errors, axe, and the accessibility tree.
+This proves transport behavior, not real SWC/RSP/image loading or opaque-origin
+compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#unused-shared-shell-phase-3)
+documents the API and same-origin deployment assumption.
+
+Production parents, legacy frame URLs, routing, and manifest consumers are
+unchanged. No real adapter or sandbox is introduced in this phase.
+
+### Phase 4: unused adapters
 
 In phase 4, reuse `deps/swc/playground/snippet-state.js` for conversation-turn
 and response-status. The adapter owns observer setup and cleanup; do not create

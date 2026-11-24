@@ -208,6 +208,32 @@ checks; they do not replace them. AI is not active in this production baseline.
 Its real-package and nested-target checks belong to the adapter/activation
 stages of the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
+### Unused shared playground shell
+
+`blocks/playground-shell.spec.js` uses `fixtures/playground-shell.html` to
+register real iframe documents at `/blocks/playground/preview/index.html`.
+It imports the actual coordinator and leaves both endpoints' message handlers
+intact. This fixture is a protocol harness, not an EDS block fixture, so it
+does not run page decoration or import global site styles.
+
+Only the absent SWC adapter module and remote font stylesheet are replaced.
+The test adapter makes property values, types, themes, mount counts, and
+failures observable in the real frame. Raw-shell tests wait for readiness
+before sending bootstrap messages; a parsed loading status alone does not
+prove that the module's listener is installed.
+
+```bash
+npm run test:a11y -- test/a11y/blocks/playground-shell.spec.js
+```
+
+Coverage includes queued isolated updates, same-origin sibling and
+different-origin parent rejection, arbitrary adapter-URL rejection, duplicate
+initialization, navigation invalidation, visible errors, axe, and the shell's
+ARIA tree. The outside-origin case uses `127.0.0.1` for the parent and
+`localhost` for the shell. These tests do not activate the new parent path or
+prove real-package loading, deployed CORS/CSP, or sandbox isolation. Those
+remain separate adapter and activation gates.
+
 ## File structure
 
 | Path | Purpose |

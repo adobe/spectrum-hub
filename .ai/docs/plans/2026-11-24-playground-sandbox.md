@@ -14,8 +14,9 @@ Updated: November 24, 2026. Tracking ticket: SPDOCS-680.
 
 ## Status and scope
 
-Sandbox planning only. No sandbox is implemented on the rollout branches, and
-this plan does not authorize commits, branch changes, a rebase, or deployment.
+Sandbox activation remains planned. Phase 3 implements the unused connection
+prerequisites, not a sandbox. This plan does not authorize commits, branch
+changes, a rebase, or deployment.
 Use `test-driven-development` during implementation and
 `verification-before-completion` before claiming completion.
 
@@ -25,9 +26,12 @@ in phase 5 and RSP S2/AI activation in phase 6. Legacy cleanup moves to phase 8.
 Sandbox prerequisites belong in phases 3 and 4, not a second preview system.
 
 Current local checkpoints are `pg-tests` at `8c6b284d` and `pg-runtime` at
-`7df51138`. The latter includes phase 2 (`c333739c`) and the separate SWC
-snippet-state fix (`7df51138`). Neither the new shell nor sandboxing is active
-on these branches. Confirm later branch bases before implementation.
+`b6e74236`. The latter includes phase 2 (`c333739c`), the separate SWC
+snippet-state fix (`7df51138`), and planning updates. Phase 3 on `pg-shell`
+starts from `b6e74236` and adds the coordinator (`0ce83342`), authenticated shell
+(`c1fe483f`), and real-frame coverage and lifecycle hardening (`37eac0db`).
+Neither the new shell nor sandboxing is active in production. Confirm later
+branch bases before implementation.
 
 The preserved implementation source is `refactor-playground` at
 `26ea9c7821026e54ba611008684b40dc8be70cfa`. Its coordinator plan is
@@ -38,9 +42,9 @@ The current legacy helper, `deps/shared/playground/prop-listener.js`, already
 checks the parent window and same origin for markup and property updates.
 Preserve that protection until its replacement is exercised in the new shell.
 The preserved source shell instead accepts an adapter URL from `preview-init`
-without the equivalent sender/origin checks. Correct that during phase 3,
-before any parent activates the new shell. Moving files does not transfer
-the legacy protection.
+without the equivalent sender/origin checks. Phase 3 does not carry that
+behavior forward: the new shell authenticates its parent and selects adapters
+locally. Moving files alone would not have transferred the legacy protection.
 
 Conversation-turn and response-status already share state transformations in
 `deps/swc/playground/snippet-state.js`. Their preview wiring and script-free,
@@ -93,13 +97,16 @@ Use the refactored equivalents rather than building a second preview system:
 | --- | --- |
 | `blocks/playground/playground.js` | Create the iframe with the selected sandbox permissions. Keep controls, code disclosure, and ordinary site navigation outside it. |
 | `blocks/playground/playground-coordinator.js` | Own frame registration, initialization, message-channel ports, navigation/teardown cleanup, errors, and any approved link action. |
-| `blocks/playground/preview/index.html` | Authenticate bootstrap, select an approved adapter, and receive initialization once. |
+| `blocks/playground/preview/index.html` | Provide the unused shell document, accessible mounts, and bootstrap module. |
+| `blocks/playground/preview/preview-shell.js` | Authenticate bootstrap, select an approved adapter, and receive initialization once. |
+| `blocks/playground/preview/protocol.js` | Own the protocol version, implementation-to-adapter allow-list, and message validation. |
 | `deps/swc/playground/swc-preview.js` | Mount SWC, invoke the existing snippet-state helper after definition, and disconnect observers on teardown. |
 | `deps/swc/playground/snippet-state.js` (existing) | Share conversation-turn and response-status transformations between preview and copied output. Keep observer ownership in the adapter. |
 | `deps/swc/playground/snippets/conversation-turn.html`, `response-status.html` | Preserve authored markup and script-free copied HTML matching the selected controls. |
 | `deps/rsp/playground/rsp-preview.js` | Preserve approved S2/AI imports, styles, overlays, and theme behavior under isolation. |
 | `blocks/playground/preview/image-preview.js` | Preserve native preview images without site-storage privileges. |
 | `test/blocks/playground-coordinator.test.js`, `preview-shell.test.js`, `swc-preview.test.js` | Focused protocol, adapter, and cleanup tests. |
+| `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
 | `test/a11y/blocks/playground-sandbox.spec.js` (new) | Real-browser isolation, loading, navigation, and allowed-behavior checks. |
 | `test/a11y/fixtures/playground-sandbox.html` (new) | Real-shell harness following existing fixture conventions. |
 | `deps/docs/PLAYGROUND-CONTRACT.md`, `deps/swc/README.md` | Document permissions, approved scripts, and deployment requirements. |
@@ -168,13 +175,14 @@ registry. This adapter work belongs in phase 4.
   transformations rather than creating a second behavior module. The adapter
   applies initial state, observes `type` and `status` changes where needed,
   and disconnects its observers through `destroy()`.
-- [ ] Verify phase 3 kept adapter selection local to the shell:
+- [x] Verify phase 3 kept adapter selection local to the shell:
 
   ```js
   const ADAPTERS = {
-    swc: '/deps/swc/playground/swc-preview.js',
-    rsp: '/deps/rsp/playground/rsp-preview.js',
-    image: '/blocks/playground/preview/image-preview.js',
+    swc: 'deps/swc/playground/swc-preview.js',
+    rsp: 'deps/rsp/playground/rsp-preview.js',
+    ios: 'blocks/playground/preview/image-preview.js',
+    android: 'blocks/playground/preview/image-preview.js',
   };
   ```
 
@@ -205,33 +213,40 @@ before phase 5 activation, then verify its opaque-origin behavior again in
 phase 7. Do not defer sender authentication or adapter restrictions until
 sandboxing is enabled.
 
-- [ ] Write failing tests for wrong parent windows, wrong parent origins,
+The phase 3 prerequisites below are implemented. The current contract requires
+parent and shell URLs to share an exact origin. Local browser tests exercise
+real same-origin frames and rejection of an outside-origin parent; deployed
+preview/production origins still need confirmation in Task 1. Opaque-origin
+bootstrap handling has unit coverage only. Tasks 2, 5, 6, and the remaining
+phase 7 evidence are not complete. No action commands have been approved.
+
+- [x] Write failing tests for wrong parent windows, wrong parent origins,
   another preview's frame ID, duplicate initialization, and frame navigation.
-- [ ] Before importing anything or applying updates, the shell must verify the
+- [x] Before importing anything or applying updates, the shell must verify the
   sender is `window.parent` and has the trusted parent origin established in
   Task 1. Do not take the trusted origin from an incoming message or arbitrary
   referrer. For strictly same-site hosting it can be derived from the shell's
   own document URL; an opaque effective origin does not erase that URL.
-- [ ] Resolve the requested implementation through the shell's local adapter
+- [x] Resolve the requested implementation through the shell's local adapter
   allow-list before importing it. Reject arbitrary adapter URLs from
   `preview-init`; the map shown in Task 3 is a phase 3 prerequisite.
-- [ ] Have the parent bind shell readiness to its registered
+- [x] Have the parent bind shell readiness to its registered
   `iframe.contentWindow` and expected frame ID. Origin `"null"` alone proves
   nothing. A frame ID routes messages; it is not a secret or authentication.
-- [ ] Transfer a `MessageChannel` port once to the authenticated shell. Use the
+- [x] Transfer a `MessageChannel` port once to the authenticated shell. Use the
   port for initialization, properties, themes, errors, and approved actions.
   A parent-to-opaque-frame transfer requires target origin `"*"`; narrowly
   confine that exception to the registered frame bootstrap.
-- [ ] Accept initialization once, validate message shapes, reject unknown
+- [x] Accept initialization once, validate message shapes, reject unknown
   commands, and never expose generic fetch, evaluation, storage, or navigation
   operations through the parent.
-- [ ] Close ports and disconnect observers on teardown. Treat an unexpected
+- [x] Close ports and disconnect observers on teardown. Treat an unexpected
   iframe document load as a new document, invalidate the old session, and do
   not automatically resend initialization to a navigated document.
-- [ ] Ensure rejected initialization is observable through the existing
+- [x] Ensure rejected initialization is observable through the existing
   preview-error UX or a bounded parent-side startup timeout. Do not silently
   leave a permanent loading state.
-- [ ] Keep the legacy message contract intact. If a later slice changes an
+- [x] Keep the legacy message contract intact. If a later slice changes an
   already deployed new-shell contract, use distinct URLs or explicit protocol
   versioning so cached parents and frames cannot connect incompatibly.
 
