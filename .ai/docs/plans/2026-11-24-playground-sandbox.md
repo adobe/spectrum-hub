@@ -107,6 +107,7 @@ Use the refactored equivalents rather than building a second preview system:
 | `blocks/playground/preview/image-preview.js` | Preserve native preview images without site-storage privileges. |
 | `test/blocks/playground-coordinator.test.js`, `preview-shell.test.js`, `swc-preview.test.js` | Focused protocol, adapter, and cleanup tests. |
 | `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
+| `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
 | `test/a11y/blocks/playground-sandbox.spec.js` (new) | Real-browser isolation, loading, navigation, and allowed-behavior checks. |
 | `test/a11y/fixtures/playground-sandbox.html` (new) | Real-shell harness following existing fixture conventions. |
 | `deps/docs/PLAYGROUND-CONTRACT.md`, `deps/swc/README.md` | Document permissions, approved scripts, and deployment requirements. |
