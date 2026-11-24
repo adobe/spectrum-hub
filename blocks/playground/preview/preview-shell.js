@@ -72,7 +72,6 @@ export function startPreviewShell({
         model: message.model,
         runtime: message.runtime,
         mount,
-        imageViewer: ownerDocument.getElementById('image-viewer'),
         ownerDocument,
         document: ownerDocument,
         reportError,

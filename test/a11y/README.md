@@ -199,7 +199,9 @@ explicit legacy `prop-update` messages to check sorting and unset removal at
 the frame boundary. On `main`, that picker exposes only "None" because the
 unset-option branch does not use curated workbook options without a catalog.
 This baseline does not claim that selecting white or black through the native
-picker works. Address that limitation separately when activating native controls.
+picker works. Native/mobile image playgrounds are no longer in future rollout
+scope. Retain these legacy checks until their cache-gated retirement; do not
+add native activation work to the new shell.
 
 The React/RSP stand-ins expose the final render tree, and the SWC stand-ins are
 custom elements. These tests do not validate real-package styles, contexts,
@@ -216,7 +218,7 @@ It imports the actual coordinator and leaves both endpoints' message handlers
 intact. This fixture is a protocol harness, not an EDS block fixture, so it
 does not run page decoration or import global site styles.
 
-Only the absent SWC adapter module and remote font stylesheet are replaced.
+Only the SWC adapter module and remote font stylesheet are replaced.
 The test adapter makes property values, types, themes, mount counts, and
 failures observable in the real frame. Raw-shell tests wait for readiness
 before sending bootstrap messages; a parsed loading status alone does not
@@ -233,6 +235,39 @@ ARIA tree. The outside-origin case uses `127.0.0.1` for the parent and
 `localhost` for the shell. These tests do not activate the new parent path or
 prove real-package loading, deployed CORS/CSP, or sandbox isolation. Those
 remain separate adapter and activation gates.
+
+### Unused playground adapters
+
+`blocks/playground-adapters.spec.js` reuses the shell fixture with explicit
+models and prepared pinned runtimes. It imports the actual adapters, shared
+state updater, runtime builder, and both message endpoints. Only remote
+package/stylesheet responses are replaced by `playground-adapter-mocks.js`.
+
+Coverage includes SWC conversation/response-state updates and exact copied-HTML
+parity, isolated typed RSP controls, AI nested targets and shared-context
+mapping, themes, visible stylesheet failures, axe, and a frame-content ARIA
+snapshot. The lightweight package stand-ins do not prove vendor rendering,
+styling, context internals, or component interaction.
+
+```bash
+npm run test:a11y -- test/a11y/blocks/playground-adapters.spec.js
+```
+
+For a disposable real-package loading probe, open
+`fixtures/playground-shell.html` without package routes and call its
+`window.playgroundHarness.add(id, { model, runtime, sandbox: 'allow-scripts' })`.
+Prepare RSP runtime data with `buildRspRuntime(model, manifest)` in the parent;
+SWC needs authored markup but no runtime descriptor. The fixture applies the
+optional sandbox before `src`. Observe visible rendered content as well as
+`mounted`, `errors`, and browser resource failures. A mounted notification alone
+does not prove an asynchronous React render completed.
+
+Local Chromium probes loaded real packages, including S2 illustrations, and
+verified parent-DOM/local-storage denial in opaque S2/AI frames. They do not
+approve deployed CORS/CSP, Firefox/WebKit, full route/interaction coverage,
+or production sandbox activation. The
+[sandbox plan](../../.ai/docs/plans/2026-11-24-playground-sandbox.md#task-2-prove-that-the-opaque-origin-sandbox-can-load-the-real-runtime)
+records their evidence and outstanding gates.
 
 ## File structure
 

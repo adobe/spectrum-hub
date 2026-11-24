@@ -124,10 +124,28 @@ Use locked generation for this rollout slice rather than updating upstream
 versions. Missing modules or required stylesheet canaries fail generation.
 
 The manifest records support imports; it does not itself establish shared S2
-contexts. The later adapter must externalize AI's S2 imports and map them to the
-same S2 instance. Connecting extraction and preview consumers to these pins is
-a separate activation step. See the
+contexts. The unused adapter below externalizes AI's S2 imports and maps them
+to the same S2 instance. Connecting extraction and production preview consumers
+to these pins is a separate activation step. See the
 [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
+
+### Unused shared-shell adapter
+
+[`build-preview-runtime.js`](./playground/build-preview-runtime.js) prepares
+module, stylesheet, and import-map descriptors from a resolved model and the
+committed manifest. It performs no discovery or network reads and rejects
+unknown exports and incompatible pins. S2 exports share one bundle, including
+the contexts imported by AI and component illustrations. Illustration modules
+bundle their SVG dependencies and externalize only their S2 context module.
+
+[`rsp-preview.js`](./playground/rsp-preview.js) installs the import map before
+loading that runtime, preserves nested target and overlay ownership, applies
+typed controls/themes, reports React and stylesheet errors, and owns teardown.
+Its additive tree builder leaves the legacy composition helper unchanged.
+Only the test harness uses this path; the active parent and legacy document
+retain their existing behavior. See the
+[adapter contract](../docs/PLAYGROUND-CONTRACT.md#rsp-s2ai) for model fields and
+the remaining activation gates.
 
 ## `components.json` schema
 

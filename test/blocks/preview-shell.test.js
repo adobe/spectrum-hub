@@ -41,7 +41,6 @@ describe('unused shared preview shell', () => {
     ownerDocument.body.innerHTML = `
       <main>
         <div id="mount" aria-busy="true"><p role="status">Loading component preview...</p></div>
-        <div id="image-viewer"><img id="preview-image" alt=""></div>
         <p id="preview-error" role="alert" hidden></p>
       </main>`;
     hostWindow = {
@@ -175,6 +174,19 @@ describe('unused shared preview shell', () => {
     port.postMessage({ ...init, model: { component: 'button', implementation: '__proto__' } });
     expect((await failed).phase).to.equal('protocol');
     expect(importAdapter.called).to.be.false;
+  });
+
+  ['ios', 'android'].forEach((implementation) => {
+    it(`rejects retired ${implementation} image previews before importing code`, async () => {
+      start();
+      const port = connect();
+      const response = new Promise((resolve) => {
+        port.onmessage = ({ data }) => resolve(data);
+      });
+      port.postMessage({ ...init, model: { component: 'button', implementation } });
+      expect(await response).to.include({ type: 'preview-error', phase: 'protocol' });
+      expect(importAdapter.called).to.be.false;
+    });
   });
 
   it('reports module loading failures with accessible error text', async () => {

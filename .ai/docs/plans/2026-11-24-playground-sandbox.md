@@ -21,7 +21,7 @@ Use `test-driven-development` during implementation and
 `verification-before-completion` before claiming completion.
 
 The [incremental rollout design](../specs/2026-11-23-playground-rollout-design.md)
-owns release boundaries. Phase 7 enables sandboxing after SWC/image activation
+owns release boundaries. Phase 7 enables sandboxing after SWC activation
 in phase 5 and RSP S2/AI activation in phase 6. Legacy cleanup moves to phase 8.
 Sandbox prerequisites belong in phases 3 and 4, not a second preview system.
 
@@ -30,8 +30,14 @@ Current local checkpoints are `pg-tests` at `8c6b284d` and `pg-runtime` at
 snippet-state fix (`7df51138`), and planning updates. Phase 3 on `pg-shell`
 starts from `b6e74236` and adds the coordinator (`0ce83342`), authenticated shell
 (`c1fe483f`), and real-frame coverage and lifecycle hardening (`37eac0db`).
-Neither the new shell nor sandboxing is active in production. Confirm later
-branch bases before implementation.
+Phase 4 on `pg-adapters` starts from `pg-shell` at `4c29eb71` and adds unused
+SWC and RSP S2/AI adapters. Neither the new shell nor sandboxing is active in
+production. Confirm later branch bases before implementation.
+
+Native/mobile image playgrounds are no longer required. The new shell rejects
+`ios` and `android`; no image adapter or native activation is planned.
+Retain legacy image documents and compatibility checks until phase 8.
+Component images and S2 illustrations are separate, supported content.
 
 The preserved implementation source is `refactor-playground` at
 `26ea9c7821026e54ba611008684b40dc8be70cfa`. Its coordinator plan is
@@ -50,8 +56,9 @@ Conversation-turn and response-status already share state transformations in
 `deps/swc/playground/snippet-state.js`. Their preview wiring and script-free,
 selected-state copied HTML are committed on `pg-runtime`. These snippets are
 not live yet, as confirmed by the user; no inline-script compatibility fallback
-is required for that fix. Adapter adoption, observer cleanup, and sandbox
-isolation remain planned. Do not duplicate the helper or restore inline scripts.
+is required for that fix. The unused SWC adapter now adopts the helper and owns
+observer cleanup. Production activation and sandbox isolation remain planned.
+Do not duplicate the helper or restore inline scripts.
 
 ### Mapping tasks to rollout phases
 
@@ -104,10 +111,11 @@ Use the refactored equivalents rather than building a second preview system:
 | `deps/swc/playground/snippet-state.js` (existing) | Share conversation-turn and response-status transformations between preview and copied output. Keep observer ownership in the adapter. |
 | `deps/swc/playground/snippets/conversation-turn.html`, `response-status.html` | Preserve authored markup and script-free copied HTML matching the selected controls. |
 | `deps/rsp/playground/rsp-preview.js` | Preserve approved S2/AI imports, styles, overlays, and theme behavior under isolation. |
-| `blocks/playground/preview/image-preview.js` | Preserve native preview images without site-storage privileges. |
-| `test/blocks/playground-coordinator.test.js`, `preview-shell.test.js`, `swc-preview.test.js` | Focused protocol, adapter, and cleanup tests. |
+| `deps/rsp/playground/build-preview-runtime.js`, `build-preview-element.js` | Prepare pinned shared-context imports and nested component trees without changing legacy helpers. |
+| `test/blocks/playground-coordinator.test.js`, `preview-shell.test.js`, `swc-preview.test.js`, `rsp-preview.test.js`, `rsp-preview-runtime.test.js` | Focused protocol, adapter, and cleanup tests. |
 | `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
 | `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
+| `test/a11y/blocks/playground-adapters.spec.js` (phase 4) | Actual adapters and shell with deterministic remote-package responses; copied-state parity, typed controls, context mapping, themes, and errors. |
 | `test/a11y/blocks/playground-sandbox.spec.js` (new) | Real-browser isolation, loading, navigation, and allowed-behavior checks. |
 | `test/a11y/fixtures/playground-sandbox.html` (new) | Real-shell harness following existing fixture conventions. |
 | `deps/docs/PLAYGROUND-CONTRACT.md`, `deps/swc/README.md` | Document permissions, approved scripts, and deployment requirements. |
@@ -128,7 +136,8 @@ HTML file controls CDN response headers.
   every preview script unrestricted popup permission. Keep the main page in place.
 - [ ] Record representative routes: SWC response-status, conversation-turn,
   prompt-field, message-sources, link/popover/tooltip; RSP S2 and AI examples;
-  native image examples; and a page with several playgrounds.
+  and a page with several playgrounds. Native images are legacy compatibility
+  paths only, not a sandbox activation requirement.
 - [ ] Capture their existing keyboard behavior, label updates, copied code,
   theme updates, loading errors, and focus. Record measured request/byte and
   loading baselines before phase 5, repeat them for phases 6 and 7, and agree
@@ -139,7 +148,7 @@ behavior changes. Do not weaken the sandbox to resolve unspecified behavior.
 
 ## Task 2: Prove that the opaque-origin sandbox can load the real runtime
 
-- [ ] Add a disposable, uncommitted browser probe or test-only fixture with:
+- [x] Add a disposable, uncommitted browser probe or test-only fixture with:
 
   ```html
   <iframe sandbox="allow-scripts" src="/blocks/playground/preview/index.html"></iframe>
@@ -161,29 +170,39 @@ behavior changes. Do not weaken the sandbox to resolve unspecified behavior.
 before enabling the sandbox. Consider a dedicated public preview origin as a
 separate architecture decision. Do not add `allow-same-origin` as a workaround.
 
+Phase 4's test-only shell fixture accepts an optional sandbox value before
+navigation. A disposable Chromium probe rendered real SWC button, S2 button,
+AI response-status title, and S2 illustration examples. Opaque-origin S2/AI
+frames rendered visible content and denied parent-DOM/local-storage access
+with `SecurityError`. The local AEM server returned
+`Access-Control-Allow-Origin: *` for the shell module. Illustration loading
+initially failed because unbundled S2 modules imported CSS as JavaScript;
+the runtime builder now bundles illustrations and shares their context through
+an exact import-map entry. These results do not complete the cross-browser,
+deployed-header, font/image inventory, or interaction gates above.
+
 ## Task 3: Make executable behavior an explicit choice
 
 Reuse the committed snippet-state helper through explicit adapter wiring,
 not a general "execute every script in this HTML" helper or a new behavior
 registry. This adapter work belongs in phase 4.
 
-- [ ] Write failing adapter tests proving that arbitrary snippet `<script>`
+- [x] Write failing adapter tests proving that arbitrary snippet `<script>`
   elements are not activated, conversation-turn still switches message types,
   and response-status still changes labels for active, complete, and stopped
   states.
-- [ ] Invoke `createSnippetStateUpdater(root)` from the SWC adapter after
+- [x] Invoke `createSnippetStateUpdater(root)` from the SWC adapter after
   custom elements are defined. Reuse its conversation-turn and response-status
   transformations rather than creating a second behavior module. The adapter
   applies initial state, observes `type` and `status` changes where needed,
   and disconnects its observers through `destroy()`.
-- [x] Verify phase 3 kept adapter selection local to the shell:
+- [x] Keep adapter selection local to the shell. Phase 4 removes the canceled
+  native image implementations:
 
   ```js
   const ADAPTERS = {
     swc: 'deps/swc/playground/swc-preview.js',
     rsp: 'deps/rsp/playground/rsp-preview.js',
-    ios: 'blocks/playground/preview/image-preview.js',
-    android: 'blocks/playground/preview/image-preview.js',
   };
   ```
 
@@ -195,11 +214,11 @@ registry. This adapter work belongs in phase 4.
   live previews. Review other executable markup surfaces, including event
   attributes and `javascript:` links; a script-tag filter is not sanitization.
   Do not admit user-authored HTML through this contract.
-- [ ] Preserve the committed copied-example contract: conversation-turn and
+- [x] Preserve the committed copied-example contract: conversation-turn and
   response-status serialize their selected state without playground-only
   scripts or private repository imports. Carry their existing helper and
   builder tests forward and compare copied output with the live adapter.
-- [ ] Run focused adapter, copied-example, and teardown tests before continuing.
+- [x] Run focused adapter, copied-example, and teardown tests before continuing.
 
 **Trade-off:** Approved state transformations stay in one existing module.
 Copied HTML captures the selected state; it does not carry playground observers
@@ -218,7 +237,8 @@ The phase 3 prerequisites below are implemented. The current contract requires
 parent and shell URLs to share an exact origin. Local browser tests exercise
 real same-origin frames and rejection of an outside-origin parent; deployed
 preview/production origins still need confirmation in Task 1. Opaque-origin
-bootstrap handling has unit coverage only. Tasks 2, 5, 6, and the remaining
+bootstrap handling has unit coverage and limited local Chromium loading
+evidence from Task 2. Tasks 2, 5, 6, and the remaining
 phase 7 evidence are not complete. No action commands have been approved.
 
 - [x] Write failing tests for wrong parent windows, wrong parent origins,
