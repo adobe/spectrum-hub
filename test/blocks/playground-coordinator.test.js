@@ -299,4 +299,26 @@ describe('unused playground coordinator', () => {
     expect(observer.disconnect.calledOnce).to.be.true;
     expect(hostWindow.removeEventListener.calledOnceWith('message')).to.be.true;
   });
+
+  it('does not let an old unregister callback retire a replacement registration', () => {
+    const iframe = frame();
+    const unregister = coordinator.register(iframe, { frameId, init, onError });
+    unregister();
+    coordinator.register(iframe, { frameId: 'replacement', init, onError });
+    unregister();
+    expect(coordinator.size).to.equal(1);
+  });
+
+  it('does not let a retired initialization rejection fail a replacement registration', async () => {
+    let reject;
+    const initPromise = new Promise((resolve, rejectInit) => { reject = rejectInit; });
+    const iframe = frame();
+    const unregister = coordinator.register(iframe, { frameId, initPromise, onError });
+    unregister();
+    coordinator.register(iframe, { frameId: 'replacement', init, onError });
+    reject(new Error('Retired initialization'));
+    await Promise.resolve();
+    expect(coordinator.size).to.equal(1);
+    expect(onError.called).to.be.false;
+  });
 });

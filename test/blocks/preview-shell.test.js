@@ -199,6 +199,51 @@ describe('unused shared preview shell', () => {
     expect(await failed).to.include({ phase: 'update', message: 'invalid property' });
   });
 
+  it('preserves an error reported while applying queued controls and stops mounting', async () => {
+    let context;
+    importAdapter.resolves({
+      init: (options) => {
+        context = options;
+        return adapter;
+      },
+    });
+    adapter.update.callsFake(() => {
+      context.reportError('update', new Error('Rejected queued control'));
+    });
+    start();
+    const port = connect();
+    const failed = receive(port, 'preview-error');
+    port.postMessage({ type: 'prop-update', frameId, property: 'label', value: 'first' });
+    port.postMessage({ type: 'prop-update', frameId, property: 'label', value: 'second' });
+    port.postMessage(init);
+    expect(await failed).to.include({ phase: 'update', message: 'Rejected queued control' });
+    expect(ownerDocument.getElementById('preview-error').textContent).to.contain('Rejected queued control');
+    expect(adapter.update.calledOnce).to.be.true;
+    expect(adapter.updateTheme.called).to.be.false;
+    expect(adapter.destroy.calledOnce).to.be.true;
+  });
+
+  it('does not announce success after an adapter reports an initial theme error', async () => {
+    let context;
+    importAdapter.resolves({
+      init: (options) => {
+        context = options;
+        return adapter;
+      },
+    });
+    adapter.updateTheme.callsFake(() => {
+      context.reportError('update', new Error('Rejected initial theme'));
+    });
+    start();
+    const port = connect();
+    const notify = sinon.spy(channels[0].port2, 'postMessage');
+    const failed = receive(port, 'preview-error');
+    port.postMessage(init);
+    await failed;
+    expect(notify.calledOnce).to.be.true;
+    expect(adapter.destroy.calledOnce).to.be.true;
+  });
+
   it('destroys a late adapter when the page leaves during asynchronous initialization', async () => {
     let resolveInit;
     let signalInit;

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unused playground shell integration</title>
+</head>
+<body>
+  <main>
+    <h1>Playground shell integration</h1>
+    <div id="frames"></div>
+    <div id="errors" role="status"></div>
+  </main>
+  <script type="module">
+    import { createPlaygroundCoordinator } from '/blocks/playground/playground-coordinator.js';
+
+    const errors = [];
+    const mounted = [];
+    const pending = new Map();
+    const ports = new Map();
+    const ready = new Set();
+    window.addEventListener('message', (event) => {
+      if (event.data?.type === 'shell-ready'
+        && document.getElementById(event.data.frameId)?.contentWindow === event.source) {
+        ready.add(event.data.frameId);
+      }
+    });
+    const coordinator = createPlaygroundCoordinator();
+    function add(id, { register = true, defer = false, src } = {}) {
+      const iframe = document.createElement('iframe');
+      iframe.id = id;
+      iframe.title = `${id} preview`;
+      iframe.src = src ?? `/blocks/playground/preview/index.html?frame=${id}`;
+      const init = {
+        model: { component: 'button', implementation: 'swc', values: { label: 'Initial' } },
+      };
+      if (register) {
+        const initPromise = defer
+          ? new Promise((resolve) => pending.set(id, () => resolve(init)))
+          : Promise.resolve(init);
+        coordinator.register(iframe, {
+          frameId: id,
+          initPromise,
+          onMounted: () => mounted.push(id),
+          onError: (error) => {
+            errors.push(error);
+            document.getElementById('errors').textContent = `Preview unavailable (${error.phase}): ${error.message}`;
+          },
+        });
+      }
+      document.getElementById('frames').append(iframe);
+    }
+
+    function rawConnect(id, payload) {
+      const channel = new MessageChannel();
+      const messages = [];
+      ports.set(id, { port: channel.port1, messages });
+      channel.port1.onmessage = ({ data }) => messages.push(data);
+      document.getElementById(id).contentWindow.postMessage({
+        type: 'preview-connect', frameId: id, protocolVersion: 1,
+      }, new URL(document.getElementById(id).src).origin, [channel.port2]);
+      channel.port1.postMessage({ ...payload, frameId: id });
+    }
+
+    window.playgroundHarness = {
+      add, coordinator, errors, mounted, ports, rawConnect, ready,
+      resolve: (id) => pending.get(id)(),
+      update: (id, update) => coordinator.update(document.getElementById(id), update),
+    };
+    window.addEventListener('pagehide', () => {
+      coordinator.destroy();
+      ports.forEach(({ port }) => port.close());
+    });
+  </script>
+</body>
+</html>

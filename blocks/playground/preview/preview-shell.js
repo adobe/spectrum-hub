@@ -86,8 +86,12 @@ export function startPreviewShell({
         return;
       }
       adapter = instance;
-      pending.splice(0).forEach((propertyUpdate) => adapter.update(propertyUpdate));
+      for (const propertyUpdate of pending.splice(0)) {
+        adapter.update(propertyUpdate);
+        if (destroyed || failed) { return; }
+      }
       adapter.updateTheme(scheme);
+      if (destroyed || failed) { return; }
       mount.setAttribute('aria-busy', 'false');
       port.postMessage({ type: 'preview-mounted', frameId });
     } catch (error) {

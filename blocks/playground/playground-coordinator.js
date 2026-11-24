@@ -190,8 +190,12 @@ export function createPlaygroundCoordinator({
         }
         state.init = value;
         sendInit(iframe, state);
-      }, (error) => fail(iframe, 'initialization', error));
-      return () => unregister(iframe);
+      }, (error) => {
+        if (active(iframe, state)) { fail(iframe, 'initialization', error); }
+      });
+      return () => {
+        if (active(iframe, state)) { unregister(iframe); }
+      };
     },
     update(iframe, { property, attribute, value, controlType }) {
       const state = frames.get(iframe);
