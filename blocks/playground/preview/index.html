@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Component Playground</title>
+  <link rel="stylesheet" href="../preview-shell.css">
+  <link rel="stylesheet" href="../../../deps/shared/playground/shared-fonts.css">
+</head>
+<body>
+  <main aria-label="Component preview">
+    <div id="mount" aria-busy="true">
+      <p role="status">Loading component preview...</p>
+    </div>
+    <div id="image-viewer">
+      <img id="preview-image" alt="">
+    </div>
+    <p id="preview-error" role="alert" hidden></p>
+  </main>
+  <script type="module">
+    import { startPreviewShell } from './preview-shell.js';
+    startPreviewShell();
+  </script>
+</body>
+</html>
