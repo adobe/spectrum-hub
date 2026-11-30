@@ -41,7 +41,6 @@ describe('unused shared preview shell', () => {
     ownerDocument.body.innerHTML = `
       <main>
         <div id="mount" aria-busy="true"><p role="status">Loading component preview...</p></div>
-        <div id="image-viewer"><img id="preview-image" alt=""></div>
         <p id="preview-error" role="alert" hidden></p>
       </main>`;
     hostWindow = {
@@ -177,6 +176,19 @@ describe('unused shared preview shell', () => {
     expect(importAdapter.called).to.be.false;
   });
 
+  ['ios', 'android'].forEach((implementation) => {
+    it(`rejects retired ${implementation} image previews before importing code`, async () => {
+      start();
+      const port = connect();
+      const response = new Promise((resolve) => {
+        port.onmessage = ({ data }) => resolve(data);
+      });
+      port.postMessage({ ...init, model: { component: 'button', implementation } });
+      expect(await response).to.include({ type: 'preview-error', phase: 'protocol' });
+      expect(importAdapter.called).to.be.false;
+    });
+  });
+
   it('reports module loading failures with accessible error text', async () => {
     importAdapter.rejects(new Error('adapter unavailable'));
     start();
@@ -185,6 +197,23 @@ describe('unused shared preview shell', () => {
     port.postMessage(init);
     expect(await failed).to.include({ phase: 'adapter-load', message: 'adapter unavailable' });
     expect(ownerDocument.getElementById('preview-error').textContent).to.contain('adapter unavailable');
+  });
+
+  ['fragment-parse', 'runtime-import', null].forEach((phase) => {
+    it(`reports ${phase ?? 'mount'} when adapter initialization rejects`, async () => {
+      const error = new Error('Adapter initialization failed');
+      if (phase) { error.phase = phase; }
+      importAdapter.resolves({ init: sinon.stub().rejects(error) });
+      start();
+      const port = connect();
+      const failed = receive(port, 'preview-error');
+      port.postMessage(init);
+      expect(await failed).to.include({
+        phase: phase ?? 'mount', message: 'Adapter initialization failed',
+      });
+      expect(ownerDocument.getElementById('preview-error').textContent)
+        .to.equal(`Preview unavailable (${phase ?? 'mount'}): Adapter initialization failed`);
+    });
   });
 
   ['returns no instance', 'rejects'].forEach((outcome) => {
@@ -226,6 +255,56 @@ describe('unused shared preview shell', () => {
     expect(notify.calledOnce).to.be.true;
     expect(ownerDocument.getElementById('preview-error').textContent)
       .to.equal('Preview unavailable (runtime): Required stylesheet failed');
+  });
+
+  ['update', 'updateTheme'].forEach((method) => {
+    it(`releases resources from a rejected adapter missing ${method}`, async () => {
+      const onResource = sinon.spy();
+      adapter[method] = undefined;
+      adapter.destroy = sinon.spy(() => {
+        ownerDocument.removeEventListener('preview-resource', onResource);
+      });
+      importAdapter.resolves({
+        init: () => {
+          ownerDocument.addEventListener('preview-resource', onResource);
+          return adapter;
+        },
+      });
+      start();
+      const port = connect();
+      const notify = sinon.spy(channels[0].port2, 'postMessage');
+      const failed = receive(port, 'preview-error');
+      port.postMessage(init);
+      expect(await failed).to.include({
+        phase: 'mount',
+        message: 'Preview adapter must implement update, updateTheme, and destroy.',
+      });
+      ownerDocument.dispatchEvent(new Event('preview-resource'));
+      expect(onResource.called).to.be.false;
+      expect(adapter.destroy.calledOnce).to.be.true;
+      expect(notify.calledOnce).to.be.true;
+      expect(ownerDocument.getElementById('preview-error').hidden).to.be.false;
+      shell.destroy();
+      expect(adapter.destroy.calledOnce).to.be.true;
+    });
+  });
+
+  it('cleans up an invalid adapter without replacing its reported initialization error', async () => {
+    importAdapter.resolves({
+      init: ({ reportError }) => {
+        reportError('mount', new Error('Original adapter failure'));
+        return { destroy: adapter.destroy };
+      },
+    });
+    start();
+    const port = connect();
+    const notify = sinon.spy(channels[0].port2, 'postMessage');
+    const failed = receive(port, 'preview-error');
+    port.postMessage(init);
+    expect(await failed).to.include({ phase: 'mount', message: 'Original adapter failure' });
+    expect(ownerDocument.getElementById('preview-error').textContent).to.contain('Original adapter failure');
+    expect(adapter.destroy.calledOnce).to.be.true;
+    expect(notify.calledOnce).to.be.true;
   });
 
   it('reports mount and update failures instead of claiming the preview mounted', async () => {

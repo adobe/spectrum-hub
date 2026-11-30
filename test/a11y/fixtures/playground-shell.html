@@ -26,13 +26,17 @@
       }
     });
     const coordinator = createPlaygroundCoordinator();
-    function add(id, { register = true, defer = false, src } = {}) {
+    function add(id, {
+      register = true, defer = false, src, model, runtime, sandbox,
+    } = {}) {
       const iframe = document.createElement('iframe');
       iframe.id = id;
       iframe.title = `${id} preview`;
+      if (sandbox !== undefined) { iframe.setAttribute('sandbox', sandbox); }
       iframe.src = src ?? `/blocks/playground/preview/index.html?frame=${id}`;
       const init = {
-        model: { component: 'button', implementation: 'swc', values: { label: 'Initial' } },
+        model: model ?? { component: 'button', implementation: 'swc', values: { label: 'Initial' } },
+        runtime,
       };
       if (register) {
         const initPromise = defer

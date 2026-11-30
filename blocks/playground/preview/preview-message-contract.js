@@ -3,8 +3,6 @@ export const PROTOCOL_VERSION = 1;
 const ADAPTERS = Object.freeze({
   swc: 'deps/swc/playground/swc-preview.js',
   rsp: 'deps/rsp/playground/rsp-preview.js',
-  ios: 'blocks/playground/preview/image-preview.js',
-  android: 'blocks/playground/preview/image-preview.js',
 });
 
 export function adapterPath(implementation) {

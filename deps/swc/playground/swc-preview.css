@@ -1,0 +1,8 @@
+swc-divider {
+  inline-size: 200px;
+}
+
+swc-divider[vertical] {
+  inline-size: auto;
+  block-size: 200px;
+}

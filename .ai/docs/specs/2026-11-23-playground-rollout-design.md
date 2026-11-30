@@ -1,6 +1,6 @@
 # Incremental playground rollout
 
-Updated: November 24, 2026. Tracking ticket: SPDOCS-680.
+Updated: November 30, 2026. Tracking ticket: SPDOCS-680.
 
 ## Source and branch policy
 
@@ -10,23 +10,22 @@ source is commit `26ea9c7821026e54ba611008684b40dc8be70cfa`. The PR last referen
 an older head; verify its live state before PR-dependent work. Do not overwrite
 either source while extracting work.
 
-The first rollout branch is based on `main`. The next branch, `pg-runtime`,
-is based on `pg-tests` at `8c6b284dece880a1e1f4000bbabd59d4fdbda1db`, as requested.
-It includes that baseline and isolates phase 2 in commit `c333739c`.
-A separate snippet-state fix is committed as `7df51138` on `pg-runtime` before
-phase 3. Publication is not authorized yet. Do not push or open PRs until
+Phases 1 and 2, the snippet-state fix, and phase 3 are merged into `main`
+through [#230](https://github.com/adobe/spectrum-hub/pull/230),
+[#231](https://github.com/adobe/spectrum-hub/pull/231),
+[#232](https://github.com/adobe/spectrum-hub/pull/232), and
+[#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 3's merge commit
+is `f4a33f6f`. Its shell and coordinator remain unused by production parents.
+
+Phase 4 is implemented locally on `pg-adapters`, rebased onto `main` at
+`f4a33f6f`. It retains the merged phase 3 work and adds unused SWC and RSP S2/AI
+adapters. Phases 5 through 8 remain planned. Confirm the next branch base
+before continuing; this design does not choose bases for later slices.
+
+Source commits combine production changes and tests. Extract only the work
+owned by each rollout phase rather than applying the entire refactor commit.
+This design does not authorize publication. Do not push or open PRs until
 requested.
-
-The first branch, `pg-tests`, starts at
-`093e3eee9033c0233bd72e59bcb5c40874a473a6`. Source commits combine production
-changes and tests, so extract only the relevant test changes rather than apply
-the entire refactor commit.
-
-Phases 1 and 2 and the snippet-state fix are locally committed. Phase 3 is
-implemented on `pg-shell`, based on `pg-runtime` at planning commit `b6e74236`.
-Its shell and coordinator remain unused by production parents. Nothing has
-been published. Phases 4 through 8 remain planned. Confirm the next branch base
-before continuing; this plan does not choose bases for later slices.
 
 ## Release boundaries
 
@@ -35,8 +34,8 @@ before continuing; this plan does not choose bases for later slices.
 | 1 | Control-parity tests and rollout contract | None |
 | 2 | Runtime manifest generation and compatible package pins | No runtime activation |
 | 3 | New preview shell and coordinator at distinct URLs | Published but unused |
-| 4 | RSP/AI, SWC, and image adapters | Published but unused |
-| 5 | Parent pipeline and SWC/image activation | RSP retains its legacy path |
+| 4 | SWC and RSP S2/AI adapters | Published but unused |
+| 5 | Parent pipeline and SWC activation | RSP retains its legacy path |
 | 6 | RSP S2/AI activation | S2 always; AI only on exact `patterns` page segments |
 | 7 | Sandbox activation and preview-specific policy | Isolate previews after browser, deployment, and interaction gates pass |
 | 8 | Cache-gated legacy cleanup | Remove only retired compatibility contracts |
@@ -47,6 +46,11 @@ tests and owning documentation with each implementation change.
 RSP AI activation remains planned for phase 6. Introduce it with the new RSP
 runtime rather than implement it twice on both renderers. S2 and AI must share
 compatible S2 and React versions and the same S2 contexts within a frame.
+
+Native/mobile image playgrounds are no longer required. Do not introduce an
+image adapter or activate native routes on the new shell. Keep existing legacy
+image URLs and their compatibility tests until phase 8's retirement gates pass.
+Images and illustrations inside SWC or RSP components remain supported content.
 
 ### Phase 2: additive runtime tooling
 
@@ -59,7 +63,7 @@ Do not change component discovery, prop extraction, daily workflows, catalogs,
 or preview consumers in this phase. Nothing imports the manifest in production.
 The existing extraction and legacy previews retain their current version
 selection. Wiring extraction to the manifest is a later activation prerequisite,
-not part of phase 2. Its owning future slice has not been assigned yet.
+not part of phase 2. Phase 6 owns that work before RSP S2/AI activation.
 
 `deps/rsp/version.json` owns the phase 2 pins: S2 `1.8.2`, AI `0.5.2`, and
 React/ReactDOM `19.3.1`. The manifest keeps self-contained version metadata
@@ -117,7 +121,7 @@ The unit suites cover both endpoints and asynchronous lifecycle failures.
 `test/a11y/blocks/playground-shell.spec.js` exercises the real shell and
 coordinator with test adapters, including sibling/foreign-parent rejection,
 frame isolation, navigation, visible errors, axe, and the accessibility tree.
-This proves transport behavior, not real SWC/RSP/image loading or opaque-origin
+This proves transport behavior, not real SWC/RSP loading or opaque-origin
 compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#unused-shared-shell-phase-3)
 documents the API and same-origin deployment assumption.
 
@@ -126,14 +130,53 @@ unchanged. No real adapter or sandbox is introduced in this phase.
 
 ### Phase 4: unused adapters
 
-In phase 4, reuse `deps/swc/playground/snippet-state.js` for conversation-turn
-and response-status. The adapter owns observer setup and cleanup; do not create
-a second implementation of their state updates. Do not activate arbitrary
-snippet scripts. Preserve script-free copied HTML for the selected state.
+The unused SWC adapter reuses `deps/swc/playground/snippet-state.js` for
+conversation-turn and response-status and owns observer setup and cleanup.
+Snippet scripts and executable event attributes are removed. The existing
+popover dismiss interaction uses an explicit listener, not inline evaluation.
+Relative snippet assets resolve against the SWC module directory.
 
-Begin test-only opaque-origin loading probes once the required adapters exist.
-These preparations leave the new shell and adapters unused by production
-parents and do not enable sandboxing.
+The unused RSP adapter receives prepared runtime descriptors from the pure
+`buildRspRuntime(model, manifest)` helper. It preserves nested AI targets,
+native and mixed children, overlays, typed props, themes, and cleanup.
+Legacy composition helpers stay unchanged. S2 exports and support contexts
+share one pinned bundle; AI externalizes S2 imports to that exact instance.
+Illustration bundles externalize only their S2 context module, avoiding both
+duplicate contexts and raw CSS imports in browser JavaScript. No live/latest
+version fallback is introduced.
+
+Adapter unit tests and real-frame tests cover these contracts. The frame tests
+replace remote packages, not application handlers, and do not establish
+real-library styling or interaction parity. A separate local Chromium probe
+rendered real SWC, S2, AI, and S2 illustration examples, including opaque-origin
+frames. Local AEM module responses returned `Access-Control-Allow-Origin: *`;
+opaque S2/AI frames denied parent-DOM and local-storage access with
+`SecurityError`. This is limited localhost evidence, not deployment approval,
+complete interaction coverage, or Firefox/WebKit proof.
+
+These preparations leave production parents on legacy frames and do not
+enable sandboxing outside the test harness. Route inventory, package-level
+interaction checks, deployment headers, and request/loading budgets remain
+activation gates.
+
+Initialization errors distinguish `fragment-parse`, `runtime-import`, and
+`mount`. The shell preserves the adapter's phase in its visible alert and
+parent notification. Untagged initialization failures still use `mount`.
+Adapter errors retain the original exception as their `cause`; the first
+reported failure remains authoritative.
+
+### Phase 6 prerequisite: RSP extraction and runtime pin alignment
+
+Phase 6 owns connecting RSP discovery, extraction, and their daily workflow to
+the committed manifest's S2/AI package pins before production previews consume
+that manifest. Regenerate affected catalogs and export data from those same
+package versions. Verify that the runtime's S2, AI, and React pins remain
+compatible. A mismatch blocks RSP activation; do not fall back to floating or
+latest package versions.
+
+Phase 4's unused adapters do not satisfy this gate. Phase 5 retains legacy RSP
+frames and does not activate the RSP manifest. Preserve legacy consumer
+compatibility while preparing the phase 6 pipeline.
 
 ### Phase 7: sandbox activation
 
@@ -143,7 +186,7 @@ authenticated message channel for initialization, properties, themes, and
 explicitly approved actions. Keep controls, code copying, and ordinary site
 navigation in the parent.
 
-Before enabling isolation, prove real SWC, RSP S2/AI, and image loading in
+Before enabling isolation, prove real SWC and RSP S2/AI loading in
 Chromium, Firefox, and WebKit. Verify required CORS and preview-specific CSP
 through the actual deployment layer. Confirm the intended link, form, download,
 and clipboard behavior with the user; those permissions are not approved by
@@ -191,8 +234,9 @@ context behavior.
 Native variant changes use the controls; native `staticColor` sorting and unset
 removal use explicit legacy messages. The legacy picker exposes only "None"
 without a catalog, even when the workbook curates colors. This is an existing
-control-resolution limitation, not passing UI coverage. Revisit it in stage 5
-without folding a production fix into the test-only baseline.
+control-resolution limitation, not passing UI coverage. Native image previews
+are now retired from future rollout scope, so retain these only as legacy
+compatibility canaries rather than planning new native controls.
 
 AI rendering is not a passing production-baseline claim in stage 1. Carry its
 nested target, parent/sibling composition, PixelLoader, shared-context, and

@@ -72,7 +72,6 @@ export function startPreviewShell({
         model: message.model,
         runtime: message.runtime,
         mount,
-        imageViewer: ownerDocument.getElementById('image-viewer'),
         ownerDocument,
         document: ownerDocument,
         reportError,
@@ -84,6 +83,7 @@ export function startPreviewShell({
       }
       if (!instance || !['update', 'updateTheme', 'destroy']
         .every((method) => typeof instance[method] === 'function')) {
+        if (typeof instance?.destroy === 'function') { release(instance); }
         throw new Error('Preview adapter must implement update, updateTheme, and destroy.');
       }
       adapter = instance;
@@ -96,7 +96,7 @@ export function startPreviewShell({
       mount.setAttribute('aria-busy', 'false');
       port.postMessage({ type: 'preview-mounted', frameId });
     } catch (error) {
-      reportError('mount', error);
+      reportError(error?.phase ?? 'mount', error);
     }
   }
 

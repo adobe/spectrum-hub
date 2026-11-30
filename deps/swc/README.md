@@ -4,6 +4,21 @@ Extracts component property metadata from [Spectrum Web Components](https://gith
 
 What the playground does with these rows, and the naming rules every lookup is keyed on, is documented in [../docs/PLAYGROUND-CONTRACT.md](../docs/PLAYGROUND-CONTRACT.md).
 
+## Unused shared-shell adapter
+
+[`playground/swc-preview.js`](./playground/swc-preview.js) mounts SWC through the
+unused shared shell. It reuses the generated component map, committed version,
+property helper, and conversation-turn/response-status state updater. It owns
+its mutation observer, theme/event listeners, stylesheets, and cleanup.
+
+Snippet scripts and inline event attributes are removed. The existing popover
+dismiss action is an explicit listener, and relative component-image URLs
+resolve against the SWC module directory. This is not a general HTML sanitizer;
+snippets remain repository-authored. The active parent and legacy document are
+unchanged. See the [adapter contract](../docs/PLAYGROUND-CONTRACT.md#swc) and
+[rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
+before activating the new path.
+
 ## How it works
 
 2nd-gen SWC publishes one Custom Elements Manifest (CEM) for all components. Tag names use the `swc-*` prefix (for example `swc-button`, not 1st-gen `sp-*`). The extractor reads that manifest once, then filters declarations by `tagName`.

@@ -49,18 +49,21 @@ Unlocked generation builds successfully before publishing both artifacts, with
 rollback on publication errors. Existing catalogs and previews retain their
 current version selection.
 
-The future adapter must share S2 contexts across S2 and AI; pinned URLs alone
-do not establish that identity. Runtime activation and mixed-cache compatibility
-checks remain separate rollout stages. Regeneration and check commands are in
-the [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
+The unused adapter shares S2 contexts across S2 and AI; pinned URLs alone
+do not establish that identity. Only its test harness currently consumes the
+manifest. Runtime activation and mixed-cache compatibility checks remain
+separate rollout stages. Phase 6 owns aligning RSP discovery, extraction, and
+the daily workflow with the manifest's package pins before RSP activation.
+Regeneration and check commands are in the
+[RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 
 ## Unused shared shell (phase 3)
 
 [`preview/index.html`](../../blocks/playground/preview/index.html) is a new,
 unused URL. Production parents still use the legacy frames and message
-contract above. No real adapters, manifest consumers, sandbox attributes, or
-deployment policies are activated here. The paths in the adapter allow-list
-are reserved for phase 4; without a test adapter, importing them currently fails.
+contract above. Phase 4 supplies real adapters at the allow-listed paths, but
+production parents do not select this shell or consume the manifest. No
+production sandbox attributes or deployment policies are activated here.
 
 ### Coordinator ownership
 
@@ -113,7 +116,7 @@ message carries its registered `frameId`:
 
 | Direction | Message | Payload |
 | --- | --- | --- |
-| Parent to shell | `preview-init` | Once only: `model` with nonempty `component` and allow-listed `implementation`; optional `runtime` object or `null`. Adapter-specific model/runtime semantics belong to phase 4. |
+| Parent to shell | `preview-init` | Once only: `model` with nonempty `component` and allow-listed `implementation`; optional `runtime` object or `null`. Adapter-specific fields are documented below. |
 | Parent to shell | `prop-update` | A nonempty `property` and/or `attribute`, plus scalar `value` or `null`. |
 | Parent to shell | `theme-update` | `scheme`: `"light"`, `"dark"`, or `null`. |
 | Shell to parent | `preview-mounted` | Initialization and queued updates completed without failure. |
@@ -130,9 +133,10 @@ adapter already reported or send another failure notification.
 
 [`preview-message-contract.js`](../../blocks/playground/preview/preview-message-contract.js) owns adapter
 selection: `swc` resolves to `deps/swc/playground/swc-preview.js`, `rsp` to
-`deps/rsp/playground/rsp-preview.js`, and `ios`/`android` to
-`blocks/playground/preview/image-preview.js`, relative to the shell's deployment
-base. Initialization must not contain `adapterUrl`, including inside `model`.
+`deps/rsp/playground/rsp-preview.js`, relative to the shell's deployment base.
+Native/mobile image playgrounds are no longer required; the new shell rejects
+`ios` and `android`. Legacy image URLs remain available until cache-gated
+retirement. Initialization must not contain `adapterUrl`, including inside `model`.
 The shell never imports an adapter URL supplied by a message. The parent
 exposes no generic fetch, evaluation, storage, navigation, or action commands.
 
@@ -140,23 +144,115 @@ exposes no generic fetch, evaluation, storage, navigation, or action commands.
 
 An adapter exports `init(context)`, which may resolve asynchronously to an
 object with synchronous `update(message)`, `updateTheme(scheme)`, and `destroy()`
-methods. Context contains `model`, `runtime`, `mount`, `imageViewer`,
+methods. Context contains `model`, `runtime`, `mount`,
 `ownerDocument` (also named `document`), `reportError(phase, error)`, and
 `reportDiagnostic({ message, ...fields })`. The shell destroys an instance
-that finishes after teardown or failure. Cleanup failures are visible and
-logged rather than swallowed.
+that finishes after teardown or failure. It also calls a usable `destroy()`
+when rejecting an instance for missing lifecycle methods. Cleanup failures
+are visible and logged rather than swallowed.
 
 The coordinator prepares an opaque-origin bootstrap exception only for an
 explicitly sandboxed registered frame without `allow-same-origin`. It accepts
 that frame's `"null"` origin and uses `"*"` only for its port transfer.
-Ordinary frames reject `"null"`. No sandbox is enabled, and this exception has
-unit coverage, not real-runtime isolation proof.
+Ordinary frames reject `"null"`. No sandbox is enabled by production parents.
+The test harness can opt into it before navigation for loading probes.
+Coordinator unit tests cover this exception and reject opaque readiness from
+ordinary frames, frames with `allow-same-origin`, and foreign deployment URLs.
 
 Real-frame tests use the actual shell and coordinator with deterministic
 test adapters. They cover message boundaries and accessibility, not actual
-SWC/RSP/image packages, deployed CORS/CSP, or storage/parent-DOM isolation.
+SWC/RSP packages, deployed CORS/CSP, or storage/parent-DOM isolation.
 Those remain gates in the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
 and [sandbox plan](../../.ai/docs/plans/2026-11-24-playground-sandbox.md).
+
+## Unused component adapters (phase 4)
+
+Both adapters receive `model.component`, `model.implementation`, and authored
+`model.snippetMarkup`. SWC requires nonempty markup; RSP can render the selected
+export without a fragment. `model.values` holds initial property values. The shell
+owns queued updates and errors; adapters own their DOM, styles, theme listeners,
+and component-specific lifecycle. Initialization failure releases acquired
+resources before rejecting. Stylesheet load errors and React render errors
+reach the visible shell and parent; secondary SWC definition failures and
+recoverable React errors are diagnostics.
+
+Initialization failures carry a phase that the shell preserves in its alert
+and `preview-error` notification:
+
+| Phase | Failure |
+| --- | --- |
+| `fragment-parse` | Missing or empty SWC markup, invalid RSP XML, a missing RSP target, or invalid selected-target property data. |
+| `runtime-import` | SWC primary-component definition failure, missing or invalid prepared RSP runtime, failed module import, or a missing declared RSP export. |
+| `mount` | Other initialization failures while applying values, attaching styles, or constructing/rendering the preview. Untagged adapter initialization failures also use this phase. |
+
+Tagged adapter exceptions preserve the original error as `cause`. Secondary
+SWC definition diagnostics also identify `runtime-import`. Asynchronous
+stylesheet and React failures retain `stylesheet-load` and `render`;
+adapter-module import failures retain `adapter-load`. These phases do not
+replace a failure already reported by the adapter.
+
+### SWC
+
+[`swc-preview.js`](../swc/playground/swc-preview.js) defines snippet families
+through the existing generated SWC component map and committed version.
+Optional `model.descriptors` entries carry `property` and `attribute` names
+used to apply initial `model.values` with the same helper as later updates.
+The primary component must define successfully.
+
+The adapter removes snippet scripts and inline event attributes before mounting.
+It preserves the checked-in popover dismiss interaction with an explicit
+listener and rebases relative `src` values against its SWC module directory.
+Repository snippets remain trusted input; this is not a general HTML sanitizer.
+Only native popovers receive native `showPopover()` calls, not custom elements
+merely carrying an `open` attribute.
+
+Conversation-turn and response-status use the existing shared state updater.
+The adapter applies initial state, observes root `type`/`status` changes, and
+disconnects that observer on destruction. Copied HTML uses the same updater.
+SWC-specific divider sizing lives in
+[`swc-preview.css`](../swc/playground/swc-preview.css), not legacy/global CSS.
+
+### RSP S2/AI
+
+[`rsp-preview.js`](../rsp/playground/rsp-preview.js) additionally requires the
+resolved `model.componentTitle` and a prepared runtime. `model.runtimeSource`
+selects `s2` or `ai` in the builder; `model.hasRealLabelProp` distinguishes a
+real label prop from the label-to-children alias. `model.propsTitle` records
+the catalog owner. The existing overlay metadata still determines which
+configuration belongs on a trigger rather than the visible component.
+
+[`buildRspRuntime(model, manifest)`](../rsp/playground/build-preview-runtime.js)
+is a pure helper for the future parent and current harness. It returns
+`{ imports: { react, reactDom }, modules, styles, importMap? }`.
+Each module descriptor has a pinned `url` plus either
+`exports: [{ name, exportName }]` or a single `name`/`exportName`. The adapter
+installs the import map before importing modules and validates requested
+exports. It does not discover packages, fetch the manifest, or fall back to
+latest versions.
+
+S2 components and support exports share a bundle. AI externalizes its S2
+imports to that exact bundle through the import map; PixelLoader retains its
+loader entry point. S2 illustration bundles externalize only
+`@react-spectrum/s2/icons/Icon.mjs`, mapped to the same bundle's
+`IllustrationContext` and `createIllustration`. This keeps SVG modules bundled
+without duplicating their context or importing raw CSS as JavaScript.
+Illustrations are component content, not the canceled mobile image adapter.
+
+The additive tree builder preserves PascalCase, nested update targets,
+ancestors/siblings, mixed native/text children, and authored composite children
+when no content override is supplied. Explicit label/children controls replace
+target content; toggling an icon alone retains its authored children.
+Quoted numeric, boolean, and JSON expressions become typed props. Unset
+sentinels are omitted, and icon/label aliases are resolved before initial render.
+The adapter unmounts React and releases styles, the import map, sizing hooks,
+and theme listeners on destruction. Existing legacy helpers remain unchanged.
+
+`playground-adapters.spec.js` exercises the real shell and adapters with
+deterministic remote-package responses. It establishes control delivery,
+copied-state parity, and context URL mapping, not real-library interaction or
+styling. The sandbox plan records separate localhost real-package probes;
+deployed CORS/CSP, full route inventory, cross-browser accessibility and
+interaction, request budgets, and production activation remain pending.
 
 ## Rules the consumer follows
 
