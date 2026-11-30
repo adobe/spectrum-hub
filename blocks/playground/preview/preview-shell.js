@@ -31,6 +31,7 @@ export function startPreviewShell({
       instance.destroy();
     } catch (error) {
       displayError('cleanup', error);
+      // eslint-disable-next-line no-console -- Keep teardown failures observable.
       console.error(error);
     }
   }

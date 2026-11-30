@@ -74,6 +74,7 @@ export function createPlaygroundCoordinator({
     if (state.onError) {
       state.onError(diagnostic);
     } else {
+      // eslint-disable-next-line no-console -- Fallback when no error callback is provided.
       console.error(diagnostic);
     }
   }
