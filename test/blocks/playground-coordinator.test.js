@@ -18,12 +18,15 @@ function message(port, type) {
   });
 }
 
-function frame() {
+function frame(sandbox) {
+  const element = document.createElement('iframe');
+  if (sandbox !== undefined) { element.setAttribute('sandbox', sandbox); }
   return Object.assign(new EventTarget(), {
     isConnected: true,
     src: `${window.location.origin}/blocks/playground/preview/index.html?frame=${frameId}`,
     contentWindow: { postMessage: sinon.spy() },
-    hasAttribute: () => false,
+    hasAttribute: (name) => element.hasAttribute(name),
+    sandbox: element.sandbox,
   });
 }
 
@@ -158,6 +161,57 @@ describe('unused playground coordinator', () => {
     expect(bootstrap).to.deep.equal({ type: 'preview-connect', frameId, protocolVersion: 1 });
     expect(origin).to.equal(window.location.origin);
     expect(ports).to.deep.equal([channels[0].port2]);
+  });
+
+  it('accepts opaque readiness only from the registered sandboxed frame and transfers one port', async () => {
+    const iframe = frame('allow-scripts');
+    coordinator.register(iframe, { frameId, init, onError });
+    ready(iframe);
+    ready(iframe, frameId, { origin: 'https://untrusted.example' });
+    ready(iframe, frameId, { origin: 'null', source: frame().contentWindow });
+    ready(iframe, 'another-frame', { origin: 'null' });
+    ready(iframe, frameId, {
+      origin: 'null',
+      data: { type: 'shell-ready', frameId, protocolVersion: 2 },
+    });
+    expect(channels).to.have.length(0);
+    expect(iframe.contentWindow.postMessage.called).to.be.false;
+
+    ready(iframe, frameId, { origin: 'null' });
+    expect(channels).to.have.length(1);
+    expect(await message(channels[0].port2, 'preview-init')).to.deep.equal({
+      ...init, type: 'preview-init', frameId,
+    });
+    ready(iframe, frameId, { origin: 'null' });
+    expect(channels).to.have.length(1);
+    expect(iframe.contentWindow.postMessage.calledOnce).to.be.true;
+    expect(iframe.contentWindow.postMessage.firstCall.args).to.deep.equal([
+      { type: 'preview-connect', frameId, protocolVersion: 1 },
+      '*',
+      [channels[0].port2],
+    ]);
+  });
+
+  it('rejects opaque readiness when the sandbox retains allow-same-origin', async () => {
+    const iframe = frame('allow-scripts allow-same-origin');
+    coordinator.register(iframe, { frameId, init, onError });
+    ready(iframe, frameId, { origin: 'null' });
+    expect(channels).to.have.length(0);
+    expect(iframe.contentWindow.postMessage.called).to.be.false;
+
+    ready(iframe);
+    expect(channels).to.have.length(1);
+    await message(channels[0].port2, 'preview-init');
+    expect(iframe.contentWindow.postMessage.firstCall.args[1]).to.equal(window.location.origin);
+  });
+
+  it('rejects opaque readiness for a sandboxed frame with a foreign deployment URL', () => {
+    const iframe = frame('allow-scripts');
+    iframe.src = `https://untrusted.example/blocks/playground/preview/index.html?frame=${frameId}`;
+    coordinator.register(iframe, { frameId, init, onError });
+    ready(iframe, frameId, { origin: 'null' });
+    expect(channels).to.have.length(0);
+    expect(iframe.contentWindow.postMessage.called).to.be.false;
   });
 
   it('delivers queued and subsequent typed updates only to their own frame', async () => {

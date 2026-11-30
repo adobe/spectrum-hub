@@ -66,7 +66,7 @@ Do not change component discovery, prop extraction, daily workflows, catalogs,
 or preview consumers in this phase. Nothing imports the manifest in production.
 The existing extraction and legacy previews retain their current version
 selection. Wiring extraction to the manifest is a later activation prerequisite,
-not part of phase 2. Its owning future slice has not been assigned yet.
+not part of phase 2. Phase 6 owns that work before RSP S2/AI activation.
 
 `deps/rsp/version.json` owns the phase 2 pins: S2 `1.8.2`, AI `0.5.2`, and
 React/ReactDOM `19.3.1`. The manifest keeps self-contained version metadata
@@ -161,6 +161,19 @@ These preparations leave production parents on legacy frames and do not
 enable sandboxing outside the test harness. Route inventory, package-level
 interaction checks, deployment headers, and request/loading budgets remain
 activation gates.
+
+### Phase 6 prerequisite: RSP extraction and runtime pin alignment
+
+Phase 6 owns connecting RSP discovery, extraction, and their daily workflow to
+the committed manifest's S2/AI package pins before production previews consume
+that manifest. Regenerate affected catalogs and export data from those same
+package versions. Verify that the runtime's S2, AI, and React pins remain
+compatible. A mismatch blocks RSP activation; do not fall back to floating or
+latest package versions.
+
+Phase 4's unused adapters do not satisfy this gate. Phase 5 retains legacy RSP
+frames and does not activate the RSP manifest. Preserve legacy consumer
+compatibility while preparing the phase 6 pipeline.
 
 ### Phase 7: sandbox activation
 

@@ -83,6 +83,7 @@ export function startPreviewShell({
       }
       if (!instance || !['update', 'updateTheme', 'destroy']
         .every((method) => typeof instance[method] === 'function')) {
+        if (typeof instance?.destroy === 'function') { release(instance); }
         throw new Error('Preview adapter must implement update, updateTheme, and destroy.');
       }
       adapter = instance;

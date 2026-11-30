@@ -148,11 +148,29 @@ behavior changes. Do not weaken the sandbox to resolve unspecified behavior.
 
 ## Task 2: Prove that the opaque-origin sandbox can load the real runtime
 
-- [x] Add a disposable, uncommitted browser probe or test-only fixture with:
+- [x] Add a disposable, uncommitted browser probe or test-only fixture using the
+  authenticated shell connection. Open
+  `/test/a11y/fixtures/playground-shell.html` on the local server. After its
+  module loads, run this in the browser console:
 
-  ```html
-  <iframe sandbox="allow-scripts" src="/blocks/playground/preview/index.html"></iframe>
+  ```js
+  window.playgroundHarness.add('opaque-swc-probe', {
+    sandbox: 'allow-scripts',
+    model: {
+      component: 'button',
+      implementation: 'swc',
+      snippetMarkup: '<swc-button>Sandbox probe</swc-button>',
+      values: {},
+    },
+  });
   ```
+
+  The fixture sets the sandbox before navigation, includes the frame ID in
+  `?frame=opaque-swc-probe`, and registers that same ID with the coordinator
+  before attaching the iframe. A bare iframe without the query parameter and
+  registration cannot initialize. Reload the fixture before repeating the
+  probe with the same ID. RSP probes also need a prepared runtime from
+  `buildRspRuntime(model, manifest)`, as used by the adapter tests.
 
 - [ ] Load actual repository modules, SWC and RSP modules, the S2/AI import map,
   CSS and its nested imports, fonts, snippet data, and images. A mocked blank

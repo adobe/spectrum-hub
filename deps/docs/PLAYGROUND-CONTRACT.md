@@ -52,7 +52,9 @@ current version selection.
 The unused adapter shares S2 contexts across S2 and AI; pinned URLs alone
 do not establish that identity. Only its test harness currently consumes the
 manifest. Runtime activation and mixed-cache compatibility checks remain
-separate rollout stages. Regeneration and check commands are in the
+separate rollout stages. Phase 6 owns aligning RSP discovery, extraction, and
+the daily workflow with the manifest's package pins before RSP activation.
+Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 
 ## Unused shared shell (phase 3)
@@ -145,14 +147,17 @@ object with synchronous `update(message)`, `updateTheme(scheme)`, and `destroy()
 methods. Context contains `model`, `runtime`, `mount`,
 `ownerDocument` (also named `document`), `reportError(phase, error)`, and
 `reportDiagnostic({ message, ...fields })`. The shell destroys an instance
-that finishes after teardown or failure. Cleanup failures are visible and
-logged rather than swallowed.
+that finishes after teardown or failure. It also calls a usable `destroy()`
+when rejecting an instance for missing lifecycle methods. Cleanup failures
+are visible and logged rather than swallowed.
 
 The coordinator prepares an opaque-origin bootstrap exception only for an
 explicitly sandboxed registered frame without `allow-same-origin`. It accepts
 that frame's `"null"` origin and uses `"*"` only for its port transfer.
 Ordinary frames reject `"null"`. No sandbox is enabled by production parents.
 The test harness can opt into it before navigation for loading probes.
+Coordinator unit tests cover this exception and reject opaque readiness from
+ordinary frames, frames with `allow-same-origin`, and foreign deployment URLs.
 
 Real-frame tests use the actual shell and coordinator with deterministic
 test adapters. They cover message boundaries and accessibility, not actual

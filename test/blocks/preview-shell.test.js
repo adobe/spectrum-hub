@@ -240,6 +240,56 @@ describe('unused shared preview shell', () => {
       .to.equal('Preview unavailable (runtime): Required stylesheet failed');
   });
 
+  ['update', 'updateTheme'].forEach((method) => {
+    it(`releases resources from a rejected adapter missing ${method}`, async () => {
+      const onResource = sinon.spy();
+      adapter[method] = undefined;
+      adapter.destroy = sinon.spy(() => {
+        ownerDocument.removeEventListener('preview-resource', onResource);
+      });
+      importAdapter.resolves({
+        init: () => {
+          ownerDocument.addEventListener('preview-resource', onResource);
+          return adapter;
+        },
+      });
+      start();
+      const port = connect();
+      const notify = sinon.spy(channels[0].port2, 'postMessage');
+      const failed = receive(port, 'preview-error');
+      port.postMessage(init);
+      expect(await failed).to.include({
+        phase: 'mount',
+        message: 'Preview adapter must implement update, updateTheme, and destroy.',
+      });
+      ownerDocument.dispatchEvent(new Event('preview-resource'));
+      expect(onResource.called).to.be.false;
+      expect(adapter.destroy.calledOnce).to.be.true;
+      expect(notify.calledOnce).to.be.true;
+      expect(ownerDocument.getElementById('preview-error').hidden).to.be.false;
+      shell.destroy();
+      expect(adapter.destroy.calledOnce).to.be.true;
+    });
+  });
+
+  it('cleans up an invalid adapter without replacing its reported initialization error', async () => {
+    importAdapter.resolves({
+      init: ({ reportError }) => {
+        reportError('mount', new Error('Original adapter failure'));
+        return { destroy: adapter.destroy };
+      },
+    });
+    start();
+    const port = connect();
+    const notify = sinon.spy(channels[0].port2, 'postMessage');
+    const failed = receive(port, 'preview-error');
+    port.postMessage(init);
+    expect(await failed).to.include({ phase: 'mount', message: 'Original adapter failure' });
+    expect(ownerDocument.getElementById('preview-error').textContent).to.contain('Original adapter failure');
+    expect(adapter.destroy.calledOnce).to.be.true;
+    expect(notify.calledOnce).to.be.true;
+  });
+
   it('reports mount and update failures instead of claiming the preview mounted', async () => {
     adapter.update.throws(new Error('invalid property'));
     start();
