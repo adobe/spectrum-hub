@@ -28,6 +28,10 @@ Conversation-turn and response-status share their state updates through
 changes to the root's `type` and `status` attributes. The code builder applies the
 same updates before serialization, so displayed and copied HTML reflects the
 selected message, labels, descriptions, and steps without playground-only scripts.
+Both the parent and SWC preview dynamically import the helper only for these two
+SWC examples. The parent loads it alongside the playground inputs and passes
+its updater factory into `buildSwcSnippet()`, keeping serialization synchronous.
+Other SWC examples and RSP/native playgrounds do not request the helper.
 
 ### Prepared runtime manifest, not active input
 

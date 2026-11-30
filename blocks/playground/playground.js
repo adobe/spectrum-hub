@@ -10,7 +10,6 @@ import {
   TEXT_KEYS,
 } from './playground-data.js';
 import { hasLabelProp } from '../../deps/rsp/playground/apply-rsp-prop.js';
-import { createSnippetStateUpdater } from '../../deps/swc/playground/snippet-state.js';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 import { getPlaygroundConfig } from '../../scripts/utils/implementations.js';
 import { isUnsetOption, optionLabel } from '../../deps/shared/playground/unset-control-options.js';
@@ -208,7 +207,7 @@ function buildSnippetElement(
   applySnippetChildren(el, currentProps, fragmentRoot, hasRealLabelTarget);
 }
 
-export function buildSwcSnippet(tagName, currentProps, markup) {
+export function buildSwcSnippet(tagName, currentProps, markup, createStateUpdater) {
   const { fragmentRoot, siblings } = parseHtmlFragmentRoot(markup, tagName);
   // A handful of components (e.g. link) render as native markup with no
   // swc-<name> custom element of their own — build the disclosure/live
@@ -226,7 +225,7 @@ export function buildSwcSnippet(tagName, currentProps, markup) {
     hasRealLabelAttribute,
     (prop, { attribute }) => attribute,
   );
-  createSnippetStateUpdater(el)?.();
+  createStateUpdater?.(el)?.();
   const rootMarkup = serializeElement(el);
   // A trigger-anchored component's real usage needs its trigger too, or the
   // `for="..."` on the copied snippet dangles — include it verbatim.
@@ -714,13 +713,21 @@ export default async function init(el) {
   let controlsSheet;
   let propRows;
   let snippetMarkup;
+  let createStateUpdater;
 
   try {
+    const [inputs, snippetState] = await Promise.all([
+      fetchPlaygroundInputs(base, componentMeta, component, implementation, sheetUrl),
+      implementation === 'swc' && ['conversation-turn', 'response-status'].includes(component)
+        ? import('../../deps/swc/playground/snippet-state.js')
+        : null,
+    ]);
     ({
       componentsSheet, controlsSheet, propRows, snippetMarkup,
-    } = await fetchPlaygroundInputs(base, componentMeta, component, implementation, sheetUrl));
+    } = inputs);
+    createStateUpdater = snippetState?.createSnippetStateUpdater;
   } catch (err) {
-    config.log('sandbox block: data fetch failed', err);
+    config.log('sandbox block: initialization failed', err);
     el.remove();
     return;
   }
@@ -736,7 +743,7 @@ export default async function init(el) {
   // preview shell would use anyway.
   const SNIPPET_BUILDERS = {
     rsp: (name, props) => buildRspSnippet(name, props, snippetMarkup, hasRealLabelProp, component),
-    swc: (name, props) => buildSwcSnippet(name, props, snippetMarkup),
+    swc: (name, props) => buildSwcSnippet(name, props, snippetMarkup, createStateUpdater),
   };
   const buildSnippet = SNIPPET_BUILDERS[implementation] ?? SNIPPET_BUILDERS.swc;
 

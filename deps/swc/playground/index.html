@@ -27,7 +27,6 @@
       requestMarkup,
     } from '../../shared/playground/prop-listener.js';
     import { applySwcProp } from './apply-swc-prop.js';
-    import { createSnippetStateUpdater } from './snippet-state.js';
     import { showError, resolvePreviewParams } from '../../../blocks/playground/preview-params.js';
 
     const mount = document.getElementById('mount');
@@ -79,7 +78,14 @@
           .filter((name) => name.startsWith('swc-')),
       )];
 
-      await Promise.all(tags.map(async (tag) => {
+      const snippetStatePromise = ['swc-conversation-turn', 'swc-response-status'].includes(root.localName)
+        ? import('./snippet-state.js').catch((error) => {
+          showError(`Failed to load snippet state for ${component}`);
+          throw error;
+        })
+        : null;
+
+      const [snippetState] = await Promise.all([snippetStatePromise, ...tags.map(async (tag) => {
         try {
           await defineSwc(tag.slice(4));
         } catch (err) {
@@ -89,11 +95,11 @@
           }
           // Secondary family member — root still renders without it.
         }
-      }));
+      })]);
 
       executeSnippetScripts(mount);
 
-      const updateSnippetState = createSnippetStateUpdater(root);
+      const updateSnippetState = snippetState?.createSnippetStateUpdater(root);
       if (updateSnippetState) {
         updateSnippetState();
         new MutationObserver(updateSnippetState).observe(root, {

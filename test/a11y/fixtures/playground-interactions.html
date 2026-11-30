@@ -57,6 +57,12 @@
   </main>
   <script type="module">
     import init from '/blocks/playground/playground.js';
+    const selected = new URLSearchParams(window.location.search).get('playgrounds')?.split(',');
+    if (selected) {
+      document.querySelectorAll('.playground').forEach((block) => {
+        if (!selected.includes(block.id)) { block.remove(); }
+      });
+    }
     await Promise.all([...document.querySelectorAll('.playground')].map(init));
   </script>
 </body>

@@ -151,6 +151,62 @@ async function rspTree(block) {
   return value ? JSON.parse(value) : null;
 }
 
+for (const id of ['rsp-button', 'ios-button', 'android-button', 'swc-button']) {
+  test(`${id} does not download snippet-state in the parent or preview`, async ({ page }) => {
+    const requests = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/snippet-state.js')) { requests.push(request.url()); }
+    });
+
+    await page.goto(`${FIXTURE}?playgrounds=${id}`);
+    const block = page.locator(`#${id}`);
+    await expect(block.locator('.playground-layout')).toBeVisible();
+    if (id === 'rsp-button') {
+      await expect.poll(async () => (await rspTree(block))?.props.children.props.isDisabled)
+        .toBe(false);
+    } else if (id === 'swc-button') {
+      const button = block.frameLocator('iframe').locator('swc-button');
+      await block.getByRole('switch', { name: 'isDisabled' }).click();
+      await expect(button).toHaveAttribute('disabled', '');
+    } else {
+      await expect(block.frameLocator('iframe').locator('#preview-image'))
+        .toHaveAttribute('src', '/playground/button/images/'
+          + `${id.split('-')[0]}/variant-default.png`);
+    }
+    expect(requests).toEqual([]);
+  });
+}
+
+test('snippet-state loads once per document only for the two stateful SWC examples', async ({ page }) => {
+  const frames = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/snippet-state.js')) { frames.push(request.frame()); }
+  });
+
+  await page.goto(`${FIXTURE}?playgrounds=swc-conversation-turn,swc-response-status`);
+  const turn = page.locator('#swc-conversation-turn');
+  const status = page.locator('#swc-response-status');
+  await status.scrollIntoViewIfNeeded();
+  await turn.getByRole('combobox', { name: 'type', exact: true }).selectOption('system');
+  await status.getByRole('combobox', { name: 'status', exact: true }).selectOption('complete');
+  await expect(turn.frameLocator('iframe').locator('swc-system-message')).toHaveCount(1);
+  await expect(status.frameLocator('iframe').locator('swc-response-status-step')).toHaveCount(4);
+  expect(frames.filter((frame) => frame === page.mainFrame())).toHaveLength(1);
+  expect(frames.filter((frame) => frame !== page.mainFrame())).toHaveLength(2);
+});
+
+test('a failed snippet-state import displays a preview error instead of stale content', async ({ page, context }) => {
+  await context.route('**/snippet-state.js', (route) => (
+    route.request().frame() === page.mainFrame() ? route.continue() : route.abort()
+  ));
+
+  await page.goto(`${FIXTURE}?playgrounds=swc-conversation-turn`);
+  const block = page.locator('#swc-conversation-turn');
+  await expect(block.locator('.playground-layout')).toBeVisible();
+  await expect(block.frameLocator('iframe').locator('body'))
+    .toHaveText('Failed to load snippet state for conversation-turn');
+});
+
 test('RSP controls deliver typed values only to their own live component', async ({ page }) => {
   await gotoFixture(page);
   const active = page.locator('#rsp-button');

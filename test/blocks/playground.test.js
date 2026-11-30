@@ -377,6 +377,30 @@ describe('buildSwcSnippet — prompt-field markup', () => {
 });
 
 describe('buildSwcSnippet — AI Toolkit markup', () => {
+  let createSnippetStateUpdater;
+
+  before(async () => {
+    ({ createSnippetStateUpdater } = await import('../../deps/swc/playground/snippet-state.js'));
+  });
+
+  it('applies an injected state updater synchronously before serialization', () => {
+    const update = sinon.spy();
+    const createUpdater = sinon.spy((root) => () => {
+      update();
+      root.textContent = 'Selected state';
+    });
+    const snippet = buildSwcSnippet(
+      'swc-conversation-turn',
+      {},
+      '<swc-conversation-turn>Initial state</swc-conversation-turn>',
+      createUpdater,
+    );
+
+    expect(createUpdater.calledOnce).to.be.true;
+    expect(update.calledOnce).to.be.true;
+    expect(snippet).to.equal('<swc-conversation-turn>Selected state</swc-conversation-turn>');
+  });
+
   it('applies conversation-turn controls to the copied turn rather than a wrapper', async () => {
     const response = await fetch('/deps/swc/playground/snippets/conversation-turn.html');
     expect(response.ok).to.be.true;
@@ -390,7 +414,7 @@ describe('buildSwcSnippet — AI Toolkit markup', () => {
       template.innerHTML = buildSwcSnippet('swc-conversation-turn', {
         type: { attribute: 'type', value: type },
         accessibleLabel: { attribute: 'accessible-label', value: 'Example turn' },
-      }, markup);
+      }, markup, createSnippetStateUpdater);
       const turn = template.content.firstElementChild;
       expect(turn.localName).to.equal('swc-conversation-turn');
       expect(turn.getAttribute('type')).to.equal(type);
@@ -421,7 +445,7 @@ describe('buildSwcSnippet — AI Toolkit markup', () => {
       const template = document.createElement('template');
       template.innerHTML = buildSwcSnippet('swc-response-status', {
         status: { attribute: 'status', value },
-      }, markup);
+      }, markup, createSnippetStateUpdater);
       const status = template.content.firstElementChild;
       expect(status.getAttribute('status')).to.equal(value);
       expect(status.querySelector('[slot="label"]').textContent.trim()).to.equal(expected);
