@@ -125,6 +125,8 @@ initialization or commands produce a visible shell alert and an error notificati
 Properties queue through asynchronous adapter loading and initialization;
 themes retain the latest requested scheme. Failures stop mounting rather than
 overwriting an adapter-reported error or announcing success.
+A later initialization result or rejection does not replace an error the
+adapter already reported or send another failure notification.
 
 [`protocol.js`](../../blocks/playground/preview/protocol.js) owns adapter
 selection: `swc` resolves to `deps/swc/playground/swc-preview.js`, `rsp` to

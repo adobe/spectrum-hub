@@ -36,7 +36,7 @@ export function startPreviewShell({
   }
 
   function reportError(phase, error) {
-    if (destroyed) { return; }
+    if (destroyed || failed) { return; }
     failed = true;
     pending.length = 0;
     displayError(phase, error);
@@ -77,13 +77,13 @@ export function startPreviewShell({
         reportError,
         reportDiagnostic,
       });
+      if (destroyed || failed) {
+        if (typeof instance?.destroy === 'function') { release(instance); }
+        return;
+      }
       if (!instance || !['update', 'updateTheme', 'destroy']
         .every((method) => typeof instance[method] === 'function')) {
         throw new Error('Preview adapter must implement update, updateTheme, and destroy.');
-      }
-      if (destroyed || failed) {
-        release(instance);
-        return;
       }
       adapter = instance;
       for (const propertyUpdate of pending.splice(0)) {

@@ -187,6 +187,47 @@ describe('unused shared preview shell', () => {
     expect(ownerDocument.getElementById('preview-error').textContent).to.contain('adapter unavailable');
   });
 
+  ['returns no instance', 'rejects'].forEach((outcome) => {
+    it(`preserves the first reported error when adapter initialization ${outcome}`, async () => {
+      importAdapter.resolves({
+        init: async ({ reportError }) => {
+          reportError('runtime', new Error('Required stylesheet failed'));
+          if (outcome === 'rejects') { throw new Error('Initialization stopped'); }
+        },
+      });
+      start();
+      const port = connect();
+      const notify = sinon.spy(channels[0].port2, 'postMessage');
+      const failed = receive(port, 'preview-error');
+      port.postMessage(init);
+      expect(await failed).to.include({ phase: 'runtime', message: 'Required stylesheet failed' });
+      expect(ownerDocument.getElementById('preview-error').textContent)
+        .to.equal('Preview unavailable (runtime): Required stylesheet failed');
+      expect(notify.calledOnce).to.be.true;
+      expect(ownerDocument.getElementById('mount').getAttribute('aria-busy')).to.equal('false');
+    });
+  });
+
+  it('releases an adapter returned after reporting an initialization error', async () => {
+    importAdapter.resolves({
+      init: async ({ reportError }) => {
+        reportError('runtime', new Error('Required stylesheet failed'));
+        return adapter;
+      },
+    });
+    start();
+    const port = connect();
+    const notify = sinon.spy(channels[0].port2, 'postMessage');
+    const failed = receive(port, 'preview-error');
+    port.postMessage(init);
+    await failed;
+    expect(adapter.destroy.calledOnce).to.be.true;
+    expect(adapter.updateTheme.called).to.be.false;
+    expect(notify.calledOnce).to.be.true;
+    expect(ownerDocument.getElementById('preview-error').textContent)
+      .to.equal('Preview unavailable (runtime): Required stylesheet failed');
+  });
+
   it('reports mount and update failures instead of claiming the preview mounted', async () => {
     adapter.update.throws(new Error('invalid property'));
     start();
