@@ -28,6 +28,10 @@ Conversation-turn and response-status share their state updates through
 changes to the root's `type` and `status` attributes. The code builder applies the
 same updates before serialization, so displayed and copied HTML reflects the
 selected message, labels, descriptions, and steps without playground-only scripts.
+Both the parent and SWC preview dynamically import the helper only for these two
+SWC examples. The parent loads it alongside the playground inputs and passes
+its updater factory into `buildSwcSnippet()`, keeping serialization synchronous.
+Other SWC examples and RSP/native playgrounds do not request the helper.
 
 ### Prepared runtime manifest, not active input
 
@@ -49,6 +53,110 @@ The future adapter must share S2 contexts across S2 and AI; pinned URLs alone
 do not establish that identity. Runtime activation and mixed-cache compatibility
 checks remain separate rollout stages. Regeneration and check commands are in
 the [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
+
+## Unused shared shell (phase 3)
+
+[`preview/index.html`](../../blocks/playground/preview/index.html) is a new,
+unused URL. Production parents still use the legacy frames and message
+contract above. No real adapters, manifest consumers, sandbox attributes, or
+deployment policies are activated here. The paths in the adapter allow-list
+are reserved for phase 4; without a test adapter, importing them currently fails.
+
+### Coordinator ownership
+
+[`createPlaygroundCoordinator()`](../../blocks/playground/playground-coordinator.js)
+creates one coordinator per owning page. Importing the module creates no
+singleton, listener, or observer. The caller owns its lifetime.
+
+| API | Contract |
+| --- | --- |
+| `json(url)`, `text(url)` | Share concurrent reads by URL and representation. Reject failed HTTP, parsing, and network operations; evict failures so the next call can retry. |
+| `register(iframe, options)` | Require a unique iframe and string `frameId`. Accept `initPromise` or `init`, plus optional `onMounted`, `onError`, and `onDiagnostic` callbacks. Return a registration-scoped unregister function. |
+| `update(iframe, { property, attribute, value, controlType })` | Queue updates until connected. Preserve booleans, finite numbers, strings, and `null`; normalize `"yes"`/`"no"` to booleans except for `textfield` and `slider`. Ignore absent values or retired frames; throw on malformed active updates. |
+| `broadcastTheme()` | Send `"dark"`, `"light"`, or `null` from the theme root's forced-scheme classes. One observer also broadcasts root class changes and prunes removed frames. |
+| `size` | Count active registrations. |
+| `destroy()` | Unregister all frames, close ports, clear timers/cache, and disconnect the page listener and observer. Repeated calls are safe. |
+
+Register a disconnected iframe before starting its initial navigation and
+appending it. Its URL must include `?frame=<encoded-frame-id>`. Do not attach
+the coordinator to an already-loaded document: the first `load` is its initial
+shell load, and a subsequent `load` retires the connection with a navigation
+error. To restart, create and register a new frame rather than reconnecting
+the navigated document.
+
+Registration starts a 30-second mount deadline. Successful mounting cancels
+it. Initialization rejection, connection failure, navigation, and startup
+timeout reach `onError({ type, frameId, phase, message })`; without `onError`,
+the coordinator logs the diagnostic through `console.error`. The activating
+parent must provide visible error handling. Explicit unregister removes the
+parent connection, not the iframe itself. The caller owns frame removal;
+the shell releases its adapter on `pagehide` or explicit shell destruction.
+
+### Bootstrap and port messages
+
+The current deployment contract requires the parent and shell document URLs
+to share an exact origin: protocol, hostname, and port. The shell derives its
+trusted parent origin from its own URL, not a message field or referrer.
+Preview and production deployment assumptions must still be confirmed before
+activation. This is not an allow-list of all Adobe or AEM hosts.
+
+The shell sends `{ type: "shell-ready", frameId, protocolVersion: 1 }`.
+The coordinator matches the registered `iframe.contentWindow`, frame ID,
+version, and expected origin before transferring one port in
+`{ type: "preview-connect", frameId, protocolVersion: 1 }`. The shell accepts
+that bootstrap only from `window.parent` with its exact trusted origin,
+matching ID/version, and exactly one port. It then removes its window-message
+listener. A frame ID routes messages; it is not a secret.
+
+Ongoing commands and notifications use only the transferred port. Every
+message carries its registered `frameId`:
+
+| Direction | Message | Payload |
+| --- | --- | --- |
+| Parent to shell | `preview-init` | Once only: `model` with nonempty `component` and allow-listed `implementation`; optional `runtime` object or `null`. Adapter-specific model/runtime semantics belong to phase 4. |
+| Parent to shell | `prop-update` | A nonempty `property` and/or `attribute`, plus scalar `value` or `null`. |
+| Parent to shell | `theme-update` | `scheme`: `"light"`, `"dark"`, or `null`. |
+| Shell to parent | `preview-mounted` | Initialization and queued updates completed without failure. |
+| Shell to parent | `preview-error` | `phase` and `message` strings. The parent retires the failed registration. |
+| Shell to parent | `preview-diagnostic` | A `message` string and optional diagnostic fields. |
+
+Duplicate initialization cannot remount the adapter. Invalid in-session
+initialization or commands produce a visible shell alert and an error notification.
+Properties queue through asynchronous adapter loading and initialization;
+themes retain the latest requested scheme. Failures stop mounting rather than
+overwriting an adapter-reported error or announcing success.
+A later initialization result or rejection does not replace an error the
+adapter already reported or send another failure notification.
+
+[`preview-message-contract.js`](../../blocks/playground/preview/preview-message-contract.js) owns adapter
+selection: `swc` resolves to `deps/swc/playground/swc-preview.js`, `rsp` to
+`deps/rsp/playground/rsp-preview.js`, and `ios`/`android` to
+`blocks/playground/preview/image-preview.js`, relative to the shell's deployment
+base. Initialization must not contain `adapterUrl`, including inside `model`.
+The shell never imports an adapter URL supplied by a message. The parent
+exposes no generic fetch, evaluation, storage, navigation, or action commands.
+
+### Adapter lifecycle and remaining gates
+
+An adapter exports `init(context)`, which may resolve asynchronously to an
+object with synchronous `update(message)`, `updateTheme(scheme)`, and `destroy()`
+methods. Context contains `model`, `runtime`, `mount`, `imageViewer`,
+`ownerDocument` (also named `document`), `reportError(phase, error)`, and
+`reportDiagnostic({ message, ...fields })`. The shell destroys an instance
+that finishes after teardown or failure. Cleanup failures are visible and
+logged rather than swallowed.
+
+The coordinator prepares an opaque-origin bootstrap exception only for an
+explicitly sandboxed registered frame without `allow-same-origin`. It accepts
+that frame's `"null"` origin and uses `"*"` only for its port transfer.
+Ordinary frames reject `"null"`. No sandbox is enabled, and this exception has
+unit coverage, not real-runtime isolation proof.
+
+Real-frame tests use the actual shell and coordinator with deterministic
+test adapters. They cover message boundaries and accessibility, not actual
+SWC/RSP/image packages, deployed CORS/CSP, or storage/parent-DOM isolation.
+Those remain gates in the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
+and [sandbox plan](../../.ai/docs/plans/2026-11-24-playground-sandbox.md).
 
 ## Rules the consumer follows
 
