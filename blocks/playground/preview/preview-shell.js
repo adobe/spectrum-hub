@@ -1,6 +1,6 @@
 import {
   PROTOCOL_VERSION, adapterPath, isPreviewInit, isPropUpdate, isThemeUpdate, matchesFrame,
-} from './protocol.js';
+} from './preview-message-contract.js';
 
 export function startPreviewShell({
   hostWindow = window,

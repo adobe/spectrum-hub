@@ -128,7 +128,7 @@ overwriting an adapter-reported error or announcing success.
 A later initialization result or rejection does not replace an error the
 adapter already reported or send another failure notification.
 
-[`protocol.js`](../../blocks/playground/preview/protocol.js) owns adapter
+[`preview-message-contract.js`](../../blocks/playground/preview/preview-message-contract.js) owns adapter
 selection: `swc` resolves to `deps/swc/playground/swc-preview.js`, `rsp` to
 `deps/rsp/playground/rsp-preview.js`, and `ios`/`android` to
 `blocks/playground/preview/image-preview.js`, relative to the shell's deployment

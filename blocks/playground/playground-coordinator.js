@@ -1,6 +1,6 @@
 import {
   PROTOCOL_VERSION, isNotification, isPreviewInit, isPropUpdate, matchesFrame,
-} from './preview/protocol.js';
+} from './preview/preview-message-contract.js';
 
 const FREEFORM_CONTROLS = new Set(['textfield', 'slider']);
 

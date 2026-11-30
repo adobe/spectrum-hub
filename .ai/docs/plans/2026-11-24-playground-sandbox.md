@@ -99,7 +99,7 @@ Use the refactored equivalents rather than building a second preview system:
 | `blocks/playground/playground-coordinator.js` | Own frame registration, initialization, message-channel ports, navigation/teardown cleanup, errors, and any approved link action. |
 | `blocks/playground/preview/index.html` | Provide the unused shell document, accessible mounts, and bootstrap module. |
 | `blocks/playground/preview/preview-shell.js` | Authenticate bootstrap, select an approved adapter, and receive initialization once. |
-| `blocks/playground/preview/protocol.js` | Own the protocol version, implementation-to-adapter allow-list, and message validation. |
+| `blocks/playground/preview/preview-message-contract.js` | Own the protocol version, implementation-to-adapter allow-list, and message validation. |
 | `deps/swc/playground/swc-preview.js` | Mount SWC, invoke the existing snippet-state helper after definition, and disconnect observers on teardown. |
 | `deps/swc/playground/snippet-state.js` (existing) | Share conversation-turn and response-status transformations between preview and copied output. Keep observer ownership in the adapter. |
 | `deps/swc/playground/snippets/conversation-turn.html`, `response-status.html` | Preserve authored markup and script-free copied HTML matching the selected controls. |
