@@ -96,7 +96,7 @@ export function startPreviewShell({
       mount.setAttribute('aria-busy', 'false');
       port.postMessage({ type: 'preview-mounted', frameId });
     } catch (error) {
-      reportError('mount', error);
+      reportError(error?.phase ?? 'mount', error);
     }
   }
 

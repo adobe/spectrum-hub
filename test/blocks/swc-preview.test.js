@@ -144,17 +144,51 @@ describe('unused SWC preview adapter', () => {
   it('reports secondary definition errors but rejects a failed primary definition', async () => {
     define.withArgs('tab').rejects(new Error('Secondary definition unavailable'));
     await start('tabs', '<swc-tabs><swc-tab>First</swc-tab></swc-tabs>');
-    expect(reportDiagnostic.firstCall.args[0].message).to.contain('Secondary definition unavailable');
+    expect(reportDiagnostic.firstCall.args[0]).to.include({
+      phase: 'runtime-import', message: 'Could not define swc-tab: Secondary definition unavailable',
+    });
     adapter.destroy();
-    define.withArgs('tabs').rejects(new Error('Primary definition unavailable'));
+    const failure = new Error('Primary definition unavailable');
+    define.withArgs('tabs').rejects(failure);
     let caught;
     try {
       await start('tabs', '<swc-tabs></swc-tabs>');
     } catch (error) {
       caught = error;
     }
-    expect(caught.message).to.contain('Primary definition unavailable');
+    expect(caught).to.include({ phase: 'runtime-import', message: 'Primary definition unavailable' });
+    expect(caught.cause).to.equal(failure);
     expect(ownerDocument.head.querySelector('link')).to.equal(null);
+    expect(mount.children.length).to.equal(0);
+  });
+
+  it('tags missing or script-only markup before defining components', async () => {
+    for (const markup of ['', '<script>window.unapprovedSnippet = true;</script>']) {
+      let caught;
+      try {
+        await start('button', markup);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).to.be.instanceOf(Error);
+      expect(caught.phase).to.equal('fragment-parse');
+      expect(define.called).to.be.false;
+      expect(mount.children.length).to.equal(0);
+    }
+  });
+
+  it('tags mounting failures separately from component definition failures', async () => {
+    const failure = new Error('Could not attach styles');
+    sinon.stub(ownerDocument.head, 'append').throws(failure);
+    let caught;
+    try {
+      await start('button', '<swc-button>Save</swc-button>');
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).to.include({ phase: 'mount', message: 'Could not attach styles' });
+    expect(caught.cause).to.equal(failure);
+    expect(define.calledWith('button')).to.be.true;
     expect(mount.children.length).to.equal(0);
   });
 

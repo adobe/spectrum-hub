@@ -199,6 +199,23 @@ describe('unused shared preview shell', () => {
     expect(ownerDocument.getElementById('preview-error').textContent).to.contain('adapter unavailable');
   });
 
+  ['fragment-parse', 'runtime-import', null].forEach((phase) => {
+    it(`reports ${phase ?? 'mount'} when adapter initialization rejects`, async () => {
+      const error = new Error('Adapter initialization failed');
+      if (phase) { error.phase = phase; }
+      importAdapter.resolves({ init: sinon.stub().rejects(error) });
+      start();
+      const port = connect();
+      const failed = receive(port, 'preview-error');
+      port.postMessage(init);
+      expect(await failed).to.include({
+        phase: phase ?? 'mount', message: 'Adapter initialization failed',
+      });
+      expect(ownerDocument.getElementById('preview-error').textContent)
+        .to.equal(`Preview unavailable (${phase ?? 'mount'}): Adapter initialization failed`);
+    });
+  });
+
   ['returns no instance', 'rejects'].forEach((outcome) => {
     it(`preserves the first reported error when adapter initialization ${outcome}`, async () => {
       importAdapter.resolves({

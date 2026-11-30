@@ -34,19 +34,13 @@ export async function init({
   ownerDocument = document,
   media = (query) => matchMedia(query),
 }) {
-  const fragment = parsePreviewFragment(model.snippetMarkup, ownerDocument);
-  const target = findPreviewTarget(fragment, model.componentTitle);
-  if (fragment && !target) { throw new Error(`Fragment does not contain ${model.componentTitle}.`); }
-  if (!runtime?.imports?.react || !runtime.imports.reactDom
-    || !Array.isArray(runtime.modules) || !Array.isArray(runtime.styles)) {
-    throw new Error('A prepared pinned RSP runtime is required.');
-  }
   let importMap;
   let root;
   let removeStyles;
   let scheme = null;
   let destroyed = false;
   let followPreference;
+  let phase = 'fragment-parse';
   const mirrored = new Set();
   const preference = media('(prefers-color-scheme: dark)');
 
@@ -68,6 +62,15 @@ export async function init({
   }
 
   try {
+    const fragment = parsePreviewFragment(model.snippetMarkup, ownerDocument);
+    const target = findPreviewTarget(fragment, model.componentTitle);
+    if (fragment && !target) { throw new Error(`Fragment does not contain ${model.componentTitle}.`); }
+    const currentProps = target ? previewProps(target) : {};
+    phase = 'runtime-import';
+    if (!runtime?.imports?.react || !runtime.imports.reactDom
+      || !Array.isArray(runtime.modules) || !Array.isArray(runtime.styles)) {
+      throw new Error('A prepared pinned RSP runtime is required.');
+    }
     if (runtime.importMap) {
       importMap = ownerDocument.createElement('script');
       importMap.type = 'importmap';
@@ -89,8 +92,8 @@ export async function init({
     if (!components[model.componentTitle] || !components.Provider) {
       throw new Error(`Missing RSP component or provider: ${model.componentTitle}.`);
     }
+    phase = 'mount';
     const { createElement, Fragment } = react;
-    const currentProps = target ? previewProps(target) : {};
     Object.entries(model.values ?? {}).forEach(([property, value]) => {
       const key = resolveRspPropKey(property, model.hasRealLabelProp);
       if (isUnsetOption(value)) {
@@ -208,6 +211,6 @@ export async function init({
     };
   } catch (error) {
     destroy();
-    throw error;
+    throw Object.assign(new Error(error?.message ?? String(error), { cause: error }), { phase });
   }
 }

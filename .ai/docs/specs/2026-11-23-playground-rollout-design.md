@@ -1,6 +1,6 @@
 # Incremental playground rollout
 
-Updated: November 24, 2026. Tracking ticket: SPDOCS-680.
+Updated: November 30, 2026. Tracking ticket: SPDOCS-680.
 
 ## Source and branch policy
 
@@ -10,25 +10,22 @@ source is commit `26ea9c7821026e54ba611008684b40dc8be70cfa`. The PR last referen
 an older head; verify its live state before PR-dependent work. Do not overwrite
 either source while extracting work.
 
-The first rollout branch is based on `main`. The next branch, `pg-runtime`,
-is based on `pg-tests` at `8c6b284dece880a1e1f4000bbabd59d4fdbda1db`, as requested.
-It includes that baseline and isolates phase 2 in commit `c333739c`.
-A separate snippet-state fix is committed as `7df51138` on `pg-runtime` before
-phase 3. Publication is not authorized yet. Do not push or open PRs until
+Phases 1 and 2, the snippet-state fix, and phase 3 are merged into `main`
+through [#230](https://github.com/adobe/spectrum-hub/pull/230),
+[#231](https://github.com/adobe/spectrum-hub/pull/231),
+[#232](https://github.com/adobe/spectrum-hub/pull/232), and
+[#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 3's merge commit
+is `f4a33f6f`. Its shell and coordinator remain unused by production parents.
+
+Phase 4 is implemented locally on `pg-adapters`, rebased onto `main` at
+`f4a33f6f`. It retains the merged phase 3 work and adds unused SWC and RSP S2/AI
+adapters. Phases 5 through 8 remain planned. Confirm the next branch base
+before continuing; this design does not choose bases for later slices.
+
+Source commits combine production changes and tests. Extract only the work
+owned by each rollout phase rather than applying the entire refactor commit.
+This design does not authorize publication. Do not push or open PRs until
 requested.
-
-The first branch, `pg-tests`, starts at
-`093e3eee9033c0233bd72e59bcb5c40874a473a6`. Source commits combine production
-changes and tests, so extract only the relevant test changes rather than apply
-the entire refactor commit.
-
-Phases 1 and 2 and the snippet-state fix are locally committed. Phase 3 is
-implemented on `pg-shell`, based on `pg-runtime` at planning commit `b6e74236`.
-Its shell and coordinator remain unused by production parents. Nothing has
-been published. Phase 4 is implemented locally on `pg-adapters`, based on
-`pg-shell` at `4c29eb71`, and remains unused. Phases 5 through 8 remain planned.
-Confirm the next branch base before continuing; this plan does not choose
-bases for later slices.
 
 ## Release boundaries
 
@@ -161,6 +158,12 @@ These preparations leave production parents on legacy frames and do not
 enable sandboxing outside the test harness. Route inventory, package-level
 interaction checks, deployment headers, and request/loading budgets remain
 activation gates.
+
+Initialization errors distinguish `fragment-parse`, `runtime-import`, and
+`mount`. The shell preserves the adapter's phase in its visible alert and
+parent notification. Untagged initialization failures still use `mount`.
+Adapter errors retain the original exception as their `cause`; the first
+reported failure remains authoritative.
 
 ### Phase 6 prerequisite: RSP extraction and runtime pin alignment
 

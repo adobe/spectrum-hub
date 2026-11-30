@@ -239,8 +239,10 @@ describe('unused RSP preview adapter', () => {
   });
 
   it('rejects invalid fragments and missing exports rather than mounting a partial tree', async () => {
-    for (const snippetMarkup of [
-      '<Button>', '<Button><Unknown /></Button>', '<Button styles="{{broken}}" />',
+    for (const [snippetMarkup, phase] of [
+      ['<Button>', 'fragment-parse'],
+      ['<Button><Unknown /></Button>', 'mount'],
+      ['<Button styles="{{broken}}" />', 'fragment-parse'],
     ]) {
       let caught;
       try {
@@ -249,26 +251,43 @@ describe('unused RSP preview adapter', () => {
         caught = error;
       }
       expect(caught).to.be.instanceOf(Error);
+      expect(caught.phase).to.equal(phase);
       expect(ownerDocument.head.querySelector('link, script')).to.equal(null);
     }
     expect(unmount.callCount).to.be.at.most(1);
   });
 
   it('rejects failed imports and missing declared exports without leaving an import map', async () => {
-    loadModule.withArgs('components').rejects(new Error('Package unavailable'));
+    const failure = new Error('Package unavailable');
+    loadModule.withArgs('components').rejects(failure);
     let caught;
     try {
       await start();
     } catch (error) { caught = error; }
-    expect(caught.message).to.equal('Package unavailable');
+    expect(caught).to.include({ phase: 'runtime-import', message: 'Package unavailable' });
+    expect(caught.cause).to.equal(failure);
     expect(ownerDocument.head.querySelector('link, script')).to.equal(null);
     loadModule.withArgs('components').resolves({ Provider: components.Provider });
     try {
       await start();
     } catch (error) { caught = error; }
-    expect(caught.message).to.equal('Missing runtime export: Text.');
+    expect(caught).to.include({ phase: 'runtime-import', message: 'Missing runtime export: Text.' });
     expect(ownerDocument.head.querySelector('link, script')).to.equal(null);
     expect(createRoot.called).to.be.false;
+  });
+
+  it('tags a missing prepared runtime without attempting imports', async () => {
+    runtime = null;
+    let caught;
+    try {
+      await start();
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).to.include({
+      phase: 'runtime-import', message: 'A prepared pinned RSP runtime is required.',
+    });
+    expect(loadModule.called).to.be.false;
   });
 
   it('releases resources if rendering throws during initialization', async () => {
@@ -280,7 +299,7 @@ describe('unused RSP preview adapter', () => {
     } catch (error) {
       caught = error;
     }
-    expect(caught.message).to.equal('Synchronous render failed');
+    expect(caught).to.include({ phase: 'mount', message: 'Synchronous render failed' });
     expect(unmount.calledOnce).to.be.true;
     expect(ownerDocument.head.querySelector('link, script')).to.equal(null);
   });

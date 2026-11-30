@@ -45,6 +45,7 @@ export async function init({
   let observer;
   let destroyed = false;
   let scheme = null;
+  let phase = 'fragment-parse';
   const preference = media('(prefers-color-scheme: dark)');
 
   function destroy() {
@@ -71,14 +72,16 @@ export async function init({
     const root = prepareMarkup(model, mount, ownerDocument, listeners);
     const tags = [...new Set([...mount.querySelectorAll('*')]
       .map(({ localName }) => localName).filter((tag) => tag.startsWith('swc-')))];
+    phase = 'runtime-import';
     await Promise.all(tags.map(async (tag) => {
       try {
         await define(tag.slice(4));
       } catch (error) {
         if (tag === root.localName) { throw error; }
-        reportDiagnostic({ message: `Could not define ${tag}: ${error.message}` });
+        reportDiagnostic({ phase, message: `Could not define ${tag}: ${error.message}` });
       }
     }));
+    phase = 'mount';
     removeStyles = attachPreviewStyles([
       `https://unpkg.com/@adobe/spectrum-wc@${VERSION}/dist/swc.css`,
       new URL('./swc-preview.css', import.meta.url).href,
@@ -119,6 +122,6 @@ export async function init({
     };
   } catch (error) {
     destroy();
-    throw error;
+    throw Object.assign(new Error(error?.message ?? String(error), { cause: error }), { phase });
   }
 }

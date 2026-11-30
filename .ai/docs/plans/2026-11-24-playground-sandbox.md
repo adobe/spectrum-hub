@@ -1,6 +1,6 @@
 # Playground Sandbox Implementation Plan
 
-Updated: November 24, 2026. Tracking ticket: SPDOCS-680.
+Updated: November 30, 2026. Tracking ticket: SPDOCS-680.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` or `executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -25,14 +25,15 @@ owns release boundaries. Phase 7 enables sandboxing after SWC activation
 in phase 5 and RSP S2/AI activation in phase 6. Legacy cleanup moves to phase 8.
 Sandbox prerequisites belong in phases 3 and 4, not a second preview system.
 
-Current local checkpoints are `pg-tests` at `8c6b284d` and `pg-runtime` at
-`b6e74236`. The latter includes phase 2 (`c333739c`), the separate SWC
-snippet-state fix (`7df51138`), and planning updates. Phase 3 on `pg-shell`
-starts from `b6e74236` and adds the coordinator (`0ce83342`), authenticated shell
-(`c1fe483f`), and real-frame coverage and lifecycle hardening (`37eac0db`).
-Phase 4 on `pg-adapters` starts from `pg-shell` at `4c29eb71` and adds unused
-SWC and RSP S2/AI adapters. Neither the new shell nor sandboxing is active in
-production. Confirm later branch bases before implementation.
+Phases 1 and 2, the SWC snippet-state fix, and phase 3 are merged into `main`
+through [#230](https://github.com/adobe/spectrum-hub/pull/230),
+[#231](https://github.com/adobe/spectrum-hub/pull/231),
+[#232](https://github.com/adobe/spectrum-hub/pull/232), and
+[#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 4 on `pg-adapters`
+is rebased onto phase 3's merge commit, `f4a33f6f`, and adds unused SWC and
+RSP S2/AI adapters. Earlier stacked-branch checkpoints are historical, not
+the current base. Neither the new shell nor sandboxing is active in production.
+Confirm later branch bases before implementation.
 
 Native/mobile image playgrounds are no longer required. The new shell rejects
 `ios` and `android`; no image adapter or native activation is planned.
@@ -113,7 +114,6 @@ Use the refactored equivalents rather than building a second preview system:
 | `deps/rsp/playground/rsp-preview.js` | Preserve approved S2/AI imports, styles, overlays, and theme behavior under isolation. |
 | `deps/rsp/playground/build-preview-runtime.js`, `build-preview-element.js` | Prepare pinned shared-context imports and nested component trees without changing legacy helpers. |
 | `test/blocks/playground-coordinator.test.js`, `preview-shell.test.js`, `swc-preview.test.js`, `rsp-preview.test.js`, `rsp-preview-runtime.test.js` | Focused protocol, adapter, and cleanup tests. |
-| `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
 | `test/a11y/blocks/playground-shell.spec.js`, `test/a11y/fixtures/playground-shell.html` (phase 3) | Real unsandboxed shell/coordinator boundaries with test adapters, not real-package or isolation proof. |
 | `test/a11y/blocks/playground-adapters.spec.js` (phase 4) | Actual adapters and shell with deterministic remote-package responses; copied-state parity, typed controls, context mapping, themes, and errors. |
 | `test/a11y/blocks/playground-sandbox.spec.js` (new) | Real-browser isolation, loading, navigation, and allowed-behavior checks. |
@@ -238,6 +238,24 @@ registry. This adapter work belongs in phase 4.
   builder tests forward and compare copied output with the live adapter.
 - [x] Run focused adapter, copied-example, and teardown tests before continuing.
 
+Phase 4's focused unit checks include both RSP suites:
+
+```sh
+npm run test:file -- --files test/blocks/playground-coordinator.test.js test/blocks/preview-shell.test.js test/blocks/swc-preview.test.js test/blocks/rsp-preview.test.js test/blocks/rsp-preview-runtime.test.js test/blocks/playground.test.js
+```
+
+Run the existing shell and adapter browser checks separately from the future
+sandbox tests:
+
+```sh
+npx playwright test test/a11y/blocks/playground-shell.spec.js test/a11y/blocks/playground-adapters.spec.js
+```
+
+Confirm that invalid markup reports `fragment-parse`, failed component/module
+loading reports `runtime-import`, and mounting failures report `mount`.
+Both the shell alert and parent notification must retain that phase without
+replacing an earlier reported error.
+
 **Trade-off:** Approved state transformations stay in one existing module.
 Copied HTML captures the selected state; it does not carry playground observers
 for future attribute changes in a standalone application. If a new requirement
@@ -344,7 +362,7 @@ site remains outside the iframe's protection.
 - [ ] Run focused Web Test Runner suites:
 
   ```sh
-  npm run test:file -- --files test/blocks/playground-coordinator.test.js test/blocks/preview-shell.test.js test/blocks/swc-preview.test.js test/blocks/playground.test.js
+  npm run test:file -- --files test/blocks/playground-coordinator.test.js test/blocks/preview-shell.test.js test/blocks/swc-preview.test.js test/blocks/rsp-preview.test.js test/blocks/rsp-preview-runtime.test.js test/blocks/playground.test.js
   ```
 
 - [ ] Run real-frame browser and accessibility checks:
@@ -377,7 +395,9 @@ site remains outside the iframe's protection.
 
 - Main site navigation outside previews works unchanged.
 - Approved response-status behavior, controls, copied examples, themes, and
-  representative SWC/RSP/native previews still work.
+  representative SWC/RSP previews still work.
+- Legacy native image previews retain their compatibility canaries until
+  phase 8. They do not use the new shell and are not a sandbox activation gate.
 - Preview scripts cannot directly read or change the parent document or access
   the site's storage.
 - An unrelated website or sibling iframe cannot initialize a preview.

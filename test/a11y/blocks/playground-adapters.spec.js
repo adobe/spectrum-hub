@@ -129,6 +129,33 @@ test('adapter stylesheet errors are visible in both the actual shell and its par
   await expect(page.locator('#errors')).toContainText('stylesheet-load');
 });
 
+test('malformed RSP fragments retain their error phase in the shell and parent', async ({ page }) => {
+  await page.evaluate(() => window.playgroundHarness.add('failure', {
+    model: {
+      component: 'button', implementation: 'rsp', componentTitle: 'Button', snippetMarkup: '<Button>',
+    },
+  }));
+  await expect(page.frameLocator('#failure').getByRole('alert'))
+    .toContainText('Preview unavailable (fragment-parse): Invalid RSP preview fragment.');
+  await expect(page.locator('#errors'))
+    .toContainText('Preview unavailable (fragment-parse): Invalid RSP preview fragment.');
+});
+
+test('RSP module failures retain their error phase in the shell and parent', async ({ page }) => {
+  await page.route('https://esm.sh/react@**', (route) => route.fulfill({
+    status: 404, body: 'Missing React', headers: { 'Access-Control-Allow-Origin': '*' },
+  }));
+  await addRsp(page, 'failure', {
+    component: 'button',
+    componentTitle: 'Button',
+    runtimeSource: 's2',
+    snippetMarkup: '<Button>Save</Button>',
+  });
+  await expect(page.frameLocator('#failure').getByRole('alert'))
+    .toContainText('Preview unavailable (runtime-import):');
+  await expect(page.locator('#errors')).toContainText('Preview unavailable (runtime-import):');
+});
+
 test('mounted adapters retain accessible frame content', async ({ page, makeAxeBuilder }, testInfo) => {
   await addRsp(page, 'rsp', {
     component: 'button',

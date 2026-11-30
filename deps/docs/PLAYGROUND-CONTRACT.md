@@ -176,6 +176,21 @@ resources before rejecting. Stylesheet load errors and React render errors
 reach the visible shell and parent; secondary SWC definition failures and
 recoverable React errors are diagnostics.
 
+Initialization failures carry a phase that the shell preserves in its alert
+and `preview-error` notification:
+
+| Phase | Failure |
+| --- | --- |
+| `fragment-parse` | Missing or empty SWC markup, invalid RSP XML, a missing RSP target, or invalid selected-target property data. |
+| `runtime-import` | SWC primary-component definition failure, missing or invalid prepared RSP runtime, failed module import, or a missing declared RSP export. |
+| `mount` | Other initialization failures while applying values, attaching styles, or constructing/rendering the preview. Untagged adapter initialization failures also use this phase. |
+
+Tagged adapter exceptions preserve the original error as `cause`. Secondary
+SWC definition diagnostics also identify `runtime-import`. Asynchronous
+stylesheet and React failures retain `stylesheet-load` and `render`;
+adapter-module import failures retain `adapter-load`. These phases do not
+replace a failure already reported by the adapter.
+
 ### SWC
 
 [`swc-preview.js`](../swc/playground/swc-preview.js) defines snippet families
