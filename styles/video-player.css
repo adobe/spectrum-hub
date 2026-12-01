@@ -1,0 +1,98 @@
+/*
+ * Shared player for self-hosted video. Loaded on demand by
+ * scripts/utils/video-player.js, so a page without video never requests it.
+ *
+ * Sizing belongs to the consumer: the video block sets a size and aspect
+ * ratio, and a usage panel sizes its own frame. This file owns the stage
+ * surface and the control.
+ */
+
+.video-stage {
+  /*
+   * Spectrum 2 static tokens, defined here because the generated token set in
+   * styles.css does not carry them yet. Static means they do not follow the
+   * color scheme, which is right for a control that sits over video rather
+   * than over the page surface. Delete these three when the real tokens land;
+   * the names match, so nothing else changes.
+   */
+  --s2-transparent-static-black-750: rgb(0 0 0 / 56%);
+  --s2-transparent-static-black-800: rgb(0 0 0 / 64%);
+  --s2-transparent-static-white-1000: rgb(255 255 255);
+  --video-control-background: var(--s2-transparent-static-black-750);
+  --video-control-background-hover: var(--s2-transparent-static-black-800);
+  --video-control-color: var(--s2-transparent-static-white-1000);
+  --video-stage-background: light-dark(var(--s2-gray-1000), var(--s2-gray-25));
+
+  /* Placeholder for animation-duration-100. */
+  --video-control-transition-duration: 130ms;
+  --video-control-size: 50px;
+  --video-control-icon-size: 20px;
+  --video-control-inset: 16px;
+  --video-stage-radius: 32px;
+
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--video-stage-radius);
+  background-color: var(--video-stage-background);
+
+  video {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .video-control {
+    position: absolute;
+    inset-block-end: var(--video-control-inset);
+    inset-inline-end: var(--video-control-inset);
+    display: grid;
+    place-items: center;
+    inline-size: var(--video-control-size);
+    block-size: var(--video-control-size);
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--video-control-size) / 2);
+
+    /* Transparency belongs to the background, not the whole control, so the
+       glyph stays fully opaque over any frame. */
+    background-color: var(--video-control-background);
+    backdrop-filter: blur(16px);
+    color: var(--video-control-color);
+    cursor: pointer;
+    appearance: none;
+  }
+
+  .video-control:hover {
+    background-color: var(--video-control-background-hover);
+  }
+
+  /* Same down-state transform as a Spectrum button. */
+  .video-control:active {
+    transform: perspective(var(--video-control-size)) translateZ(-2px);
+  }
+
+  /* A 2px ring inset 4px reads against video in a way an outer ring cannot,
+     and the stage's own clipping would crop an outer one. */
+  .video-control:focus-visible {
+    outline: 2px solid var(--video-control-color);
+    outline-offset: -4px;
+  }
+
+  .video-control-icon {
+    inline-size: var(--video-control-icon-size);
+    block-size: var(--video-control-icon-size);
+    pointer-events: none;
+  }
+
+  /* The play triangle's visual mass sits left of its bounding box. */
+  .video-control[data-state="paused"] .video-control-icon {
+    margin-inline-start: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .video-control {
+      transition: background-color var(--video-control-transition-duration) linear;
+    }
+  }
+}

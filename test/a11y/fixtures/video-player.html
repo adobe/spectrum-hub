@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" class="spectrum-edge">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video player fixture</title>
+  <link rel="stylesheet" href="/styles/styles.css">
+  <style>
+    /* Sizing belongs to the consuming block, so the fixture supplies it. */
+    .harness { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: start; }
+    .harness > div { aspect-ratio: 16 / 9; }
+    .size-small { inline-size: 316px; --video-control-inset: 16px; }
+    .size-medium { inline-size: 799px; --video-control-inset: 24px; }
+    .size-large { inline-size: 1500px; max-inline-size: 100%; --video-control-inset: 32px; }
+  </style>
+</head>
+<body>
+  <main id="main-content">
+    <div class="section">
+      <div class="harness" id="harness"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { setConfig } from '/scripts/ak.js';
+    import buildVideoPlayer from '/scripts/utils/video-player.js';
+
+    setConfig({ codeBase: '' });
+
+    const harness = document.getElementById('harness');
+    [
+      ['size-small', 'Button opens with a bounce'],
+      ['size-medium', 'Panel slides in from the trailing edge'],
+      ['size-large', 'Tray expands on open'],
+    ].forEach(([size, title]) => {
+      const player = buildVideoPlayer({ src: '', title });
+      player.classList.add(size);
+      harness.append(player);
+    });
+  </script>
+</body>
+</html>
