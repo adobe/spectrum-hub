@@ -131,6 +131,25 @@ test(`${block.name} block auto-blocks an uploaded video and spares links that ar
   await expect(survivor).not.toHaveClass(/\bvideo\b/);
 });
 
+test(`${block.name} block keeps its size and ratio when the auto-block also matched the link`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Block ownership is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  const owned = page.locator('.owned-link .video');
+  // One player, built by the block rather than by the link.
+  await expect(owned.locator('.video-stage')).toHaveCount(1);
+  await expect(owned).toHaveClass(/\blarge\b/);
+  await expect(owned).toHaveClass(/\baspect-4-3\b/);
+
+  const { maxWidth, ratio } = await owned.evaluate((el) => ({
+    maxWidth: getComputedStyle(el).maxInlineSize,
+    ratio: getComputedStyle(el.querySelector('.video-stage')).aspectRatio,
+  }));
+  expect(maxWidth).toBe('1500px');
+  expect(ratio).toBe('4 / 3');
+});
+
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
 

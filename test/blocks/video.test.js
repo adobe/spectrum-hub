@@ -867,3 +867,72 @@ describe('video block, aspect ratio', () => {
     expect(block.classList.contains('medium')).to.equal(true);
   });
 });
+
+describe('video block, a link a block already owns', () => {
+  /** Mirrors decorateLinks, which marks every anchor in a section. */
+  function autoBlock(link) {
+    link.classList.add('video', 'auto-block');
+    return link;
+  }
+
+  it('leaves a link inside an authored video block to that block', async () => {
+    const { wrapper, block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, 'large');
+    document.body.append(wrapper);
+    const link = block.querySelector('a');
+
+    // Link blocks load before blocks, so the anchor is decorated first.
+    await init(autoBlock(link));
+    await init(block);
+
+    expect(block.isConnected).to.equal(true);
+    expect(block.classList.contains('large')).to.equal(true);
+    expect(block.querySelector('.video-stage video') === null).to.equal(false);
+    expect(block.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal(`Play ${CLIP_TITLE}`);
+  });
+
+  it('keeps the aspect class the author put on the owning block', async () => {
+    const { wrapper, block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, 'large', '4-3');
+    document.body.append(wrapper);
+
+    await init(autoBlock(block.querySelector('a')));
+    await init(block);
+
+    expect(block.classList.contains('aspect-4-3')).to.equal(true);
+    expect(block.querySelectorAll('.video-stage').length).to.equal(1);
+  });
+
+  it('strips the auto-block classes it declined to use', async () => {
+    const { wrapper, block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`);
+    document.body.append(wrapper);
+    const link = block.querySelector('a');
+
+    await init(autoBlock(link));
+
+    expect(link.classList.contains('video')).to.equal(false);
+    expect(link.classList.contains('auto-block')).to.equal(false);
+    expect(link.isConnected).to.equal(true);
+  });
+
+  it('leaves a link inside a usage panel to that block', async () => {
+    const panel = document.createElement('div');
+    panel.className = 'usage';
+    panel.innerHTML = `<div><div><p><a href="${MP4}">${CLIP_TITLE}</a></p></div></div>`;
+    document.body.append(panel);
+    const link = panel.querySelector('a');
+
+    await init(autoBlock(link));
+
+    expect(link.isConnected).to.equal(true);
+    expect(panel.querySelector('.video-stage') === null).to.equal(true);
+    panel.remove();
+  });
+
+  it('still auto-blocks a link that no block owns', async () => {
+    const { section, link } = makeLink(MP4, CLIP_TITLE);
+
+    await init(link);
+
+    expect(section.querySelector('.video-stage video') === null).to.equal(false);
+  });
+});

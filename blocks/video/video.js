@@ -16,6 +16,12 @@ const ADOBE_VIDEO_HOST = 'video.tv.adobe.com';
 const ADOBE_POSTER_HOST = 'images-tv.adobe.com';
 /** Numeric id with an optional registered tracking suffix, e.g. 3477418t1. */
 const ADOBE_VIDEO_PATH_RE = /^\/v\/(\d+(?:t\d+)?)(?:\/|$)/;
+/*
+ * Blocks that render video themselves. The auto-block pattern matches the
+ * links inside them as readily as a link in ordinary content, and link blocks
+ * load first, so the video block has to recognise a link that is not its own.
+ */
+const VIDEO_OWNING_BLOCKS = '.video, .usage';
 const ASPECT_CLASSES = new Set(['aspect-16-9', 'aspect-4-3', 'aspect-1-1', 'aspect-9-16']);
 const DEFAULT_ASPECT_CLASS = 'aspect-16-9';
 /** An authored ratio token, with or without the prefix: `16-9`, `aspect-4-3`. */
@@ -551,6 +557,15 @@ function applyCaption(block, captionNodes) {
  */
 export default async function init(el) {
   const isLink = el.tagName === 'A';
+
+  // Step aside when a block already owns this link: it is that block's
+  // content, and consuming it here would leave the block with nothing to read.
+  if (isLink && el.parentElement?.closest(VIDEO_OWNING_BLOCKS)) {
+    el.classList.remove('video', 'auto-block');
+    delete el.dataset.blockName;
+    return;
+  }
+
   const data = isLink ? getLinkData(el) : getBlockData(el);
   if (!data.isMp4 && !data.source) {
     discard(el, data.href);

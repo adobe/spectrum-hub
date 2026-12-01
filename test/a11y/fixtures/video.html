@@ -56,6 +56,21 @@
         </div>
       </div>
 
+      <!-- Authored block sizing an uploaded video, whose link the auto-block
+           pattern also matches. The block must win. -->
+      <div class="video-wrapper owned-link">
+        <div class="video large 4-3">
+          <div>
+            <div>
+              <a class="video auto-block" href="/media/beta/media_1c3872ba16e9048.mp4">
+                React Aria sizzle reel
+              </a>
+            </div>
+            <div></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Block authored embed, with a caption after the media. -->
       <div class="video-wrapper embedded">
         <div class="video large 4-3">
@@ -82,7 +97,17 @@
   </main>
   <script type="module">
     import init from '/blocks/video/video.js';
-    document.querySelectorAll('.video').forEach(init);
+
+    /*
+     * Mirrors the page lifecycle: decorateSections collects both lists before
+     * anything loads, then link blocks load ahead of blocks. Collecting up
+     * front matters, because a link block replaces itself with a div that
+     * would otherwise be picked up as a block and initialized twice.
+     */
+    const linkBlocks = [...document.querySelectorAll('a.video')];
+    const blocks = [...document.querySelectorAll('div.video')];
+    linkBlocks.forEach(init);
+    blocks.forEach(init);
   </script>
 </body>
 </html>
