@@ -457,13 +457,28 @@ function replaceLink(a) {
 }
 
 /**
- * Removes an unusable instance and any container it leaves empty.
+ * Gives up on an instance that holds no playable video.
+ *
+ * An auto-blocked link is a guess made from its URL — a YouTube channel or
+ * playlist matches the pattern as readily as a video does — so the link is
+ * handed back rather than removed, and the reader keeps the author's words.
+ * An authored block asked for a video explicitly, so it goes rather than
+ * render an empty frame.
  *
  * @param {Element} el The authored anchor or block
  * @param {string} [href] Authored URL, if any
  */
 function discard(el, href) {
-  getConfig()?.log?.(`Video block: no playable video${href ? ` for ${href}` : ''}. Skipped rendering.`);
+  const subject = `Video block: no playable video${href ? ` for ${href}` : ''}.`;
+
+  if (el.tagName === 'A') {
+    getConfig()?.log?.(`${subject} Left the link as authored.`);
+    el.classList.remove('video', 'auto-block');
+    delete el.dataset.blockName;
+    return;
+  }
+
+  getConfig()?.log?.(`${subject} Skipped rendering of the block.`);
   const parent = el.parentElement;
   el.remove();
   if (!parent || parent.children.length || parent.textContent.trim()) { return; }

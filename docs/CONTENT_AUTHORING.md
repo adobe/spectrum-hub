@@ -262,6 +262,7 @@ decoration and surrounding styles can change the result.
 | `/tools/widgets/search-bar` | `search` |
 | `/tools/widgets/profile` | `profile` |
 | `/fragments/` | `fragment` |
+| A link ending in `.mp4` | `video` |
 | `https://www.youtube` | `video` |
 | `https://youtu.be` | `video` |
 | `https://video.tv.adobe.com` | `video` |
@@ -325,8 +326,10 @@ Add options in the block header, for example `video (medium, 16-9)`:
 
 The video shrinks to fit narrower screens whatever the size.
 
-A URL that holds no playable video is left out of the page rather than
-rendered broken.
+An authored `video` block whose URL holds no playable video is left out of the
+page rather than rendered broken. A link that was turned into a video only
+because of its URL stays on the page as an ordinary link, so pasting a YouTube
+channel or playlist does not make it disappear.
 
 ### Videos in a usage comparison
 

@@ -17,7 +17,7 @@ import {
 // Minimal config that won't throw inside decorateLink / loadBlock
 const SAFE_CONFIG = {
   hostnames: ['authorkit.dev'],
-  linkBlocks: [{ fragment: '/fragments/' }, { video: 'https://www.youtube' }],
+  linkBlocks: [{ fragment: '/fragments/' }, { video: 'https://www.youtube' }, { video: '.mp4' }],
   components: [],
   locales: { '': { lang: 'en' } },
 };
@@ -307,6 +307,17 @@ describe('ak.js', () => {
       document.body.append(a);
       return a;
     }
+
+    it('auto-blocks a link to an uploaded video by its extension', () => {
+      const config = getConfig();
+      const a = makeAnchor('/media/beta/media_abc123.mp4');
+
+      const decorated = decorateLink(config, a);
+
+      expect(decorated).to.equal(a);
+      expect(a.classList.contains('video')).to.be.true;
+      expect(a.classList.contains('auto-block')).to.be.true;
+    });
 
     it('returns null for a plain internal link that matches no block pattern', () => {
       const config = getConfig();

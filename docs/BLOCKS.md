@@ -121,6 +121,7 @@ This project has a central block registry spreadsheet in DA at `docs/library/blo
 | `/tools/widgets/profile` | `profile` |
 | `/fragments/` | `fragment` |
 | `/schedules/` | Reserved `schedule` block name; no local block implementation is currently present |
+| Links ending in `.mp4` | `video` |
 | YouTube URLs | `video` |
 | Adobe Video Publishing Cloud URLs | `video` |
 

@@ -183,14 +183,50 @@ describe('video block, link authored', () => {
     expect(section.querySelector('.video-poster').getAttribute('aria-label')).to.equal(`Play video ${VIDEO_ID}`);
   });
 
-  it('removes the block and logs when the URL has no usable video id', async () => {
-    const { section, link } = makeLink('https://www.youtube.com/');
+  it('builds a native player from an auto-blocked MP4 link', async () => {
+    const { section, link } = makeLink('/media/beta/media_abc123.mp4', 'React Aria sizzle reel');
 
     await init(link);
 
-    expect(section.querySelector('.video') === null).to.equal(true);
-    expect(section.textContent.trim()).to.equal('');
+    expect(section.querySelector('.video-stage video') === null).to.equal(false);
+    expect(section.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal('Play React Aria sizzle reel');
+  });
+
+  it('leaves the link in the page when it holds no playable video', async () => {
+    const { section, link } = makeLink('https://www.youtube.com/@adobe', 'Adobe on YouTube');
+
+    await init(link);
+
+    expect(section.contains(link)).to.equal(true);
+    expect(section.textContent.trim()).to.equal('Adobe on YouTube');
     expect(logStub.called).to.equal(true);
+  });
+
+  it('strips the block classes so an unplayable link reads as an ordinary link', async () => {
+    const { link } = makeLink('https://www.youtube.com/@adobe', 'Adobe on YouTube');
+
+    await init(link);
+
+    expect(link.classList.contains('video')).to.equal(false);
+    expect(link.classList.contains('auto-block')).to.equal(false);
+  });
+
+  it('clears the block name the loader set on an unplayable link', async () => {
+    const { link } = makeLink('https://www.youtube.com/@adobe', 'Adobe on YouTube');
+    link.dataset.blockName = 'video';
+
+    await init(link);
+
+    expect(link.dataset.blockName === undefined).to.equal(true);
+  });
+
+  it('leaves a playlist link alone rather than deleting it', async () => {
+    const { section, link } = makeLink('https://www.youtube.com/playlist?list=PL123', 'Our playlist');
+
+    await init(link);
+
+    expect(section.contains(link)).to.equal(true);
   });
 });
 

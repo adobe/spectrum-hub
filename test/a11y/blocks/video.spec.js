@@ -115,6 +115,22 @@ test(`${block.name} block plays a self-hosted MP4 with its own control`, async (
   await expect(clip.locator('figcaption')).toContainText('soft ease-out');
 });
 
+test(`${block.name} block auto-blocks an uploaded video and spares links that are not videos`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Auto-block wiring is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  // The .mp4 link became a player named by its link text.
+  await expect(page.locator('#linked-mp4 .video-control'))
+    .toHaveAttribute('aria-label', 'Play React Aria sizzle reel');
+
+  // The channel link matched the YouTube pattern but holds no video, so it
+  // stays on the page as an ordinary link rather than being removed.
+  const survivor = page.locator('#not-a-video a');
+  await expect(survivor).toHaveText('Adobe on YouTube');
+  await expect(survivor).not.toHaveClass(/\bvideo\b/);
+});
+
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
 
