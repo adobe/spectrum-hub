@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '../axe-test.js';
 import { gotoBlock, formatViolations } from '../block-a11y.js';
+import { mockAdapterPackages } from '../playground-adapter-mocks.js';
 import {
   playgroundComponentsSheet, playgroundControlsSheet, playgroundRspProps, playgroundSwcProps,
 } from '../mocks.js';
@@ -8,8 +9,7 @@ import {
 const block = {
   name: 'playground',
   path: '/test/a11y/fixtures/playground.html',
-  // layout (preview + controls) and the code disclosure land together in one replaceChildren
-  readySelector: '.playground-layout',
+  readySelector: '.playground-disclosure',
   routes: [
     {
       url: '**/playground-data.json?sheet=components',
@@ -31,17 +31,38 @@ const block = {
       contentType: 'application/json',
       body: playgroundSwcProps,
     },
-    {
-      // avoid a real cross-origin CDN fetch inside the live-preview iframe
-      url: '**/deps/swc/playground/index.html**',
-      contentType: 'text/html',
-      body: '<html><body></body></html>',
-    },
   ],
 };
 
-test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
+test.beforeEach(async ({ page }) => {
+  await mockAdapterPackages(page);
+});
+
+test('playground loading status has sufficient contrast in dark mode', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {
+    await gate.promise;
+    await route.fulfill({ contentType: 'text/plain', body: '<swc-button>Save</swc-button>' });
+  });
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await gotoBlock(page, { ...block, readySelector: '.playground-layout' });
+    await expect(page.frameLocator('iframe').getByRole('status'))
+      .toHaveText('Loading component preview...');
+    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(results.violations, formatViolations(results.violations)).toHaveLength(0);
+  } finally {
+    gate.resolve();
+  }
+});
+
+async function gotoPlayground(page) {
   await gotoBlock(page, block);
+  await expect(page.frameLocator('iframe').locator('#mount')).toHaveAttribute('aria-busy', 'false');
+}
+
+test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
+  await gotoPlayground(page);
 
   const results = await makeAxeBuilder()
     .disableRules(block.disableRules ?? [])
@@ -55,7 +76,7 @@ test(`${block.name} block matches its expected accessibility tree`, async ({ pag
   // single run — check the project by name to actually run this once, not twice.
   test.skip(testInfo.project.name !== 'chromium', 'ARIA tree is browser/viewport-agnostic; only the chromium project needs to run it');
 
-  await gotoBlock(page, block);
+  await gotoPlayground(page);
 
   await expect(page.locator(block.ariaRoot ?? `.${block.name}`)).toMatchAriaSnapshot(`
     - iframe
@@ -75,7 +96,7 @@ test(`${block.name} block matches its expected accessibility tree`, async ({ pag
 // on a debounce, so a control change has two asynchronous consequences and neither is
 // visible to an axe scan of the initial render.
 test(`${block.name} block stays accessible after a control interaction`, async ({ page, makeAxeBuilder }) => {
-  await gotoBlock(page, block);
+  await gotoPlayground(page);
 
   const toggle = page.getByRole('switch', { name: 'isDisabled' });
   const snippet = page.locator('.playground pre');
@@ -110,7 +131,7 @@ test(`${block.name} block stays accessible after a control interaction`, async (
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
 
-  await gotoBlock(page, block);
+  await gotoPlayground(page);
 
   const results = await new AxeBuilder({ page })
     .withRules(['color-contrast'])

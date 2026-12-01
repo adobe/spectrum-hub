@@ -51,6 +51,7 @@ describe('unused SWC preview adapter', () => {
       descriptors: [{ property: 'isDisabled', attribute: 'disabled' }],
       values: { isDisabled: true },
     });
+
     expect(define.calledWith('tabs')).to.be.true;
     expect(define.calledWith('tab')).to.be.true;
     expect(root.hasAttribute('disabled')).to.be.true;
@@ -60,6 +61,13 @@ describe('unused SWC preview adapter', () => {
     expect(root.hasAttribute('size')).to.be.false;
     adapter.update({ property: 'label', attribute: null, value: 'Changed' });
     expect(root.textContent).to.equal('Changed');
+  });
+
+  it('starts stylesheet loading before waiting for component definitions', async () => {
+    define.callsFake(async () => {
+      expect(ownerDocument.head.querySelectorAll('link[rel="stylesheet"]').length).to.equal(2);
+    });
+    await start('button', '<swc-button>Save</swc-button>');
   });
 
   it('does not execute or retain arbitrary snippet scripts or inline handlers', async () => {
@@ -188,7 +196,7 @@ describe('unused SWC preview adapter', () => {
     }
     expect(caught).to.include({ phase: 'mount', message: 'Could not attach styles' });
     expect(caught.cause).to.equal(failure);
-    expect(define.calledWith('button')).to.be.true;
+    expect(define.called).to.be.false;
     expect(mount.children.length).to.equal(0);
   });
 

@@ -27,6 +27,10 @@ function makeEl(rows) {
   return { children: rows };
 }
 
+afterEach(() => {
+  window.dispatchEvent(new PageTransitionEvent('pagehide'));
+});
+
 // --- parseBlockMetadata -----------------------------------------------------
 
 describe('parseBlockMetadata', () => {
@@ -813,6 +817,35 @@ function jsonResponse(body) {
   return new Response(JSON.stringify(body), { status: 200 });
 }
 
+async function connectSwcPreview(iframe, sandbox) {
+  const messages = [];
+  let wake;
+  let port;
+  sandbox.stub(iframe.contentWindow, 'postMessage').callsFake((message, origin, ports) => {
+    [port] = ports;
+    port.onmessage = ({ data }) => {
+      messages.push(data);
+      wake?.();
+    };
+  });
+  window.dispatchEvent(new MessageEvent('message', {
+    origin: window.location.origin,
+    source: iframe.contentWindow,
+    data: {
+      type: 'shell-ready', frameId: new URL(iframe.src).searchParams.get('frame'), protocolVersion: 1,
+    },
+  }));
+  const next = (type) => new Promise((resolve) => {
+    wake = () => {
+      const index = messages.findIndex((message) => message.type === type);
+      if (index !== -1) { resolve(messages.splice(index, 1)[0]); }
+    };
+    wake();
+  });
+  const initial = await next('preview-init');
+  return { initial, next, close: () => port.close() };
+}
+
 // Component: "button" with three authored properties, one per skip reason:
 //  - "variant" only exists in the RSP data, so it's absent from the SWC data used here.
 //  - "size" exists in the SWC data but its type ("ElementSize") can't be resolved to options.
@@ -883,6 +916,7 @@ describe('playground block — init()', () => {
   });
 
   afterEach(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
     sandbox.restore();
   });
 
@@ -894,20 +928,48 @@ describe('playground block — init()', () => {
     expect(document.body.contains(bareEl)).to.be.false;
   });
 
-  it('logs and removes the block when data fetching fails', async () => {
+  it('retains the legacy RSP behavior when data fetching fails', async () => {
     sandbox.stub(window, 'fetch').resolves(new Response('', { status: 500 }));
+    el.children[0].children[1].textContent = 'rsp';
     await init(el);
     expect(logStub.called).to.be.true;
     expect(document.body.contains(el)).to.be.false;
   });
 
-  it('builds the iframe src pointing at the SWC shell with query params for swc', async () => {
+  it('registers a uniquely identified shared SWC shell without changing legacy routing', async () => {
     stubPlaygroundFetch(sandbox);
     await init(el);
     const iframe = el.querySelector('iframe');
-    expect(iframe.src).to.include('/deps/swc/playground/index.html');
-    expect(iframe.src).to.include('component=button');
-    expect(iframe.src).to.include('implementation=swc');
+    expect(new URL(iframe.src).pathname).to.equal('/blocks/playground/preview/index.html');
+    expect(new URL(iframe.src).searchParams.get('frame')).to.be.a('string').and.not.equal('');
+    expect(iframe.hasAttribute('sandbox')).to.be.false;
+    const sibling = makeMetaEl({ implementation: 'swc', component: 'button' });
+    document.body.append(sibling);
+    await init(sibling);
+    expect(sibling.querySelector('iframe').src).not.to.equal(iframe.src);
+  });
+
+  it('shows a visible initialization error instead of removing an SWC playground', async () => {
+    sandbox.stub(window, 'fetch').resolves(new Response('', { status: 500 }));
+    await init(el);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(el.isConnected).to.be.true;
+    const error = el.querySelector('[role="alert"]');
+    expect(error.hidden).to.be.false;
+    expect(error.textContent).to.include('Preview unavailable');
+    expect(logStub.called).to.be.true;
+  });
+
+  it('shares workbook reads across SWC and legacy RSP parents', async () => {
+    const fetchStub = stubPlaygroundFetch(sandbox);
+    const rsp = makeMetaEl({ implementation: 'rsp', component: 'button' });
+    document.body.append(rsp);
+    await Promise.all([init(el), init(rsp)]);
+    for (const sheet of ['components', 'controls']) {
+      expect(fetchStub.getCalls().filter(({ args }) => String(args[0]).includes(`sheet=${sheet}`)))
+        .to.have.length(1);
+    }
+    expect(rsp.querySelector('iframe').src).to.include('/deps/rsp/playground/index.html');
   });
 
   it('builds the iframe src pointing at the RSP shell with query params for rsp', async () => {
@@ -1095,22 +1157,16 @@ describe('playground block — init()', () => {
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
   });
 
-  it('sends the current prop values once the iframe signals it is ready', async () => {
+  it('initializes SWC over the authenticated channel with resolved property values', async () => {
     stubPlaygroundFetch(sandbox);
     await init(el);
     const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    iframe.dispatchEvent(new Event('load'));
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'isDisabled', attribute: 'disabled', value: false,
-      }),
-      '*',
-    )).to.be.true;
+    const connection = await connectSwcPreview(iframe, sandbox);
+    expect(connection.initial.model.values).to.deep.equal({ isDisabled: false });
+    expect(connection.initial.model.descriptors.find(({ property }) => property === 'isDisabled').attribute)
+      .to.equal('disabled');
+    expect(connection.initial).not.to.have.property('adapterUrl');
+    connection.close();
   });
 
   it('ignores a preview-ready message from an unrelated frame', async () => {
@@ -1132,6 +1188,7 @@ describe('playground block — init()', () => {
   // block for the copy already fetched by fetchPlaygroundInputs, over the same
   // postMessage channel as preview-ready, so the file is only ever fetched once.
   it('answers the iframe\'s markup-request with the already-fetched snippet markup', async () => {
+    el.children[0].children[1].textContent = 'rsp';
     sandbox.stub(window, 'fetch').callsFake(async (input) => {
       const url = String(input);
       if (url.includes('sheet=components')) {
@@ -1146,7 +1203,7 @@ describe('playground block — init()', () => {
           property: 'disabled', attribute: 'disabled', type: 'boolean', kind: 'boolean', values: [],
         }]);
       }
-      if (url.includes('/deps/swc/playground/snippets/button.html')) {
+      if (url.includes('/deps/rsp/playground/snippets/button.jsx')) {
         return new Response('<swc-button>Label</swc-button>', { status: 200 });
       }
       return new Response('', { status: 404 });
@@ -1181,20 +1238,18 @@ describe('playground block — init()', () => {
 
   it('posts an updated prop value to the iframe when a control changes', async () => {
     stubPlaygroundFetch(sandbox);
-    const postMessageSpy = sandbox.stub();
-    sandbox.stub(HTMLIFrameElement.prototype, 'contentWindow').get(() => ({ postMessage: postMessageSpy }));
     await init(el);
+    const connection = await connectSwcPreview(el.querySelector('iframe'), sandbox);
     const picker = el.querySelector('.playground-control se-select');
     await picker.updateComplete;
     const native = picker.shadowRoot.querySelector('select');
     native.value = 'yes';
     native.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'isDisabled', attribute: 'disabled', value: true,
-      }),
-      '*',
-    )).to.be.true;
+    const update = await connection.next('prop-update');
+    expect(update).to.include({
+      type: 'prop-update', property: 'isDisabled', attribute: 'disabled', value: true,
+    });
+    connection.close();
   });
 
   it('preserves numeric picker values for RSP props', async () => {
@@ -1573,20 +1628,17 @@ describe('playground block — init()', () => {
       swc: [],
       rsp: { props: [] },
     });
-    const postMessageSpy = sandbox.stub();
-    sandbox.stub(HTMLIFrameElement.prototype, 'contentWindow').get(() => ({ postMessage: postMessageSpy }));
     await init(el);
+    const connection = await connectSwcPreview(el.querySelector('iframe'), sandbox);
     const select = el.querySelector('.playground-control se-select');
     await select.updateComplete;
     const native = select.shadowRoot.querySelector('select');
     native.value = 'copy';
     native.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'icon', attribute: null, value: 'copy',
-      }),
-      '*',
-    )).to.be.true;
+    expect(await connection.next('prop-update')).to.include({
+      type: 'prop-update', property: 'icon', attribute: null, value: 'copy',
+    });
+    connection.close();
   });
 
   // --- Composite components ---------------------------------------------------

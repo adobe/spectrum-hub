@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { NONE_OPTION } from '../../../deps/shared/playground/unset-control-options.js';
 
 const FIXTURE = '/test/a11y/fixtures/playground-interactions.html';
@@ -90,11 +93,13 @@ const swcModule = `
   export class ResponseStatusStep extends HTMLElement {}
 `;
 
-test.beforeEach(async ({ context }) => {
-  await context.route(/^https:\/\/(esm\.sh|unpkg\.com|data\.jsdelivr\.com)\//, async (route) => {
-    await route.abort();
-    throw new Error(`Unexpected external request: ${route.request().url()}`);
-  });
+async function mockPlaygroundInputs(context, realPackages = false) {
+  if (!realPackages) {
+    await context.route(/^https:\/\/(esm\.sh|unpkg\.com|data\.jsdelivr\.com)\//, async (route) => {
+      await route.abort();
+      throw new Error(`Unexpected external request: ${route.request().url()}`);
+    });
+  }
   const json = (route, body) => route.fulfill({
     contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' },
@@ -105,6 +110,9 @@ test.beforeEach(async ({ context }) => {
     headers: { 'access-control-allow-origin': '*' },
     body,
   });
+  await context.route('**/img/icons/s2-icon-copy-20-n.svg', (route) => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  }));
   await context.route('**/playground-data.json?sheet=components', (route) => json(route, components));
   await context.route('**/playground-data.json?sheet=controls', (route) => json(route, controls));
   await context.route('**/deps/*/data/*.json', (route) => {
@@ -119,26 +127,170 @@ test.beforeEach(async ({ context }) => {
   });
   await context.route('**/deps/swc/data/swc-{conversation-turn,response-status}.json', (route) => route.continue());
   await context.route('**/deps/swc/playground/snippets/{conversation-turn,response-status}.html', (route) => route.continue());
-  await context.route('https://esm.sh/@react-spectrum/s2/package.json', (route) => json(route, rspMetadata));
-  await context.route('https://data.jsdelivr.com/v1/package/npm/@react-spectrum/s2@*/flat', (route) => json(route, {
-    files: [{ name: '/page.css' }],
-  }));
-  await context.route('https://esm.sh/react@*', (route) => module(route, reactModule));
-  await context.route('https://esm.sh/react-dom@*/client', (route) => module(route, reactDomModule));
-  await context.route('https://esm.sh/@react-spectrum/s2@**', (route) => (
-    route.request().url().endsWith('.css')
-      ? route.fulfill({ contentType: 'text/css', body: ':root {}' })
-      : module(route, rspModule)
-  ));
-  await context.route('https://esm.sh/@adobe/spectrum-wc@**', (route) => module(route, swcModule));
-  await context.route('https://unpkg.com/@adobe/spectrum-wc@*/dist/swc.css', (route) => (
-    route.fulfill({ contentType: 'text/css', body: ':root {}' })
-  ));
-  await context.route('https://use.typekit.net/**', (route) => route.abort());
+  if (!realPackages) {
+    await context.route('https://esm.sh/@react-spectrum/s2/package.json', (route) => json(route, rspMetadata));
+    await context.route('https://data.jsdelivr.com/v1/package/npm/@react-spectrum/s2@*/flat', (route) => json(route, {
+      files: [{ name: '/page.css' }],
+    }));
+    await context.route('https://esm.sh/react@*', (route) => module(route, reactModule));
+    await context.route('https://esm.sh/react-dom@*/client', (route) => module(route, reactDomModule));
+    await context.route('https://esm.sh/@react-spectrum/s2@**', (route) => (
+      route.request().url().endsWith('.css')
+        ? route.fulfill({ contentType: 'text/css', body: ':root {}' })
+        : module(route, rspModule)
+    ));
+    await context.route('https://esm.sh/@adobe/spectrum-wc@**', (route) => module(route, swcModule));
+    await context.route('https://unpkg.com/@adobe/spectrum-wc@*/dist/swc.css', (route) => (
+      route.fulfill({ contentType: 'text/css', body: ':root {}' })
+    ));
+    await context.route('https://use.typekit.net/**', (route) => route.fulfill({
+      contentType: 'text/css', body: '',
+    }));
+  }
   await context.route('**/playground/button/images/*/*.png', (route) => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" /></svg>',
   }));
+}
+
+test.beforeEach(async ({ context }) => {
+  await mockPlaygroundInputs(context);
+});
+
+test('SWC activation loading measurements', async ({ browser }, testInfo) => {
+  test.skip(!process.env.PLAYGROUND_BENCHMARK_OUTPUT, 'Opt-in real-package measurement');
+  test.skip(testInfo.project.name !== 'chromium', 'CDP measurement requires Chromium');
+  test.setTimeout(240_000);
+  const runs = [];
+  for (let run = 0; run < 6; run += 1) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1800 } });
+    try {
+      await mockPlaygroundInputs(context, true);
+      const page = await context.newPage();
+      const session = await context.newCDPSession(page);
+      await session.send('Network.enable');
+      await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+      const requests = new Map();
+      session.on('Network.requestWillBeSent', ({
+        requestId, request, type, timestamp,
+      }) => {
+        requests.set(requestId, {
+          url: request.url, type, startedAt: timestamp, encodedDataLength: 0,
+        });
+      });
+      session.on('Network.loadingFinished', ({ requestId, encodedDataLength, timestamp }) => {
+        if (requests.has(requestId)) {
+          Object.assign(requests.get(requestId), { encodedDataLength, finishedAt: timestamp });
+        }
+      });
+      session.on('Network.responseReceived', ({ requestId, response }) => {
+        if (requests.has(requestId)) {
+          Object.assign(requests.get(requestId), {
+            status: response.status, fromDiskCache: response.fromDiskCache,
+          });
+        }
+      });
+      session.on('Network.loadingFailed', ({ requestId, errorText }) => {
+        if (requests.has(requestId)) { requests.get(requestId).error = errorText; }
+      });
+      await page.goto('http://localhost:3001'
+        + `${FIXTURE}?playgrounds=swc-button,swc-badge`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((frame) => {
+        const doc = frame.contentDocument;
+        const root = doc?.querySelector('#mount > *');
+        return root && frame.contentWindow.customElements.get(root.localName)
+            && [...doc.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet);
+      }));
+      const firstPreview = await page.evaluate(() => performance.now());
+      await page.waitForLoadState('networkidle');
+      const resources = [...requests.values()]
+        .filter(({ url }) => !url.includes('/__internal__/'))
+        .sort((a, b) => a.url.localeCompare(b.url));
+      if (run > 0) {
+        runs.push({
+          requests: resources.length,
+          encodedDataLength: resources.reduce((sum, entry) => sum + entry.encodedDataLength, 0),
+          firstPreview,
+          resources,
+        });
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  writeFileSync(process.env.PLAYGROUND_BENCHMARK_OUTPUT, `${JSON.stringify({
+    revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    measuredDiffSha256: createHash('sha256').update(execFileSync('git', [
+      'diff', 'HEAD', '--', 'blocks/playground', 'deps/swc/playground',
+      'test/a11y/blocks/playground-parity.spec.js',
+    ])).digest('hex'),
+    label: process.env.PLAYGROUND_BENCHMARK_LABEL,
+    runs,
+  }, null, 2)}\n`);
+});
+
+test('real SWC packages retain representative preview interactions', async ({ page, context }) => {
+  test.skip(!process.env.PLAYGROUND_REAL_PACKAGES, 'Opt-in real-package interaction checks');
+  test.setTimeout(120_000);
+  await context.unrouteAll({ behavior: 'wait' });
+  await mockPlaygroundInputs(context, true);
+  await context.unroute('**/deps/*/data/*.json');
+  await context.unroute('**/deps/*/playground/snippets/*');
+  await page.goto(`${FIXTURE}?playgrounds=none`);
+  const slugs = [
+    'button', 'conversation-turn', 'response-status', 'prompt-field',
+    'message-sources', 'popover', 'tooltip', 'link',
+  ];
+  await page.evaluate(async (componentsToRender) => {
+    const moduleUrl = new URL('/blocks/playground/playground.js', location.href);
+    const { default: init } = await import(moduleUrl.href);
+    await Promise.all(componentsToRender.map(async (component) => {
+      const block = document.createElement('div');
+      block.className = 'playground';
+      block.id = `swc-${component}`;
+      for (const [key, value] of [['implementation', 'swc'], ['component', component]]) {
+        const row = document.createElement('div');
+        for (const text of [key, value]) {
+          const cell = document.createElement('div');
+          cell.textContent = text;
+          row.append(cell);
+        }
+        block.append(row);
+      }
+      document.querySelector('.section').append(block);
+      await init(block);
+    }));
+  }, slugs);
+  for (const slug of slugs) {
+    const block = page.locator(`#swc-${slug}`);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.frameLocator('iframe').locator('#mount'))
+      .toHaveAttribute('aria-busy', 'false');
+    await expect(block.getByRole('alert')).toBeHidden();
+  }
+  const turn = page.locator('#swc-conversation-turn');
+  await turn.getByRole('combobox', { name: 'type', exact: true }).selectOption('system');
+  await expect(turn.frameLocator('iframe').locator('swc-system-message')).toHaveCount(1);
+  const status = page.locator('#swc-response-status');
+  await status.getByRole('combobox', { name: 'status', exact: true }).selectOption('complete');
+  await expect(status.frameLocator('iframe').locator('swc-response-status > [slot="label"]'))
+    .toHaveText('Thought for 9 seconds');
+  const prompt = page.locator('#swc-prompt-field').frameLocator('iframe');
+  await prompt.getByRole('textbox').fill('A real prompt');
+  await expect(prompt.getByRole('textbox')).toHaveValue('A real prompt');
+  await expect(prompt.getByRole('link', { name: 'AI User Guidelines' }))
+    .toHaveAttribute('href', 'https://www.adobe.com/legal/licenses-terms/adobe-gen-ai-user-guidelines.html');
+  const popover = page.locator('#swc-popover').frameLocator('iframe');
+  await popover.getByRole('button', { name: 'Open popover', exact: true }).click();
+  await expect(popover.locator('swc-popover')).toHaveJSProperty('open', true);
+  await popover.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await expect(popover.locator('swc-popover')).toHaveJSProperty('open', false);
+  const tooltip = page.locator('#swc-tooltip').frameLocator('iframe');
+  await tooltip.getByRole('button', { name: 'Hover me', exact: true }).hover();
+  await expect(tooltip.getByRole('tooltip')).toBeVisible();
+  const sources = page.locator('#swc-message-sources').frameLocator('iframe');
+  await expect(sources.getByRole('link', { name: 'Adobe Spectrum', exact: true }))
+    .toHaveAttribute('target', '_blank');
 });
 
 async function gotoFixture(page) {
@@ -150,6 +302,143 @@ async function rspTree(block) {
   const value = await block.frameLocator('iframe').locator('#mount').getAttribute('data-preview');
   return value ? JSON.parse(value) : null;
 }
+
+test('fresh SWC parents use the shared shell while RSP and native frames remain legacy', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await gotoFixture(page);
+  for (const id of ['swc-button', 'swc-badge']) {
+    const frame = page.locator(`#${id} iframe`);
+    await expect(frame).toHaveAttribute('src', /\/blocks\/playground\/preview\/index.html\?frame=/);
+    await expect(frame).not.toHaveAttribute('sandbox');
+  }
+  await expect(page.locator('#rsp-button iframe'))
+    .toHaveAttribute('src', /\/deps\/rsp\/playground\/index.html\?component=button&implementation=rsp/);
+  await expect(page.locator('#ios-button iframe'))
+    .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
+  expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(false);
+  expect(requests.some((url) => url.includes('/rsp-preview.js'))).toBe(false);
+});
+
+test('SWC shell starts while inputs load and receives early freeform updates', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {
+    await gate.promise;
+    await route.fulfill({ contentType: 'text/plain', body: '<swc-button>yes</swc-button>' });
+  });
+  try {
+    await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#swc-button iframe')).toHaveAttribute('src', /preview\/index.html/);
+    await expect(page.locator('#swc-button').frameLocator('iframe').getByRole('status'))
+      .toHaveText('Loading component preview...');
+  } finally {
+    gate.resolve();
+  }
+  const block = page.locator('#swc-button');
+  const button = block.frameLocator('iframe').locator('swc-button');
+  await expect(button).toHaveText('yes');
+  await block.getByRole('textbox', { name: 'label' }).fill('no');
+  await expect(button).toHaveText('no');
+});
+
+test('SWC parent reports frame failure visibly and keeps controls and copied code usable', async ({ page }) => {
+  await page.route('https://esm.sh/@adobe/spectrum-wc@**', (route) => route.abort());
+  await page.goto(`${FIXTURE}?playgrounds=swc-button`);
+  const block = page.locator('#swc-button');
+  await expect(block.getByRole('alert')).toBeVisible();
+  await expect(block.getByRole('alert')).toContainText('Preview unavailable');
+  await block.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(block.locator('pre')).toContainText('disabled');
+});
+
+test('SWC controls changed before component definition preserve booleans and literal text', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route('https://esm.sh/@adobe/spectrum-wc@**', async (route) => {
+    await gate.promise;
+    await route.fulfill({
+      contentType: 'application/javascript',
+      body: swcModule,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
+  });
+  const block = page.locator('#swc-button');
+  try {
+    await page.goto(`${FIXTURE}?playgrounds=swc-button`);
+    await block.getByRole('switch', { name: 'isDisabled' }).click();
+    await block.getByRole('textbox', { name: 'label' }).fill('yes');
+  } finally {
+    gate.resolve();
+  }
+  const button = block.frameLocator('iframe').locator('swc-button');
+  await expect(button).toHaveAttribute('disabled', '');
+  await expect(button).toHaveText('yes');
+  await block.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(button).not.toHaveAttribute('disabled');
+});
+
+test('removed SWC blocks do not remount after pending input requests resolve', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  const adapters = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/swc-preview.js')) { adapters.push(request.url()); }
+  });
+  await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {
+    await gate.promise;
+    await route.fulfill({ contentType: 'text/plain', body: '<swc-button>Button</swc-button>' });
+  });
+  try {
+    await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#swc-button iframe')).toBeVisible();
+    await page.locator('#swc-button').evaluate((block) => { block.remove(); });
+  } finally {
+    gate.resolve();
+  }
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(adapters).toEqual([]);
+});
+
+test('cached SWC parent routing still initializes the real legacy frame', async ({ page }) => {
+  await page.goto(`${FIXTURE}?playgrounds=none`);
+  const result = await page.evaluate(async () => {
+    const configUrl = new URL('/scripts/utils/implementations.js', location.href);
+    const { getPlaygroundConfig } = await import(configUrl.href);
+    const iframe = document.createElement('iframe');
+    const path = getPlaygroundConfig('swc').shell;
+    const mounted = new Promise((resolve) => {
+      function ready(event) {
+        if (event.source !== iframe.contentWindow) { return; }
+        if (event.data?.type === 'markup-request') {
+          iframe.contentWindow.postMessage({
+            type: 'markup-response', markup: '<swc-button>Cached parent</swc-button>',
+          }, location.origin);
+        }
+        if (event.data?.type === 'preview-ready') {
+          window.removeEventListener('message', ready);
+          resolve(path);
+        }
+      }
+      window.addEventListener('message', ready);
+    });
+    iframe.title = 'Legacy SWC preview';
+    iframe.src = `/${path}?component=button&implementation=swc`;
+    document.body.append(iframe);
+    return mounted;
+  });
+  expect(result).toBe('deps/swc/playground/index.html');
+  await expect(page.frameLocator('iframe').locator('swc-button')).toHaveText('Cached parent');
+});
+
+test('SWC frame navigation retires the connection instead of reinitializing another document', async ({ page }) => {
+  await page.goto(`${FIXTURE}?playgrounds=swc-button`);
+  const block = page.locator('#swc-button');
+  await expect(block.frameLocator('iframe').locator('swc-button')).toHaveText('Button');
+  await block.locator('iframe').evaluate((frame) => { frame.src = 'about:blank'; });
+  await expect(block.getByRole('alert')).toBeVisible();
+  await expect(block.getByRole('alert')).toContainText('navigated');
+  await block.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(block.locator('pre')).toContainText('disabled');
+});
 
 for (const id of ['rsp-button', 'ios-button', 'android-button', 'swc-button']) {
   test(`${id} does not download snippet-state in the parent or preview`, async ({ page }) => {
@@ -203,8 +492,9 @@ test('a failed snippet-state import displays a preview error instead of stale co
   await page.goto(`${FIXTURE}?playgrounds=swc-conversation-turn`);
   const block = page.locator('#swc-conversation-turn');
   await expect(block.locator('.playground-layout')).toBeVisible();
-  await expect(block.frameLocator('iframe').locator('body'))
-    .toHaveText('Failed to load snippet state for conversation-turn');
+  await expect(block.getByRole('alert')).toBeVisible();
+  await expect(block.getByRole('alert')).toContainText('Preview unavailable (runtime-import)');
+  await expect(block.locator('iframe')).toHaveCount(0);
 });
 
 test('RSP controls deliver typed values only to their own live component', async ({ page }) => {

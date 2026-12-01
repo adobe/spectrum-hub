@@ -90,6 +90,19 @@ describe('unused shared preview shell', () => {
     expect(importAdapter.called).to.be.false;
   });
 
+  it('preserves the mounted adapter when the document enters the back-forward cache', async () => {
+    start();
+    const port = connect();
+    const mounted = receive(port, 'preview-mounted');
+    port.postMessage(init);
+    await mounted;
+    listeners.get('pagehide')({ persisted: true });
+    expect(adapter.destroy.called).to.be.false;
+    port.postMessage({ type: 'prop-update', frameId, property: 'label', value: 'Restored' });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(adapter.update.calledWithMatch({ value: 'Restored' })).to.be.true;
+  });
+
   it('does not accept a wrong parent, origin, frame ID, version, or missing port', async () => {
     start();
     for (const overrides of [
