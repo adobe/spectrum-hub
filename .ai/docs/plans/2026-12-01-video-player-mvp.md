@@ -4,7 +4,7 @@
 > `.ai/skills/test-driven-development/SKILL.md` and follow red-green-refactor
 > for every task in this plan. `.ai/skills/create-new-block/SKILL.md` governs
 > block structure and `.ai/skills/stylesheet-conventions/SKILL.md` governs the
-> CSS. Steps use checkbox (`- [ ]`) syntax for tracking.
+> CSS. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Give the Motion Guidelines pages a native MP4 player with a single
 unobtrusive play/pause control, in time for the December 16 Spectrum Hub
@@ -140,51 +140,67 @@ Styles then read `&.aspect-16-9 { aspect-ratio: 16 / 9; }`.
 
 ### 1. Shared player
 
-- [ ] Failing tests for `buildVideoPlayer`: paused on build, no `controls`
+- [x] Failing tests for `buildVideoPlayer`: paused on build, no `controls`
       attribute, label starts at `Play {title}`, activation plays and relabels
       to `Pause {title}`, a second activation pauses and relabels back, focus
       stays on the button, and `ended` returns the control to its play state.
-- [ ] Watch them fail.
-- [ ] Add `scripts/utils/video-player.js`.
-- [ ] Add `styles/video-player.css`: aspect-ratio stage, 32 px radius, the
+- [x] Watch them fail.
+- [x] Add `scripts/utils/video-player.js`.
+- [x] Add `styles/video-player.css`: aspect-ratio stage, 32 px radius, the
       50 × 50 px control with a 20 × 20 px icon anchored to the bottom and
       right edges, the hover and on-press states, and the 2 px inset white
       focus ring.
 
 ### 2. Video block, re-shaped
 
-- [ ] Failing tests for positional authoring: an MP4 link becomes a player, a
+- [x] Failing tests for positional authoring: an MP4 link becomes a player, a
       poster picture wrapped in that link becomes the `poster`, the link text
       becomes the accessible name, and content following the media becomes a
       `<figcaption>`.
-- [ ] Watch them fail.
-- [ ] Replace `getBlockData`'s key/value reading with positional reading, and
+- [x] Watch them fail.
+- [x] Replace `getBlockData`'s key/value reading with positional reading, and
       remove the transcript disclosure and its styles.
-- [ ] Add the size classes (`small` 316px, `medium` 799px, `large` 1500px) as
+- [x] Add the size classes (`small` 316px, `medium` 799px, `large` 1500px) as
       `max-inline-size`, and normalize the authored ratio token to
       `aspect-16-9` and friends. Cover all four ratios, a block with no ratio
       class, and an unrecognized value, which falls back to 16:9.
-- [ ] Keep the YouTube and Adobe providers working from the same positional
+- [x] Keep the YouTube and Adobe providers working from the same positional
       link; delete only the key/value path.
-- [ ] Prune whichever `scripts/utils/cells.js` helpers are left unused.
+- [x] Prune whichever `scripts/utils/cells.js` helpers are left unused.
       `blocks/video/video.js` is that module's only consumer, and
       `getAuthoredCells` goes with the key/value rows.
 
 ### 3. Usage renders video
 
-- [ ] Failing tests: a media cell holding an MP4 link renders a player rather
+- [x] Failing tests: a media cell holding an MP4 link renders a player rather
       than a bare link; the indicator badge, caption, and panel layout are
       unchanged; an image cell still renders an image.
-- [ ] Watch them fail.
-- [ ] Branch `buildPanel` on an MP4 link and call the shared builder.
+- [x] Watch them fail.
+- [x] Branch `buildPanel` on an MP4 link and call the shared builder.
 
 ### 4. Documentation and tests
 
-- [ ] Accessibility fixture and spec coverage for the shared player, the
+- [x] Accessibility fixture and spec coverage for the shared player, the
       re-shaped video block, and a usage panel holding a video.
-- [ ] Update the `video` section of `docs/CONTENT_AUTHORING.md` for positional
+- [x] Update the `video` section of `docs/CONTENT_AUTHORING.md` for positional
       authoring, and note video support on `usage`.
-- [ ] Update `docs/BLOCKS.md`.
+- [x] Update `docs/BLOCKS.md`.
+
+## Outcome
+
+Phases 1 to 4 landed on 2026-12-01 across three commits. Two things differ
+from the plan as written:
+
+- **The shared module grew beyond `buildVideoPlayer`.** Teaching `usage` to
+  render video needed the link reading that `video` had kept to itself, so
+  `isVideoFile`, `getVideoTitle` and `buildPlayerFromLink` moved into
+  `scripts/utils/video-player.js` and `video` now calls them too.
+- **The player's accessibility spec covers the keyboard contract directly.**
+  `test/a11y/video-player.spec.js` drives real `Tab`, `Enter` and `Space`
+  against a canvas-backed media element, so the Product Equity interactions
+  are verified rather than assumed.
+
+Documentation was written alongside each phase rather than left to the end.
 
 ## Out of MVP
 

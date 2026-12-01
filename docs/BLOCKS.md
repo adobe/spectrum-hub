@@ -143,6 +143,10 @@ module evaluation time.
 global surface.
 - Reuse helpers from `scripts/ak.js` and `scripts/utils/` rather than copying
 loading, metadata, icon, or focus behavior.
+- Put UI that two blocks both render in `scripts/utils/` and let each block
+call it. No block imports another. `scripts/utils/video-player.js` is the
+worked example: `video` and `usage` both render the same player, and the
+module loads its own stylesheet so a page without video never requests it.
 - Await required asynchronous work so `loadBlock()` reflects the block's real
 readiness.
 - Surface invalid required input rather than manufacturing success-shaped
