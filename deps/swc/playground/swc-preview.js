@@ -1,6 +1,5 @@
 import { applySwcProp } from './apply-swc-prop.js';
 import { defineSwc, VERSION } from './define-swc.js';
-import { createSnippetStateUpdater } from './snippet-state.js';
 import { attachPreviewStyles } from '../../shared/playground/preview-styles.js';
 
 function prepareMarkup(model, mount, ownerDocument, listeners) {
@@ -70,29 +69,32 @@ export async function init({
 
   try {
     const root = prepareMarkup(model, mount, ownerDocument, listeners);
+    phase = 'mount';
+    removeStyles = attachPreviewStyles([
+      `https://unpkg.com/@adobe/spectrum-wc@${VERSION}/dist/swc.css`,
+      new URL('./swc-preview.css', import.meta.url).href,
+    ], ownerDocument, reportError);
     const tags = [...new Set([...mount.querySelectorAll('*')]
       .map(({ localName }) => localName).filter((tag) => tag.startsWith('swc-')))];
     phase = 'runtime-import';
-    await Promise.all(tags.map(async (tag) => {
+    const snippetState = ['swc-conversation-turn', 'swc-response-status'].includes(root.localName)
+      ? import('./snippet-state.js') : null;
+    const [state] = await Promise.all([snippetState, ...tags.map(async (tag) => {
       try {
         await define(tag.slice(4));
       } catch (error) {
         if (tag === root.localName) { throw error; }
         reportDiagnostic({ phase, message: `Could not define ${tag}: ${error.message}` });
       }
-    }));
+    })]);
     phase = 'mount';
-    removeStyles = attachPreviewStyles([
-      `https://unpkg.com/@adobe/spectrum-wc@${VERSION}/dist/swc.css`,
-      new URL('./swc-preview.css', import.meta.url).href,
-    ], ownerDocument, reportError);
     ownerDocument.body.classList.add('swc-theme', 'swc-theme--sizeM');
     for (const descriptor of model.descriptors ?? []) {
       if (Object.hasOwn(model.values ?? {}, descriptor.property)) {
         applySwcProp(root, { ...descriptor, value: model.values[descriptor.property] });
       }
     }
-    const updateSnippetState = createSnippetStateUpdater(root);
+    const updateSnippetState = state?.createSnippetStateUpdater(root);
     if (updateSnippetState) {
       updateSnippetState();
       observer = new MutationObserver(updateSnippetState);

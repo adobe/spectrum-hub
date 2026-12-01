@@ -47,23 +47,23 @@ export function clearFetchCache() {
 
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
-function fetchSheet(url, sheet) {
+function fetchSheet(url, sheet, resources) {
   const sheetUrl = `${url}?sheet=${sheet}`;
-  return cachedFetch(sheetUrl, async () => {
+  const read = resources ? resources.json(sheetUrl) : cachedFetch(sheetUrl, async () => {
     const resp = await fetch(sheetUrl);
     if (!resp.ok) { throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${resp.status}`); }
-    const { data } = await resp.json();
-    return data.map((row) => Object.fromEntries(
-      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
-    ));
+    return resp.json();
   });
+  return read.then(({ data }) => data.map((row) => Object.fromEntries(
+    Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+  )));
 }
 
 // Fetches both playground tabs (components + controls) from the workbook.
-export async function fetchPlaygroundSheets(url) {
+export async function fetchPlaygroundSheets(url, resources) {
   const [componentsSheet, controlsSheet] = await Promise.all([
-    fetchSheet(url, 'components'),
-    fetchSheet(url, 'controls'),
+    fetchSheet(url, 'components', resources),
+    fetchSheet(url, 'controls', resources),
   ]);
   return { componentsSheet, controlsSheet };
 }
