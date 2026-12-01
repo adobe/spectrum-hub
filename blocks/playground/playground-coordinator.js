@@ -22,11 +22,13 @@ export function createPlaygroundCoordinator({
   themeRoot = document.body,
   fetchImpl = (...args) => fetch(...args),
   createObserver = (callback) => new MutationObserver(callback),
+  createVisibilityObserver = (callback) => new IntersectionObserver(callback),
   createChannel = () => new MessageChannel(),
 } = {}) {
   const cache = new Map();
   const frames = new Map();
   let destroyed = false;
+  let visibilityObserver;
 
   function cached(url, format) {
     if (destroyed) { throw new Error('Playground coordinator is destroyed.'); }
@@ -56,6 +58,7 @@ export function createPlaygroundCoordinator({
     if (!state) { return; }
     frames.delete(iframe);
     clearTimeout(state.timer);
+    visibilityObserver?.unobserve(iframe);
     iframe.removeEventListener('load', state.onLoad);
     if (state.port) {
       state.port.onmessage = null;
@@ -85,6 +88,14 @@ export function createPlaygroundCoordinator({
     } catch (error) {
       fail(iframe, 'connection', error);
     }
+  }
+
+  function startDeadline(iframe, state) {
+    if (state.timer || state.mounted) { return; }
+    visibilityObserver?.unobserve(iframe);
+    state.timer = setTimeout(() => {
+      fail(iframe, 'startup', new Error('Preview did not mount within 30 seconds.'));
+    }, 30_000);
   }
 
   function sendInit(iframe, state) {
@@ -120,6 +131,7 @@ export function createPlaygroundCoordinator({
     const origin = opaque ? 'null' : frameUrl.origin;
     if (event.origin !== origin) { return; }
 
+    startDeadline(iframe, state);
     const { port1, port2 } = createChannel();
     state.port = port1;
     port1.onmessage = ({ data }) => {
@@ -176,13 +188,22 @@ export function createPlaygroundCoordinator({
           fail(iframe, 'navigation', new Error('Preview document navigated. Register a new frame to restart.'));
         } else {
           state.loaded = true;
+          startDeadline(iframe, state);
         }
       };
       frames.set(iframe, state);
       iframe.addEventListener('load', state.onLoad);
-      state.timer = setTimeout(() => {
-        fail(iframe, 'startup', new Error('Preview did not mount within 30 seconds.'));
-      }, 30_000);
+      if (iframe.loading === 'lazy') {
+        visibilityObserver ??= createVisibilityObserver((entries) => {
+          entries.forEach(({ target, isIntersecting }) => {
+            const current = frames.get(target);
+            if (isIntersecting && current) { startDeadline(target, current); }
+          });
+        });
+        visibilityObserver.observe(iframe);
+      } else {
+        startDeadline(iframe, state);
+      }
       Promise.resolve(options.initPromise ?? options.init).then((value) => {
         if (!active(iframe, state)) { return; }
         if (!isPreviewInit(value)) {
@@ -218,6 +239,7 @@ export function createPlaygroundCoordinator({
       destroyed = true;
       hostWindow.removeEventListener('message', ready);
       observer.disconnect();
+      visibilityObserver?.disconnect();
       [...frames.keys()].forEach(unregister);
       cache.clear();
     },
