@@ -19,6 +19,7 @@ import {
   parseRspAttributeValue,
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
+import { buildRspRuntime } from '../../deps/rsp/playground/build-preview-runtime.js';
 import '../../deps/se/se.js';
 import { createPlaygroundCoordinator } from './playground-coordinator.js';
 
@@ -760,7 +761,7 @@ export default async function init(el) {
   const componentMeta = resolveComponentMeta(component, implementation, base);
   const { componentTitle, previewName, previewShellPath } = componentMeta;
   const resources = getPageCoordinator();
-  const coordinator = implementation === 'swc' ? resources : null;
+  const coordinator = ['swc', 'rsp'].includes(implementation) ? resources : null;
   const modelPromise = fetchPlaygroundInputs(
     base,
     componentMeta,
@@ -771,6 +772,25 @@ export default async function init(el) {
   ).then((inputs) => buildPlaygroundModel({
     component, implementation, componentMeta, ...inputs,
   }));
+  const runtimePromise = implementation === 'rsp'
+    ? modelPromise.then(async (model) => {
+      try {
+        const [manifest, roster] = await Promise.all([
+          resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
+          resources.json(`${base}/deps/rsp/components.json`),
+        ]);
+        const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
+        if (onPatternsPage && roster[component]?.package === 'ai') {
+          model.runtimeSource = 'ai';
+        }
+        model.runtime = buildRspRuntime(model, manifest);
+      } catch (error) {
+        model.runtime = null;
+        getConfig().log('playground: pinned RSP runtime unavailable', error);
+      }
+      return model.runtime ?? null;
+    })
+    : Promise.resolve(null);
   const snippetStatePromise = implementation === 'swc'
     && STATEFUL_COMPONENTS.includes(component)
     ? import('../../deps/swc/playground/snippet-state.js')
@@ -812,7 +832,10 @@ export default async function init(el) {
     errorStatus.hidden = true;
     unregister = coordinator.register(iframe, {
       frameId,
-      initPromise: inputsPromise.then(([model]) => ({ model })),
+      initPromise: Promise.all([inputsPromise, runtimePromise]).then(([[model], runtime]) => ({
+        model,
+        runtime,
+      })),
       onError(error) {
         config.log('playground: preview failed', error);
         loadingStatus.remove();
