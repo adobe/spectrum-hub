@@ -170,6 +170,7 @@ message carries its registered `frameId`:
 | Parent to shell | `prop-update` | A nonempty `property` and/or `attribute`, plus scalar `value` or `null`. |
 | Parent to shell | `theme-update` | `scheme`: `"light"`, `"dark"`, or `null`. |
 | Shell to parent | `preview-mounted` | Initialization and queued updates completed without failure. |
+| Shell to parent | `preview-size` | Shared-shell SWC/RSP only. Positive safe-integer `height` in CSS pixels, measured from mounted content and shell padding. The parent applies it only to that registered iframe; existing CSS keeps its 300px minimum. |
 | Shell to parent | `preview-error` | `phase` and `message` strings. The parent retires the failed registration. |
 | Shell to parent | `preview-diagnostic` | A `message` string and optional diagnostic fields. |
 

@@ -44,6 +44,9 @@ export function isThemeUpdate(message) {
 export function isNotification(message) {
   if (!record(message)) { return false; }
   if (message.type === 'preview-mounted') { return true; }
+  if (message.type === 'preview-size') {
+    return Number.isSafeInteger(message.height) && message.height > 0;
+  }
   if (message.type === 'preview-error') {
     return typeof message.phase === 'string' && typeof message.message === 'string';
   }

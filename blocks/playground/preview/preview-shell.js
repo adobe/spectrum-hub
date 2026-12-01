@@ -6,6 +6,7 @@ export function startPreviewShell({
   hostWindow = window,
   ownerDocument = document,
   importAdapter = (url) => import(url),
+  createResizeObserver = (callback) => new hostWindow.ResizeObserver(callback),
 } = {}) {
   const shellUrl = new URL(hostWindow.location.href);
   const frameId = shellUrl.searchParams.get('frame');
@@ -16,9 +17,27 @@ export function startPreviewShell({
   let scheme = null;
   let port;
   let adapter;
+  let sizeObserver;
+  let lastReportedHeight;
   let initialized = false;
   let destroyed = false;
   let failed = false;
+
+  function stopObservingSize() {
+    sizeObserver?.disconnect();
+    sizeObserver = null;
+  }
+
+  function reportSize() {
+    if (destroyed || failed || !port || !adapter) { return; }
+    const mountHeight = Math.max(mount.getBoundingClientRect().height, mount.scrollHeight);
+    const style = hostWindow.getComputedStyle(ownerDocument.body);
+    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const height = Math.ceil(mountHeight + padding);
+    if (!Number.isSafeInteger(height) || height <= 0 || height === lastReportedHeight) { return; }
+    lastReportedHeight = height;
+    port.postMessage({ type: 'preview-size', frameId, height });
+  }
 
   function displayError(phase, error) {
     errorStatus.textContent = `Preview unavailable (${phase}): ${error?.message ?? String(error)}`;
@@ -40,6 +59,7 @@ export function startPreviewShell({
     if (destroyed || failed) { return; }
     failed = true;
     pending.length = 0;
+    stopObservingSize();
     displayError(phase, error);
     const mounted = adapter;
     adapter = null;
@@ -95,6 +115,9 @@ export function startPreviewShell({
       if (destroyed || failed) { return; }
       mount.setAttribute('aria-busy', 'false');
       port.postMessage({ type: 'preview-mounted', frameId });
+      sizeObserver = createResizeObserver(reportSize);
+      sizeObserver.observe(mount);
+      reportSize();
     } catch (error) {
       reportError(error?.phase ?? 'mount', error);
     }
@@ -144,6 +167,7 @@ export function startPreviewShell({
     destroyed = true;
     hostWindow.removeEventListener('message', connect);
     hostWindow.removeEventListener('pagehide', destroy);
+    stopObservingSize();
     pending.length = 0;
     if (port) {
       port.onmessage = null;

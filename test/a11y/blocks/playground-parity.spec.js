@@ -320,6 +320,28 @@ test('fresh SWC and RSP parents use the shared shell while native frames remain 
   expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(true);
 });
 
+test('shared-shell SWC and RSP iframes grow to fit taller preview content', async ({ page }) => {
+  await page.goto(`${FIXTURE}?playgrounds=swc-button,rsp-button`, { waitUntil: 'domcontentloaded' });
+  for (const id of ['swc-button', 'rsp-button']) {
+    const iframe = page.locator(`#${id} iframe`);
+    const mount = page.locator(`#${id}`).frameLocator('iframe').locator('#mount');
+    await expect(iframe).toHaveAttribute('src', /preview\/index.html/);
+    await expect(mount).toHaveAttribute('aria-busy', 'false');
+    await iframe.evaluate((frame) => {
+      const content = frame.contentDocument.createElement('div');
+      content.style.blockSize = '640px';
+      content.style.inlineSize = '200px';
+      frame.contentDocument.querySelector('#mount').append(content);
+    });
+    await expect.poll(() => iframe.evaluate((frame) => Number.parseFloat(frame.style.blockSize)))
+      .toBeGreaterThan(600);
+    await expect.poll(() => iframe.evaluate((frame) => frame.getBoundingClientRect().height))
+      .toBeGreaterThan(600);
+    await expect.poll(() => page.locator(`#${id} .playground-preview`)
+      .evaluate((preview) => preview.getBoundingClientRect().height)).toBeGreaterThan(600);
+  }
+});
+
 test('SWC shell starts while inputs load and receives early freeform updates', async ({ page }) => {
   const gate = Promise.withResolvers();
   await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {

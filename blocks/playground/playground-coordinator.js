@@ -143,6 +143,8 @@ export function createPlaygroundCoordinator({
         state.mounted = true;
         clearTimeout(state.timer);
         state.onMounted?.(data);
+      } else if (data.type === 'preview-size') {
+        iframe.style.blockSize = `${data.height}px`;
       } else if (data.type === 'preview-diagnostic') {
         state.onDiagnostic?.(data);
       }

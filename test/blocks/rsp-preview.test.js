@@ -31,7 +31,7 @@ describe('unused RSP preview adapter', () => {
     unmount = sinon.spy();
     createRoot = sinon.stub().returns({ render, unmount });
     components = Object.fromEntries([
-      'Provider', 'Text', 'Button', 'Tooltip', 'TooltipTrigger', 'ResponseStatus',
+      'Provider', 'Text', 'Button', 'Tooltip', 'TooltipTrigger', 'SelectBoxGroup', 'ResponseStatus',
       'ResponseStatusTitle', 'Chat', 'PixelLoader', 'Divider', 'ToastContainer',
     ].map((name) => [name, function Component() {}]));
     components.ToastQueue = { info: sinon.spy() };
@@ -208,6 +208,18 @@ describe('unused RSP preview adapter', () => {
     expect(mount.style.height).to.equal('10rem');
     expect(mount.getAttribute('static-color')).to.equal('white');
     adapter.update({ property: 'orientation', value: 'horizontal' });
+    expect(mount.style.height).to.equal('');
+    expect(mount.hasAttribute('data-vertical-divider')).to.be.false;
+  });
+
+  it('lets vertical select-box content determine the mount height', async () => {
+    await start({
+      component: 'select-box',
+      componentTitle: 'SelectBoxGroup',
+      propsTitle: 'SelectBoxGroup',
+      snippetMarkup: null,
+      values: { orientation: 'vertical' },
+    });
     expect(mount.style.height).to.equal('');
     expect(mount.hasAttribute('data-vertical-divider')).to.be.false;
   });
