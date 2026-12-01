@@ -29,10 +29,11 @@ Phases 1 and 2, the SWC snippet-state fix, and phase 3 are merged into `main`
 through [#230](https://github.com/adobe/spectrum-hub/pull/230),
 [#231](https://github.com/adobe/spectrum-hub/pull/231),
 [#232](https://github.com/adobe/spectrum-hub/pull/232), and
-[#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 4 on `pg-adapters`
-is rebased onto phase 3's merge commit, `f4a33f6f`, and adds unused SWC and
-RSP S2/AI adapters. Earlier stacked-branch checkpoints are historical, not
-the current base. Neither the new shell nor sandboxing is active in production.
+[#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 4 is merged through
+[#234](https://github.com/adobe/spectrum-hub/pull/234) at `af898e5b`.
+The local phase 5 implementation on `pg-activation-swc` selects the shared
+shell for fresh SWC parents only. RSP/native frames remain legacy; sandboxing
+is not enabled. Earlier stacked-branch checkpoints are historical.
 Confirm later branch bases before implementation.
 
 Native/mobile image playgrounds are no longer required. The new shell rejects
@@ -57,8 +58,8 @@ Conversation-turn and response-status already share state transformations in
 `deps/swc/playground/snippet-state.js`. Their preview wiring and script-free,
 selected-state copied HTML are committed on `pg-runtime`. These snippets are
 not live yet, as confirmed by the user; no inline-script compatibility fallback
-is required for that fix. The unused SWC adapter now adopts the helper and owns
-observer cleanup. Production activation and sandbox isolation remain planned.
+is required for that fix. The SWC adapter adopts the helper and owns observer
+cleanup. Phase 5 selects it locally; publication and sandbox isolation remain gated.
 Do not duplicate the helper or restore inline scripts.
 
 ### Mapping tasks to rollout phases
@@ -141,7 +142,16 @@ HTML file controls CDN response headers.
 - [ ] Capture their existing keyboard behavior, label updates, copied code,
   theme updates, loading errors, and focus. Record measured request/byte and
   loading baselines before phase 5, repeat them for phases 6 and 7, and agree
-  on acceptable limits. No numeric performance budget has been selected yet.
+  on acceptable limits for isolation. Phase 5 uses measurements and human review
+  instead of the inherited request-reduction/5% budget. Its local samples and
+  variability are recorded in the rollout design, not treated as paint/LCP proof.
+
+Phase 5's local real-package checks cover the eight representative SWC snippets
+listed in the rollout design. The committed snippet inventory contains 46 SWC
+files; its only executable inline event is the popover dismiss interaction,
+which the adapter replaces with an explicit listener. This does not inventory
+all authored workbook routes: that request returned HTTP 401. Deployed-origin,
+complete interaction, and cross-browser isolation checks remain pending.
 
 **Gate:** Obtain agreement on any intentional link, form, download, or clipboard
 behavior changes. Do not weaken the sandbox to resolve unspecified behavior.

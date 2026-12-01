@@ -17,11 +17,13 @@ Four independent sources, merged in `init()`:
 
 The division matters: **the workbook is the allow-list, the catalog is the vocabulary.** Button's RSP catalog holds 42 props; its page shows 8. Letting the catalog decide which controls exist would put every `aria-*` and `onKeyDown` on the page, and would leave ios/android — which have no catalog at all — with nothing.
 
-Preview shells request snippet markup only from a same-origin parent and accept
+Legacy preview shells request snippet markup only from a same-origin parent and accept
 markup responses and property updates only from that parent window with a matching
 origin (protocol, hostname, and port). Cross-origin embedding cannot supply markup
 or property updates. SWC snippets can execute
 JavaScript, so their checked-in scripts are trusted site code, not user content.
+Fresh SWC parents instead send prepared markup through the authenticated shared
+shell channel below. Its adapter removes scripts and executable event attributes.
 
 Conversation-turn and response-status share their state updates through
 [`snippet-state.js`](../swc/playground/snippet-state.js). The preview observes
@@ -57,13 +59,34 @@ the daily workflow with the manifest's package pins before RSP activation.
 Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 
-## Unused shared shell (phase 3)
+## Shared shell (phases 3 and 5)
 
-[`preview/index.html`](../../blocks/playground/preview/index.html) is a new,
-unused URL. Production parents still use the legacy frames and message
-contract above. Phase 4 supplies real adapters at the allow-listed paths, but
-production parents do not select this shell or consume the manifest. No
-production sandbox attributes or deployment policies are activated here.
+[`preview/index.html`](../../blocks/playground/preview/index.html) was added
+unused in phase 3. The local phase 5 implementation selects it for fresh SWC
+parents only. RSP and native frames retain the legacy documents and messages;
+the RSP manifest remains inactive. No sandbox attributes or deployment policies
+are activated.
+
+### Activating parent
+
+`playground.js` creates one page-owned coordinator on first use and shares its
+representation-aware reads across SWC, RSP, and native parent inputs.
+`buildPlaygroundModel()` retains the existing control and serialization policies
+and resolves titles, descriptors, snippet markup, and scalar initial values.
+Freeform `"yes"`/`"no"` remains text; other boolean controls send booleans.
+Absent values are omitted rather than sent as `undefined`.
+
+Only SWC registers a disconnected iframe, assigns its frame-identified shell
+URL, and attaches it before awaiting inputs. Initialization sends the prepared
+model once. Parent controls send typed channel updates; no markup-request
+round trip or arbitrary adapter URL is involved. Parent errors include the
+failure phase, remove the failed iframe, and preserve available controls and
+copied code.
+
+The implementation registry's legacy `shell` fields remain unchanged.
+Fresh SWC parents choose the new URL locally, so cached legacy parents importing
+a fresh registry still receive their expected protocol. Keep legacy URLs and
+exports until phase 8's cache, open-tab, and rollback gates pass.
 
 ### Coordinator ownership
 
@@ -78,7 +101,7 @@ singleton, listener, or observer. The caller owns its lifetime.
 | `update(iframe, { property, attribute, value, controlType })` | Queue updates until connected. Preserve booleans, finite numbers, strings, and `null`; normalize `"yes"`/`"no"` to booleans except for `textfield` and `slider`. Ignore absent values or retired frames; throw on malformed active updates. |
 | `broadcastTheme()` | Send `"dark"`, `"light"`, or `null` from the theme root's forced-scheme classes. One observer also broadcasts root class changes and prunes removed frames. |
 | `size` | Count active registrations. |
-| `destroy()` | Unregister all frames, close ports, clear timers/cache, and disconnect the page listener and observer. Repeated calls are safe. |
+| `destroy()` | Unregister all frames, close ports, clear timers/cache, and disconnect the page listener and observers. Repeated calls are safe. |
 
 Register a disconnected iframe before starting its initial navigation and
 appending it. Its URL must include `?frame=<encoded-frame-id>`. Do not attach
@@ -87,13 +110,20 @@ shell load, and a subsequent `load` retires the connection with a navigation
 error. To restart, create and register a new frame rather than reconnecting
 the navigated document.
 
-Registration starts a 30-second mount deadline. Successful mounting cancels
-it. Initialization rejection, connection failure, navigation, and startup
+Registration starts a 30-second mount deadline for non-lazy frames. For lazy
+frames, the deadline starts at first intersection, initial document load, or
+authenticated readiness, rather than while waiting below the viewport. One
+coordinator-owned intersection observer tracks pending lazy frames and stops
+observing them when their deadline starts or registration retires.
+Successful mounting cancels the deadline.
+Initialization rejection, connection failure, navigation, and startup
 timeout reach `onError({ type, frameId, phase, message })`; without `onError`,
 the coordinator logs the diagnostic through `console.error`. The activating
 parent must provide visible error handling. Explicit unregister removes the
 parent connection, not the iframe itself. The caller owns frame removal;
-the shell releases its adapter on `pagehide` or explicit shell destruction.
+the shell releases its adapter on nonpersisted `pagehide` or explicit destruction.
+The activating parent also destroys its page coordinator on nonpersisted
+`pagehide`. Both retain their state for persisted back-forward-cache navigation.
 
 ### Bootstrap and port messages
 
@@ -165,8 +195,9 @@ SWC/RSP packages, deployed CORS/CSP, or storage/parent-DOM isolation.
 Those remain gates in the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
 and [sandbox plan](../../.ai/docs/plans/2026-11-24-playground-sandbox.md).
 
-## Unused component adapters (phase 4)
+## Component adapters (phases 4 and 5)
 
+Phase 4 supplies both adapters; phase 5 selects only SWC outside the harness.
 Both adapters receive `model.component`, `model.implementation`, and authored
 `model.snippetMarkup`. SWC requires nonempty markup; RSP can render the selected
 export without a fragment. `model.values` holds initial property values. The shell
@@ -198,6 +229,8 @@ through the existing generated SWC component map and committed version.
 Optional `model.descriptors` entries carry `property` and `attribute` names
 used to apply initial `model.values` with the same helper as later updates.
 The primary component must define successfully.
+Stylesheet loading starts before definitions complete. The new shell uses the
+system foreground color for readable loading/errors before SWC tokens arrive.
 
 The adapter removes snippet scripts and inline event attributes before mounting.
 It preserves the checked-in popover dismiss interaction with an explicit
@@ -206,7 +239,8 @@ Repository snippets remain trusted input; this is not a general HTML sanitizer.
 Only native popovers receive native `showPopover()` calls, not custom elements
 merely carrying an `open` attribute.
 
-Conversation-turn and response-status use the existing shared state updater.
+Conversation-turn and response-status dynamically import the existing shared
+state updater; other SWC examples do not download it.
 The adapter applies initial state, observes root `type`/`status` changes, and
 disconnects that observer on destruction. Copied HTML uses the same updater.
 SWC-specific divider sizing lives in
@@ -252,7 +286,12 @@ deterministic remote-package responses. It establishes control delivery,
 copied-state parity, and context URL mapping, not real-library interaction or
 styling. The sandbox plan records separate localhost real-package probes;
 deployed CORS/CSP, full route inventory, cross-browser accessibility and
-interaction, request budgets, and production activation remain pending.
+interaction, measured loading review, and production activation remain pending.
+The opt-in phase 5 tests separately exercise actual SWC packages locally for
+eight representative snippets. They do not establish complete authored-route
+coverage: the live workbook inventory request returned HTTP 401.
+The [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md#phase-5-parent-pipeline-and-swc-activation)
+records local loading measurements and the remaining activation gates.
 
 ## Rules the consumer follows
 
