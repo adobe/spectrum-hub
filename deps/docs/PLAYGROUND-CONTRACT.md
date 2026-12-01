@@ -52,13 +52,13 @@ pins, validate metadata and compatibility, and derive the manifest's
 self-contained version metadata from them. Check mode writes neither artifact.
 Unlocked generation builds successfully before publishing both artifacts, with
 rollback on publication errors. Existing catalogs and previews retain their
-current version selection.
+current version selection until Phase 6 activation.
 
 The unused adapter shares S2 contexts across S2 and AI; pinned URLs alone
-do not establish that identity. Only its test harness currently consumes the
-manifest. Runtime activation and mixed-cache compatibility checks remain
-separate rollout stages. Phase 6 owns aligning RSP discovery, extraction, and
-the daily workflow with the manifest's package pins before RSP activation.
+do not establish that identity. Phase 6 connects discovery and extraction to
+the manifest's package pins and activates fresh RSP parents through the shared
+shell. Runtime activation and mixed-cache compatibility checks remain separate
+from sandbox activation in Phase 7.
 Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 

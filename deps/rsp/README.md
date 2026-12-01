@@ -139,9 +139,10 @@ AI `0.5.2`, and React/ReactDOM `19.3.1`. The manifest derives its version metada
 from these same pins and remains self-contained. Neither file selects versions
 for production consumers yet.
 
-This tooling is not connected to discovery, extraction, the daily workflow, or
-the current previews. Adding or regenerating this artifact does not change
-production package selection, catalogs, or control behavior.
+This tooling is pinned to discovery and extraction for Phase 6 activation.
+The daily workflow verifies the manifest before regenerating affected catalogs
+and export data. Adding or regenerating the artifact still requires its exact
+S2, AI, and React compatibility checks to pass.
 
 ```sh
 node deps/rsp/generate-playground-runtime-manifest.js --locked
