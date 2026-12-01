@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify pinned RSP runtime manifest
+        run: node deps/rsp/generate-playground-runtime-manifest.js --check
+
       - name: Discover published S2 and AI components
         run: node deps/rsp/discover-components.js
 
