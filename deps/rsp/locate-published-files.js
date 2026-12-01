@@ -178,9 +178,20 @@ export function resolveSpecifier(specifier, fromCanonicalPath) {
 }
 
 /** unpkg first, jsdelivr fallback — same order/pattern as the rest of this pipeline. */
-export function cdnUrlsForCanonicalPath(canonicalPath) {
+export function cdnUrlsForCanonicalPath(canonicalPath, packagePins) {
+  let pinnedPath = canonicalPath;
+  for (const [packageName, pinName] of [
+    ['@react-spectrum/s2', 's2'],
+    ['@react-spectrum/ai', 'ai'],
+  ]) {
+    if (!canonicalPath.startsWith(`${packageName}/`)) continue;
+    const version = packagePins?.[pinName];
+    if (typeof version === 'string') {
+      pinnedPath = canonicalPath.replace(`${packageName}/`, `${packageName}@${version}/`);
+    }
+  }
   return [
-    `https://unpkg.com/${canonicalPath}`,
-    `https://cdn.jsdelivr.net/npm/${canonicalPath}`,
+    `https://unpkg.com/${pinnedPath}`,
+    `https://cdn.jsdelivr.net/npm/${pinnedPath}`,
   ];
 }

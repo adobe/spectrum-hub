@@ -21,10 +21,12 @@ import ts from 'typescript';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
 import { resolveSpecifier, cdnUrlsForCanonicalPath } from './locate-published-files.js';
 
 const require = createRequire(import.meta.url);
 const TS_LIB_DIR = join(dirname(require.resolve('typescript/package.json')), 'lib');
+const PACKAGE_PINS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'version.json'), 'utf8'));
 
 // Matches a bare/relative module specifier in an import or export-from statement.
 // Cheap and deliberately not a real parse - only used to discover *which* files exist,
@@ -41,7 +43,7 @@ export function extractImportSpecifiers(source) {
 
 async function fetchWithFallback(canonicalPath, fetchImpl) {
   let lastErr;
-  for (const url of cdnUrlsForCanonicalPath(canonicalPath)) {
+  for (const url of cdnUrlsForCanonicalPath(canonicalPath, PACKAGE_PINS)) {
     try {
       const res = await fetchImpl(url);
       if (res.ok) return res.text();

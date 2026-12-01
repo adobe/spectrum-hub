@@ -9,7 +9,7 @@
  * Usage: node deps/rsp/discover-components.js
  */
 
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import ts from 'typescript';
@@ -19,6 +19,7 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_FILE = join(__dirname, 'components.json');
+const PACKAGE_PINS = JSON.parse(readFileSync(join(__dirname, 'version.json'), 'utf8'));
 
 // The default package is omitted from roster entries for backwards compatibility.
 export const DEFAULT_PACKAGE = 's2';
@@ -152,10 +153,11 @@ async function main() {
 
   for (const id of PACKAGES) {
     const base = componentBasePath(id);
-    const meta = JSON.parse(await fetchFirst(cdnUrlsForCanonicalPath(`${base}/?meta`)));
+    const meta = JSON.parse(await fetchFirst(cdnUrlsForCanonicalPath(`${base}/?meta`, PACKAGE_PINS)));
     const fileNames = componentFileNames(meta);
     const loadSource = (fileName) => fetchFirst(cdnUrlsForCanonicalPath(
       componentEntryPath(fileName, { package: id }),
+      PACKAGE_PINS,
     ));
     const discovered = await discoverComponents(fileNames, loadSource, id);
 
