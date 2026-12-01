@@ -1,22 +1,9 @@
 import { expect } from '@esm-bundle/chai';
 import {
-  getAuthoredCells,
-  getCellLinkHref,
   getCellMedia,
   getCellText,
   toSafeHttpUrl,
 } from '../../scripts/utils/cells.js';
-
-/** Builds a block from `[label, valueHtml]` pairs in raw row/cell shape. */
-function makeBlock(rows) {
-  const block = document.createElement('div');
-  rows.forEach(([label, html]) => {
-    const row = document.createElement('div');
-    row.innerHTML = `<div>${label}</div><div>${html}</div>`;
-    block.append(row);
-  });
-  return block;
-}
 
 /** Builds a single value cell. */
 function makeCell(html) {
@@ -24,39 +11,6 @@ function makeCell(html) {
   cell.innerHTML = html;
   return cell;
 }
-
-describe('getAuthoredCells', () => {
-  it('keys value cells by the label turned into a class name', () => {
-    const block = makeBlock([['Video URL', 'https://example.com']]);
-
-    const cells = getAuthoredCells(block);
-
-    expect(Object.keys(cells)).to.deep.equal(['video-url']);
-    expect(cells['video-url'].textContent).to.equal('https://example.com');
-  });
-
-  it('reads every labelled row', () => {
-    const block = makeBlock([
-      ['Video URL', 'https://example.com'],
-      ['Transcript', '<p>Hello</p>'],
-    ]);
-
-    expect(Object.keys(getAuthoredCells(block))).to.deep.equal(['video-url', 'transcript']);
-  });
-
-  it('skips a row that has no value cell', () => {
-    const block = document.createElement('div');
-    const row = document.createElement('div');
-    row.innerHTML = '<div>Video URL</div>';
-    block.append(row);
-
-    expect(getAuthoredCells(block)).to.deep.equal({});
-  });
-
-  it('returns an empty map for a block with no rows', () => {
-    expect(getAuthoredCells(document.createElement('div'))).to.deep.equal({});
-  });
-});
 
 describe('getCellText', () => {
   it('returns trimmed text', () => {
@@ -71,22 +25,6 @@ describe('getCellText', () => {
 
   it('returns an empty string for a missing cell', () => {
     expect(getCellText(undefined)).to.equal('');
-  });
-});
-
-describe('getCellLinkHref', () => {
-  it('returns the href of the first link', () => {
-    const cell = makeCell('<a href="https://example.com/one">One</a><a href="/two">Two</a>');
-
-    expect(getCellLinkHref(cell)).to.equal('https://example.com/one');
-  });
-
-  it('returns an empty string when the cell has no link', () => {
-    expect(getCellLinkHref(makeCell('<p>No link</p>'))).to.equal('');
-  });
-
-  it('returns an empty string for a missing cell', () => {
-    expect(getCellLinkHref(undefined)).to.equal('');
   });
 });
 

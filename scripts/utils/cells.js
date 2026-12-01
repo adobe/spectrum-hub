@@ -1,22 +1,3 @@
-import { toClassName } from '../ak.js';
-
-/**
- * Reads the labelled rows of an authored block.
- * Each row is `label cell` + `value cell`; the label becomes the map key.
- *
- * @param {Element} block The block element
- * @returns {Object<string, Element>} Map of field name to value cell
- */
-export function getAuthoredCells(block) {
-  const cells = {};
-  [...block.children].forEach((row) => {
-    const [label, cell] = row.children;
-    if (!label || !cell) { return; }
-    cells[toClassName(label.textContent)] = cell;
-  });
-  return cells;
-}
-
 /**
  * Text of `node`, skipping `.visually-hidden` subtrees. Those nodes are
  * screen-reader hints such as "(opens in a new tab)"; `textContent` would
@@ -41,16 +22,6 @@ function textExcludingVisuallyHidden(node) {
 export function getCellText(cell) {
   if (!cell) { return ''; }
   return textExcludingVisuallyHidden(cell).trim();
-}
-
-/**
- * Href of the first link in an authored cell.
- *
- * @param {Element} [cell] The value cell
- * @returns {string}
- */
-export function getCellLinkHref(cell) {
-  return cell?.querySelector('a[href]')?.href || '';
 }
 
 /**

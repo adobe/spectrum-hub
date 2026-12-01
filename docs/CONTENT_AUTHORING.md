@@ -271,40 +271,62 @@ for a link-driven feature; ordinary authored blocks need no registry entry.
 
 ## Videos
 
-A video link on its own line becomes a `video` block. The block shows the
-video's thumbnail with a play button and loads the player only when a reader
-activates it, so a page with a video costs no more than a page with an image
-until someone presses play.
+A video link on its own line becomes a `video` block. The block shows a poster
+with a play button and loads the video only when a reader activates it, so a
+page with a video costs no more than a page with an image until someone
+presses play.
 
-Two providers are supported:
+Three sources work:
 
-| Provider | Link to paste |
+| Source | Link to paste |
 | --- | --- |
-| YouTube | A watch, share, embed, or shorts URL, such as `https://www.youtube.com/watch?v=VIDEO_ID` |
+| A video uploaded to DA | The MP4's own URL, such as `/media/motion/button-bounce.mp4` |
+| YouTube | A watch, share, embed, or shorts URL |
 | Adobe Video Publishing Cloud | The video's page URL, such as `https://video.tv.adobe.com/v/3503885/` |
 
-Give the link text that names the video. That text becomes the play button's
-label and the player's title, which is what a screen reader announces. A link
-left as a raw URL falls back to the title the provider reports.
+An uploaded MP4 plays in a player this site draws itself: one play/pause
+button in the lower right, and no scrubber, quality menu, or fullscreen
+button. It is paused until a reader presses play, and plays through once.
+YouTube and Adobe links hand off to that provider's own player instead.
 
-Player options already on an Adobe link are kept, so a URL ending in
-`?t=30&learn=on` starts the video 30 seconds in with the Learn panel open.
-Captions are turned on and the in-player title is hidden unless the link sets
-`captions` or `hidetitle` itself.
+### Naming the video
 
-To add a transcript or supply a custom thumbnail, author a `video` table
-instead of a bare link:
+Give the link text that names the video, because that text becomes the play
+button's label — what a screen reader announces. Write it as a phrase rather
+than a filename:
 
-| video | |
+> [Panel settles with a soft ease-out](/media/motion/panel-ease.mp4)
+
+When the link wraps an image instead of text, the image's alt text names the
+video. A link with neither leaves the button named only "Play video", so
+always provide one.
+
+### Captions and posters
+
+Anything written after the link becomes a caption below the video, styled to
+match image captions:
+
+> [Panel settles with a soft ease-out](/media/motion/panel-ease.mp4)
+>
+> The panel settles rather than stopping abruptly.
+
+To choose the still shown before playback, link the image to the video rather
+than writing link text. Without one, an uploaded video shows its first frame
+and a provider video shows the provider's thumbnail.
+
+### Size and shape
+
+Add options in the block header, for example `video (medium, 16-9)`:
+
+| Option | Effect |
 | --- | --- |
-| Video URL | [Author Kit in five minutes](https://www.youtube.com/watch?v=VIDEO_ID) |
-| Transcript | The transcript text, as one or more paragraphs. |
-| Poster | An image to show in place of the provider's thumbnail. |
+| `small`, `medium`, `large` | Caps the width at 316px, 799px, or 1500px, matching the `columns` scale |
+| `16-9`, `4-3`, `1-1`, `9-16` | Sets the shape; `16-9` is used when nothing is given |
 
-Only the `Video URL` row is required, and `Youtube URL` works as an alias for
-it. A transcript renders as a closed "View transcript" disclosure below the
-video and stays available after the player loads. A URL that holds no playable
-video id is left out of the page rather than rendered broken.
+The video shrinks to fit narrower screens whatever the size.
+
+A URL that holds no playable video is left out of the page rather than
+rendered broken.
 
 ## Audience-aware content
 

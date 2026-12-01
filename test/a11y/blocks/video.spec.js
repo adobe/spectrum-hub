@@ -64,10 +64,8 @@ test(`${block.name} block matches its expected accessibility tree`, async ({ pag
 
   // The whole node is single quoted: a bare colon inside the button name
   // would otherwise read as a YAML mapping key.
-  await expect(page.locator('.table-authored .video')).toMatchAriaSnapshot(`
+  await expect(page.locator('.embedded .video')).toMatchAriaSnapshot(`
     - 'button "Play video: Author Kit in five minutes"'
-    - group:
-      - text: View transcript
   `);
 });
 
@@ -76,11 +74,11 @@ test(`${block.name} block swaps the poster for a titled player on activation`, a
 
   await gotoBlock(page, block);
 
-  await page.locator('.table-authored .video-poster').click();
+  await page.locator('.embedded .video-poster').click();
 
-  const player = page.locator('.table-authored .video-player iframe');
+  const player = page.locator('.embedded .video-player iframe');
   await expect(player).toHaveAttribute('title', 'Author Kit in five minutes');
-  await expect(page.locator('.table-authored [role="status"]')).toHaveText('Video player loaded');
+  await expect(page.locator('.embedded [role="status"]')).toHaveText('Video player loaded');
 });
 
 test(`${block.name} block plays an Adobe Video Publishing Cloud video`, async ({ page }, testInfo) => {
@@ -101,6 +99,20 @@ test(`${block.name} block plays an Adobe Video Publishing Cloud video`, async ({
   expect(src.origin).toBe('https://video.tv.adobe.com');
   expect(src.searchParams.get('learn')).toBe('on');
   expect(src.searchParams.get('autoplay')).toBe('1');
+});
+
+test(`${block.name} block plays a self-hosted MP4 with its own control`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Player wiring is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  const clip = page.locator('.self-hosted');
+  const control = clip.locator('.video-control');
+  await expect(control).toHaveAttribute('aria-label', 'Play Panel settles with a soft ease-out');
+  await expect(clip.locator('video')).toHaveJSProperty('paused', true);
+  // No native chrome: the spec hides the scrubber, quality menu and fullscreen.
+  await expect(clip.locator('video')).not.toHaveAttribute('controls', /.*/);
+  await expect(clip.locator('figcaption')).toContainText('soft ease-out');
 });
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {

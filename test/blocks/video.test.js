@@ -194,24 +194,27 @@ describe('video block, link authored', () => {
   });
 });
 
-/** Builds the DOM an authored table produces, from `[label, valueHtml]` pairs. */
-function makeBlock(rows) {
+/**
+ * Builds the DOM an authored block produces: one row, one cell, holding the
+ * media link and anything the author put after it.
+ */
+function makeBlock(cellHtml, ...classes) {
   const wrapper = document.createElement('div');
   wrapper.className = 'video-wrapper';
   const block = document.createElement('div');
-  block.className = 'video';
-  rows.forEach(([label, html]) => {
-    const row = document.createElement('div');
-    row.innerHTML = `<div>${label}</div><div>${html}</div>`;
-    block.append(row);
-  });
+  block.classList.add('video', ...classes);
+  const row = document.createElement('div');
+  const cell = document.createElement('div');
+  cell.innerHTML = cellHtml;
+  row.append(cell);
+  block.append(row);
   wrapper.append(block);
   return { wrapper, block };
 }
 
-describe('video block, table authored', () => {
+describe('video block, positional authoring', () => {
   it('builds the facade inside the authored block', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
 
@@ -219,17 +222,8 @@ describe('video block, table authored', () => {
     expect(block.classList.contains('video')).to.equal(true);
   });
 
-  it('accepts the Youtube URL label as an alias', async () => {
-    const { block } = makeBlock([['Youtube URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
-
-    await init(block);
-
-    expect(block.querySelector('.video-poster img').getAttribute('src'))
-      .to.equal(`https://img.youtube.com/vi/${VIDEO_ID}/maxresdefault.jpg`);
-  });
-
   it('accepts a plain-text URL with no link', async () => {
-    const { block } = makeBlock([['Video URL', WATCH_URL]]);
+    const { block } = makeBlock(`<p>${WATCH_URL}</p>`);
 
     await init(block);
 
@@ -237,7 +231,7 @@ describe('video block, table authored', () => {
   });
 
   it('names the play button from custom link text', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">Author Kit basics</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p>`);
 
     await init(block);
 
@@ -246,10 +240,7 @@ describe('video block, table authored', () => {
   });
 
   it('prefers an authored poster image over the provider thumbnail', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Poster', `<picture><img src="${PIXEL}" alt=""></picture>`],
-    ]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}"><picture><img src="${PIXEL}" alt=""></picture></a></p>`);
 
     await init(block);
 
@@ -258,84 +249,8 @@ describe('video block, table authored', () => {
     expect(media.querySelector('img').getAttribute('src')).to.equal(PIXEL);
   });
 
-  it('finds authored media in any row, whatever the label says', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Something else', `<img src="${PIXEL}" alt="">`],
-    ]);
-
-    await init(block);
-
-    expect(block.querySelector('.video-media img').getAttribute('src')).to.equal(PIXEL);
-  });
-
-  it('builds a closed transcript disclosure from the Transcript row', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '<p>First line.</p><p>Second line.</p>'],
-    ]);
-
-    await init(block);
-
-    const details = block.querySelector('details.video-transcript');
-    expect(details.open).to.equal(false);
-    expect(details.querySelector('summary').textContent).to.equal('View transcript');
-    expect(details.querySelectorAll('.video-transcript-panel p').length).to.equal(2);
-  });
-
-  it('points the play button at the transcript it describes', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '<p>First line.</p>'],
-    ]);
-
-    await init(block);
-
-    const details = block.querySelector('.video-transcript');
-    expect(details.id).to.not.equal('');
-    expect(block.querySelector('.video-poster').getAttribute('aria-describedby')).to.equal(details.id);
-  });
-
-  it('gives each transcript on the page a unique id', async () => {
-    const first = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '<p>One.</p>'],
-    ]);
-    const second = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '<p>Two.</p>'],
-    ]);
-
-    await init(first.block);
-    await init(second.block);
-
-    const firstId = first.block.querySelector('.video-transcript').id;
-    const secondId = second.block.querySelector('.video-transcript').id;
-    expect(firstId === secondId).to.equal(false);
-  });
-
-  it('omits the disclosure when the Transcript row is empty', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '   '],
-    ]);
-
-    await init(block);
-
-    expect(block.querySelector('.video-transcript') === null).to.equal(true);
-    expect(block.querySelector('.video-poster').hasAttribute('aria-describedby')).to.equal(false);
-  });
-
-  it('omits the disclosure when there is no Transcript row', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
-
-    await init(block);
-
-    expect(block.querySelector('.video-transcript') === null).to.equal(true);
-  });
-
   it('removes the block and its empty wrapper when the URL is unplayable', async () => {
-    const { wrapper, block } = makeBlock([['Video URL', '<a href="https://example.com/clip">Clip</a>']]);
+    const { wrapper, block } = makeBlock('<p><a href="https://example.com/clip">Clip</a></p>');
     document.body.append(wrapper);
 
     await init(block);
@@ -347,7 +262,7 @@ describe('video block, table authored', () => {
 
 describe('video block, play control', () => {
   it('replaces the poster with a privacy-enhanced iframe', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -360,7 +275,7 @@ describe('video block, play control', () => {
   });
 
   it('autoplays, since the viewer already asked for the video', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -372,7 +287,7 @@ describe('video block, play control', () => {
   });
 
   it('titles the iframe from the authored link text', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">Author Kit basics</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -381,7 +296,7 @@ describe('video block, play control', () => {
   });
 
   it('allows fullscreen and the controls the player needs', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -390,7 +305,7 @@ describe('video block, play control', () => {
   });
 
   it('announces the player load to screen readers', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
     expect(block.querySelector('[role="status"]').textContent).to.equal('');
 
@@ -398,27 +313,13 @@ describe('video block, play control', () => {
 
     expect(block.querySelector('[role="status"]').textContent).to.equal('Video player loaded');
   });
-
-  it('keeps the transcript disclosure after play', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Transcript', '<p>First line.</p>'],
-    ]);
-    await init(block);
-
-    block.querySelector('.video-poster').click();
-
-    const details = block.querySelector('.video-transcript');
-    expect(details === null).to.equal(false);
-    expect(block.querySelector('iframe').getAttribute('aria-describedby')).to.equal(details.id);
-  });
 });
 
 describe('video block, poster fallback', () => {
   const hqUrl = `https://img.youtube.com/vi/${VIDEO_ID}/hqdefault.jpg`;
 
   async function buildPoster() {
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
     return block.querySelector('.video-media img');
   }
@@ -459,10 +360,7 @@ describe('video block, poster fallback', () => {
   });
 
   it('never rewrites an authored poster', async () => {
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`],
-      ['Poster', `<img src="${PIXEL}" alt="">`],
-    ]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}"><img src="${PIXEL}" alt=""></a></p>`);
     await init(block);
     const img = block.querySelector('.video-media img');
 
@@ -482,7 +380,7 @@ describe('video block, oEmbed title', () => {
 
   it('renames the play button with the real video title', async () => {
     stubOembed({ title: 'Getting started with Author Kit' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -493,7 +391,7 @@ describe('video block, oEmbed title', () => {
 
   it('requests the title from the YouTube oEmbed endpoint', async () => {
     stubOembed({ title: 'Anything' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -505,7 +403,7 @@ describe('video block, oEmbed title', () => {
 
   it('collapses whitespace in the title', async () => {
     stubOembed({ title: '  Author   Kit\nbasics  ' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -516,7 +414,7 @@ describe('video block, oEmbed title', () => {
 
   it('keeps the fallback label when the request fails', async () => {
     window.fetch.rejects(new Error('offline'));
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -526,7 +424,7 @@ describe('video block, oEmbed title', () => {
 
   it('keeps the fallback label when the payload has no title', async () => {
     stubOembed({});
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -536,7 +434,7 @@ describe('video block, oEmbed title', () => {
 
   it('does not request a title when the author already named the video', async () => {
     stubOembed({ title: 'Some other title' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">Author Kit basics</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p>`);
 
     await init(block);
     await flush();
@@ -548,7 +446,7 @@ describe('video block, oEmbed title', () => {
 
   it('titles the player with the fetched title when played afterwards', async () => {
     stubOembed({ title: 'Author Kit basics' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
     await flush();
 
@@ -559,7 +457,7 @@ describe('video block, oEmbed title', () => {
 
   it('does nothing when the player already replaced the poster', async () => {
     stubOembed({ title: 'Late title' });
-    const { block } = makeBlock([['Video URL', `<a href="${WATCH_URL}">${WATCH_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -647,7 +545,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
   }
 
   it('builds a poster from the Adobe video frame', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
 
@@ -656,7 +554,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
   });
 
   it('accepts a plain-text Adobe URL', async () => {
-    const { block } = makeBlock([['Video URL', ADOBE_URL]]);
+    const { block } = makeBlock(`<p>${ADOBE_URL}</p>`);
 
     await init(block);
 
@@ -664,7 +562,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
   });
 
   it('plays in an Adobe player iframe', async () => {
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -679,7 +577,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('keeps the authored player params and the tracking suffix', async () => {
     const href = 'https://video.tv.adobe.com/v/3477418t1/?t=30&learn=on';
-    const { block } = makeBlock([['Video URL', `<a href="${href}">${href}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${href}">${href}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -692,7 +590,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('does not override a player option the author set', async () => {
     const href = `${ADOBE_URL}/?hidetitle=0&captions=0`;
-    const { block } = makeBlock([['Video URL', `<a href="${href}">${href}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${href}">${href}</a></p>`);
     await init(block);
 
     block.querySelector('.video-poster').click();
@@ -704,7 +602,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('requests the title from the Adobe oEmbed endpoint', async () => {
     stubOembed({ title: 'Spectrum 2 in five minutes' });
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -718,7 +616,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('upgrades the small poster to the oEmbed thumbnail', async () => {
     stubOembed({ title: 'T', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -729,7 +627,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('ignores an oEmbed thumbnail served from another host', async () => {
     stubOembed({ title: 'T', thumbnail_url: 'https://evil.example.com/poster.jpg' });
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -740,7 +638,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('ignores an insecure oEmbed thumbnail', async () => {
     stubOembed({ title: 'T', thumbnail_url: 'http://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
     await flush();
@@ -751,7 +649,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('still fetches oEmbed for the poster when the author named the video', async () => {
     stubOembed({ title: 'Provider title', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock([['Video URL', `<a href="${ADOBE_URL}">Spectrum 2 basics</a>`]]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">Spectrum 2 basics</a></p>`);
 
     await init(block);
     await flush();
@@ -765,10 +663,7 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('skips oEmbed when the author supplied both a name and a poster', async () => {
     stubOembed({ title: 'Provider title' });
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${ADOBE_URL}">Spectrum 2 basics</a>`],
-      ['Poster', `<img src="${PIXEL}" alt="">`],
-    ]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}"><img src="${PIXEL}" alt="Spectrum 2 basics"></a></p>`);
 
     await init(block);
     await flush();
@@ -778,14 +673,161 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
   it('never rewrites an authored poster', async () => {
     stubOembed({ title: 'T', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock([
-      ['Video URL', `<a href="${ADOBE_URL}">${ADOBE_URL}</a>`],
-      ['Poster', `<img src="${PIXEL}" alt="">`],
-    ]);
+    const { block } = makeBlock(`<p><a href="${ADOBE_URL}"><img src="${PIXEL}" alt=""></a></p>`);
 
     await init(block);
     await flush();
 
     expect(block.querySelector('.video-media img').getAttribute('src')).to.equal(PIXEL);
+  });
+});
+
+const MP4 = '/media/motion/button-bounce.mp4';
+const CLIP_TITLE = 'Button opens with a bounce';
+
+describe('video block, self-hosted video', () => {
+  it('builds a native player rather than an embed facade', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('.video-stage video') === null).to.equal(false);
+    expect(block.querySelector('.video-poster') === null).to.equal(true);
+  });
+
+  it('names the control from the link text', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal(`Play ${CLIP_TITLE}`);
+  });
+
+  it('uses a picture wrapped in the link as the poster', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}"><picture><img src="${PIXEL}" alt="${CLIP_TITLE}"></picture></a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('video').getAttribute('poster')).to.equal(PIXEL);
+  });
+
+  it('names the control from the poster alt when the link carries no text', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}"><img src="${PIXEL}" alt="${CLIP_TITLE}"></a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal(`Play ${CLIP_TITLE}`);
+  });
+
+  it('recognizes an MP4 carrying a query string', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}?v=2">${CLIP_TITLE}</a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('video') === null).to.equal(false);
+  });
+
+  it('does not mistake a page that merely mentions mp4 for a video', async () => {
+    const { wrapper, block } = makeBlock('<p><a href="https://example.com/about-mp4">About</a></p>');
+    document.body.append(wrapper);
+
+    await init(block);
+
+    expect(wrapper.isConnected).to.equal(false);
+  });
+});
+
+describe('video block, caption', () => {
+  it('renders content after the media as a caption', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p><p>What the motion shows.</p>`);
+
+    await init(block);
+
+    expect(block.querySelector('figcaption').textContent.trim()).to.equal('What the motion shows.');
+  });
+
+  it('groups the player and its caption in a figure', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p><p>What the motion shows.</p>`);
+
+    await init(block);
+
+    const figure = block.querySelector('figure');
+    expect(figure.querySelector('.video-stage') === null).to.equal(false);
+    expect(figure.querySelector('figcaption') === null).to.equal(false);
+  });
+
+  it('keeps markup authored inside the caption', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p><p>See the <em>ease</em>.</p>`);
+
+    await init(block);
+
+    expect(block.querySelector('figcaption em').textContent).to.equal('ease');
+  });
+
+  it('omits the caption when nothing follows the media', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('figcaption') === null).to.equal(true);
+  });
+
+  it('captions an embedded video too', async () => {
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p><p>Why it matters.</p>`);
+
+    await init(block);
+
+    expect(block.querySelector('figcaption').textContent.trim()).to.equal('Why it matters.');
+  });
+});
+
+describe('video block, aspect ratio', () => {
+  async function aspectOf(ratioClass) {
+    const { block } = makeBlock(
+      `<p><a href="${MP4}">${CLIP_TITLE}</a></p>`,
+      ...(ratioClass ? [ratioClass] : []),
+    );
+    await init(block);
+    return [...block.classList].filter((c) => c.startsWith('aspect-'));
+  }
+
+  it('normalizes the authored token to an aspect class', async () => {
+    expect(await aspectOf('16-9')).to.deep.equal(['aspect-16-9']);
+  });
+
+  it('removes the raw authored token', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, '4-3');
+
+    await init(block);
+
+    expect(block.classList.contains('4-3')).to.equal(false);
+    expect(block.classList.contains('aspect-4-3')).to.equal(true);
+  });
+
+  it('accepts a token that is already prefixed', async () => {
+    expect(await aspectOf('aspect-9-16')).to.deep.equal(['aspect-9-16']);
+  });
+
+  it('supports every ratio the spec lists', async () => {
+    expect(await aspectOf('1-1')).to.deep.equal(['aspect-1-1']);
+    expect(await aspectOf('9-16')).to.deep.equal(['aspect-9-16']);
+  });
+
+  it('falls back to widescreen for a ratio that is not supported', async () => {
+    expect(await aspectOf('16-0')).to.deep.equal(['aspect-16-9']);
+  });
+
+  it('defaults to widescreen when no ratio is authored', async () => {
+    expect(await aspectOf()).to.deep.equal(['aspect-16-9']);
+  });
+
+  it('leaves a size class alone', async () => {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, 'medium');
+
+    await init(block);
+
+    expect(block.classList.contains('medium')).to.equal(true);
   });
 });

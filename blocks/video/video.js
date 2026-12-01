@@ -1,11 +1,6 @@
 import { getConfig } from '../../scripts/ak.js';
-import {
-  getAuthoredCells,
-  getCellLinkHref,
-  getCellMedia,
-  getCellText,
-  toSafeHttpUrl,
-} from '../../scripts/utils/cells.js';
+import { getCellMedia, getCellText, toSafeHttpUrl } from '../../scripts/utils/cells.js';
+import buildVideoPlayer from '../../scripts/utils/video-player.js';
 
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'm.youtube.com', 'youtube-nocookie.com'];
@@ -17,10 +12,10 @@ const ADOBE_VIDEO_HOST = 'video.tv.adobe.com';
 const ADOBE_POSTER_HOST = 'images-tv.adobe.com';
 /** Numeric id with an optional registered tracking suffix, e.g. 3477418t1. */
 const ADOBE_VIDEO_PATH_RE = /^\/v\/(\d+(?:t\d+)?)(?:\/|$)/;
-const TRANSCRIPT_LABEL = 'View transcript';
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-let transcriptCount = 0;
+const ASPECT_CLASSES = new Set(['aspect-16-9', 'aspect-4-3', 'aspect-1-1', 'aspect-9-16']);
+const DEFAULT_ASPECT_CLASS = 'aspect-16-9';
+/** An authored ratio token, with or without the prefix: `16-9`, `aspect-4-3`. */
+const ASPECT_TOKEN_RE = /^(?:aspect-)?\d+-\d+$/;
 
 const PLAY_ICON_SVG = `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12" focusable="false">
@@ -246,128 +241,126 @@ function isCustomText(text, href) {
 }
 
 /**
- * Accessible name for the play control. Uses the authored text when it names
- * the video; otherwise falls back to the id until oEmbed supplies a title.
+ * Whether `el` is the only content of `parent`, ignoring whitespace.
  *
- * @param {string} text Authored link or cell text
- * @param {string} href Authored URL
- * @param {string} id Video id
+ * @param {Element} parent Candidate wrapper
+ * @param {Element} el The element it may wrap
+ * @returns {boolean}
+ */
+function holdsOnly(parent, el) {
+  return [...parent.childNodes].every((node) => node === el
+    || (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()));
+}
+
+/**
+ * Whether the URL points at a file this project plays itself.
+ *
+ * @param {string} href Candidate URL
+ * @returns {boolean}
+ */
+function isMp4Href(href) {
+  try {
+    return /\.mp4$/i.test(new URL(href).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The video's name, for the control's accessible name. Prefers link text that
+ * names the video; falls back to the alt of a poster the link wraps, which is
+ * the only text an author writes when the link is an image.
+ *
+ * @param {HTMLAnchorElement} [link] Authored media link
+ * @param {string} href Resolved media URL
  * @returns {string}
  */
-function getPlayLabel(text, href, id) {
-  if (isCustomText(text, href)) { return `${DEFAULT_PLAY_LABEL}: ${text}`; }
+function resolveTitle(link, href) {
+  if (!link) { return ''; }
+  const text = link.textContent.trim();
+  if (isCustomText(text, href)) { return text; }
+  return link.querySelector('img')?.getAttribute('alt')?.trim() || '';
+}
+
+/**
+ * The element that stands in for the media in the authored flow: the
+ * paragraph wrapping the link, when it wraps nothing else.
+ *
+ * @param {Element} media The authored link or media element
+ * @returns {Element}
+ */
+function getMediaContainer(media) {
+  const parent = media.parentElement;
+  return parent?.matches('p') && holdsOnly(parent, media) ? parent : media;
+}
+
+/**
+ * Builds the play label for an embedded provider, which names itself by id
+ * until oEmbed supplies a title.
+ *
+ * @param {string} title Resolved video title, empty when the author wrote none
+ * @param {string} [id] Provider video id
+ * @returns {string}
+ */
+function toPlayLabel(title, id) {
+  if (title) { return `${DEFAULT_PLAY_LABEL}: ${title}`; }
   return id ? `${DEFAULT_PLAY_LABEL} ${id}` : DEFAULT_PLAY_LABEL;
 }
 
 /**
- * Reads the authored fields from a link-triggered instance.
+ * Reads a link-triggered instance, where the anchor is the whole contract.
  *
  * @param {HTMLAnchorElement} a The auto-blocked anchor
- * @returns {object} Authored href, source, play label, and custom-label flag
+ * @returns {object} Authored media, title, and provider source
  */
 function getLinkData(a) {
   const { href } = a;
-  const text = a.textContent.trim();
+  const title = resolveTitle(a, href);
   const source = getVideoSource(href);
   return {
     href,
     source,
-    playLabel: getPlayLabel(text, href, source?.id),
-    hasCustomPlayLabel: isCustomText(text, href),
+    title,
+    isMp4: isMp4Href(href),
+    playLabel: toPlayLabel(title, source?.id),
+    hasCustomPlayLabel: Boolean(title),
     posterMedia: null,
-    transcriptCell: undefined,
+    captionNodes: [],
   };
 }
 
 /**
- * First picture or image in the block that is not in the URL cell.
+ * Reads a block-authored instance. The first cell holds the media link, and
+ * whatever the author put after it becomes the caption, the same shape the
+ * `columns` block reads.
  *
  * @param {Element} block The video block
- * @param {Element} [urlCell] URL value cell to skip
- * @returns {Element|null}
- */
-function getAuthoredPosterMedia(block, urlCell) {
-  return [...block.children]
-    .flatMap((row) => [...row.children])
-    .filter((cell) => cell !== urlCell)
-    .map(getCellMedia)
-    .find(Boolean) || null;
-}
-
-/**
- * Reads the authored fields from a table-authored block.
- *
- * @param {Element} block The video block
- * @returns {object} Authored href, source, play label, custom-label flag,
- * poster media, and transcript cell
+ * @returns {object} Authored media, title, provider source, and caption nodes
  */
 function getBlockData(block) {
-  const cells = getAuthoredCells(block);
-  const urlCell = cells['video-url'] ?? cells['youtube-url'];
-  const href = getCellLinkHref(urlCell) || toSafeHttpUrl(getCellText(urlCell));
-  const text = getCellText(urlCell);
+  const cell = block.querySelector(':scope > div > div') ?? block;
+  const link = cell.querySelector('a[href]');
+  const href = link?.href || toSafeHttpUrl(getCellText(cell));
+  const title = resolveTitle(link, href);
   const source = getVideoSource(href);
+
+  // Everything after the media is the caption.
+  const captionNodes = [];
+  const container = link ? getMediaContainer(link) : null;
+  for (let node = container?.nextSibling; node; node = node.nextSibling) {
+    captionNodes.push(node);
+  }
+
   return {
     href,
     source,
-    playLabel: getPlayLabel(text, href, source?.id),
-    hasCustomPlayLabel: isCustomText(text, href),
-    posterMedia: getAuthoredPosterMedia(block, urlCell),
-    transcriptCell: cells.transcript,
+    title,
+    isMp4: isMp4Href(href),
+    playLabel: toPlayLabel(title, source?.id),
+    hasCustomPlayLabel: Boolean(title),
+    posterMedia: link ? getCellMedia(link) : null,
+    captionNodes,
   };
-}
-
-/**
- * Right-pointing chevron for the transcript disclosure.
- *
- * @returns {HTMLSpanElement}
- */
-function buildTranscriptChevron() {
-  const wrap = document.createElement('span');
-  wrap.className = 'video-transcript-icon';
-  wrap.setAttribute('aria-hidden', 'true');
-
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 10 10');
-  svg.setAttribute('width', '10');
-  svg.setAttribute('height', '10');
-  svg.setAttribute('focusable', 'false');
-
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('fill', 'currentColor');
-  path.setAttribute(
-    'd',
-    'M3.25 1.22a.75.75 0 0 1 1.06 0l3.47 3.47a.75.75 0 0 1 0 1.06L4.31 9.22a.75.75 0 1 1-1.06-1.06L6.19 5.22 3.25 2.28a.75.75 0 0 1 0-1.06z',
-  );
-  svg.append(path);
-  wrap.append(svg);
-  return wrap;
-}
-
-/**
- * Closed "View transcript" disclosure built from the authored cell.
- * Returns null when the cell is missing or empty.
- *
- * @param {Element} [cell] Transcript value cell
- * @returns {HTMLDetailsElement|null}
- */
-function buildTranscript(cell) {
-  if (!getCellText(cell)) { return null; }
-
-  const details = document.createElement('details');
-  details.className = 'video-transcript';
-  transcriptCount += 1;
-  details.id = `video-transcript-${transcriptCount}`;
-
-  const summary = document.createElement('summary');
-  summary.append(buildTranscriptChevron(), document.createTextNode(TRANSCRIPT_LABEL));
-
-  const panel = document.createElement('div');
-  panel.className = 'video-transcript-panel';
-  panel.append(...cell.childNodes);
-
-  details.append(summary, panel);
-  return details;
 }
 
 /**
@@ -396,7 +389,7 @@ function getPlayerTitle(playLabel) {
 
 /**
  * Replaces the poster with the provider's player and moves focus into it.
- * Only the stage is replaced, so a transcript disclosure stays in the block.
+ * Only the stage is replaced, so a caption stays in the block.
  *
  * @param {Element} block The video block
  * @param {{ source: object, playLabel: string }} data Source and button label
@@ -408,8 +401,6 @@ function loadEmbed(block, { source, playLabel }) {
   iframe.src = provider.embedSrc(source.id, source.params);
   iframe.title = getPlayerTitle(playLabel);
   iframe.allow = provider.allow;
-  const transcript = block.querySelector('.video-transcript');
-  if (transcript) { iframe.setAttribute('aria-describedby', transcript.id); }
 
   const player = document.createElement('div');
   player.className = 'video-player';
@@ -430,9 +421,7 @@ function loadEmbed(block, { source, playLabel }) {
  * @param {Element} block The video block
  */
 function buildVideo(data, block) {
-  const {
-    source, posterMedia, hasCustomPlayLabel, transcriptCell,
-  } = data;
+  const { source, posterMedia, hasCustomPlayLabel } = data;
   let { playLabel } = data;
   const provider = PROVIDERS[source.provider];
   const poster = posterMedia || provider.buildPoster(source.id);
@@ -460,13 +449,7 @@ function buildVideo(data, block) {
   stage.className = 'video-stage';
   stage.append(button);
 
-  // Read the transcript cell before replaceChildren discards the authored rows.
-  const transcript = buildTranscript(transcriptCell);
   block.replaceChildren(stage, buildStatus());
-  if (transcript) {
-    button.setAttribute('aria-describedby', transcript.id);
-    block.append(transcript);
-  }
 
   // Ask the provider for metadata only when something is still missing: a name
   // the author did not write, or a poster this provider serves too small.
@@ -483,18 +466,6 @@ function buildVideo(data, block) {
     const hiResPoster = canUpgradePoster && getAdobeThumbnailUrl(thumbnailUrl);
     if (hiResPoster) { poster.src = hiResPoster; }
   });
-}
-
-/**
- * Whether `el` is the only content of `parent`, ignoring whitespace.
- *
- * @param {Element} parent Candidate wrapper
- * @param {Element} el The element it may wrap
- * @returns {boolean}
- */
-function holdsOnly(parent, el) {
-  return [...parent.childNodes].every((node) => node === el
-    || (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()));
 }
 
 /**
@@ -535,19 +506,90 @@ function discard(el, href) {
 }
 
 /**
- * Decorates a video instance. A YouTube URL becomes a poster image with a play
- * control that swaps in the embedded player when activated. The URL can be
- * link authored, through the `video` entry in `linkBlocks`, or table authored.
- * Unplayable URLs are not rendered.
+ * Aspect class for an authored ratio token. Tolerates any separator and an
+ * existing prefix, and checks the result against the supported ratios so a
+ * typo falls back to widescreen rather than matching no rule at all.
+ *
+ * @param {string} [value] Authored ratio token
+ * @returns {string}
+ */
+function toAspectClass(value) {
+  const slug = String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^aspect-/, '')
+    .replace(/[^0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const className = `aspect-${slug}`;
+  return ASPECT_CLASSES.has(className) ? className : DEFAULT_ASPECT_CLASS;
+}
+
+/**
+ * Swaps the authored ratio token for the class the stylesheet matches. A CSS
+ * selector cannot start with a digit, so `16-9` has to become `aspect-16-9`.
+ *
+ * @param {Element} block The video block
+ */
+function applyAspect(block) {
+  const token = [...block.classList].find((name) => ASPECT_TOKEN_RE.test(name));
+  if (token) { block.classList.remove(token); }
+  block.classList.add(toAspectClass(token));
+}
+
+/**
+ * Groups the player with the authored caption. Without a caption the stage
+ * stands on its own, so no figure is introduced.
+ *
+ * @param {Element} block The video block
+ * @param {Node[]} captionNodes Authored nodes that followed the media
+ */
+function applyCaption(block, captionNodes) {
+  const stage = block.querySelector('.video-stage');
+  if (!stage || !captionNodes.some((node) => node.nodeType === Node.ELEMENT_NODE
+    || node.textContent.trim())) {
+    return;
+  }
+
+  const figure = document.createElement('figure');
+  figure.className = 'video-figure';
+  const caption = document.createElement('figcaption');
+  caption.className = 'video-caption';
+  caption.append(...captionNodes);
+
+  stage.replaceWith(figure);
+  figure.append(stage, caption);
+}
+
+/**
+ * Decorates a video instance. A self-hosted MP4 becomes a native player with
+ * a single play/pause control; a YouTube or Adobe Video Publishing Cloud URL
+ * becomes a poster that swaps in the provider's player when activated. The
+ * URL can be link authored, through the `video` entry in `linkBlocks`, or
+ * authored in a block with a caption after it. Unplayable URLs are skipped.
  *
  * @param {Element} el The authored anchor or block element
  */
 export default async function init(el) {
   const isLink = el.tagName === 'A';
   const data = isLink ? getLinkData(el) : getBlockData(el);
-  if (!data.source) {
+  if (!data.isMp4 && !data.source) {
     discard(el, data.href);
     return;
   }
-  buildVideo(data, isLink ? replaceLink(el) : el);
+
+  const block = isLink ? replaceLink(el) : el;
+  applyAspect(block);
+
+  if (data.isMp4) {
+    const poster = data.posterMedia?.querySelector('img') ?? data.posterMedia;
+    block.replaceChildren(buildVideoPlayer({
+      src: data.href,
+      poster: poster?.getAttribute('src') || undefined,
+      title: data.title,
+    }));
+  } else {
+    buildVideo(data, block);
+  }
+
+  applyCaption(block, data.captionNodes);
 }

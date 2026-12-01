@@ -17,18 +17,36 @@
         </a>
       </p>
 
-      <!-- Table authored: raw row -> cell shape, with a transcript. -->
-      <div class="video-wrapper table-authored">
-        <div class="video">
+      <!-- Self-hosted MP4 with a poster and a caption, the Motion Guidelines case. -->
+      <div class="video-wrapper self-hosted">
+        <div class="video medium 16-9">
           <div>
-            <div>Video URL</div>
-            <div><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Author Kit in five minutes</a></div>
-          </div>
-          <div>
-            <div>Transcript</div>
             <div>
-              <p>Welcome to Author Kit.</p>
-              <p>This block renders a poster until you ask for the player.</p>
+              <p>
+                <a href="/media/motion/button-bounce.mp4">
+                  <picture>
+                    <img
+                      src="data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
+                      alt="Panel settles with a soft ease-out"
+                      width="799"
+                      height="449"
+                    >
+                  </picture>
+                </a>
+              </p>
+              <p>The panel settles with a soft ease-out rather than stopping abruptly.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block authored embed, with a caption after the media. -->
+      <div class="video-wrapper embedded">
+        <div class="video large 4-3">
+          <div>
+            <div>
+              <p><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Author Kit in five minutes</a></p>
+              <p>A short tour of the authoring tools.</p>
             </div>
           </div>
         </div>
@@ -36,10 +54,11 @@
 
       <!-- Adobe Video Publishing Cloud, with authored player params. -->
       <div class="video-wrapper adobe-authored">
-        <div class="video">
+        <div class="video small">
           <div>
-            <div>Video URL</div>
-            <div><a href="https://video.tv.adobe.com/v/3503885/?learn=on">Spectrum 2 in five minutes</a></div>
+            <div>
+              <p><a href="https://video.tv.adobe.com/v/3503885/?learn=on">Spectrum 2 in five minutes</a></p>
+            </div>
           </div>
         </div>
       </div>
