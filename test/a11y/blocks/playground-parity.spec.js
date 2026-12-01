@@ -304,7 +304,7 @@ async function rspTree(block) {
   return value ? JSON.parse(value) : null;
 }
 
-test('fresh SWC parents use the shared shell while RSP and native frames remain legacy', async ({ page }) => {
+test('fresh SWC and RSP parents use the shared shell while native frames remain legacy', async ({ page }) => {
   const requests = [];
   page.on('request', (request) => requests.push(request.url()));
   await gotoFixture(page);
@@ -314,11 +314,10 @@ test('fresh SWC parents use the shared shell while RSP and native frames remain 
     await expect(frame).not.toHaveAttribute('sandbox');
   }
   await expect(page.locator('#rsp-button iframe'))
-    .toHaveAttribute('src', /\/deps\/rsp\/playground\/index.html\?component=button&implementation=rsp/);
+    .toHaveAttribute('src', /\/blocks\/playground\/preview\/index.html\?frame=/);
   await expect(page.locator('#ios-button iframe'))
     .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
-  expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(false);
-  expect(requests.some((url) => url.includes('/rsp-preview.js'))).toBe(false);
+  expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(true);
 });
 
 test('SWC shell starts while inputs load and receives early freeform updates', async ({ page }) => {
@@ -845,13 +844,13 @@ test('theme changes reach every preview without changing controlled RSP props', 
 test('controls changed before runtime readiness reach the component after initialization', async ({ page }) => {
   const gate = Promise.withResolvers();
   const requested = Promise.withResolvers();
-  await page.route('https://esm.sh/@react-spectrum/s2/package.json', async (route) => {
+  await page.route('**/deps/rsp/playground/runtime-manifest.json', async (route) => {
     requested.resolve();
     await gate.promise;
     await route.fulfill({
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify(rspMetadata),
+      body: readFileSync('deps/rsp/playground/runtime-manifest.json', 'utf8'),
     });
   });
   await gotoFixture(page);

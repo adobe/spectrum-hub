@@ -961,12 +961,14 @@ describe('playground block — init()', () => {
     expect(document.body.contains(bareEl)).to.be.false;
   });
 
-  it('retains the legacy RSP behavior when data fetching fails', async () => {
+  it('shows a visible initialization error instead of removing an RSP playground', async () => {
     sandbox.stub(window, 'fetch').resolves(new Response('', { status: 500 }));
     el.children[0].children[1].textContent = 'rsp';
     await init(el);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(logStub.called).to.be.true;
-    expect(document.body.contains(el)).to.be.false;
+    expect(document.body.contains(el)).to.be.true;
+    expect(el.querySelector('[role="alert"]').hidden).to.be.false;
   });
 
   it('registers a uniquely identified shared SWC shell without changing legacy routing', async () => {
@@ -1017,7 +1019,7 @@ describe('playground block — init()', () => {
     expect(own[0].attributeName).to.equal('hidden');
   });
 
-  it('shares workbook reads across SWC and legacy RSP parents', async () => {
+  it('shares workbook reads across SWC and RSP parents', async () => {
     const fetchStub = stubPlaygroundFetch(sandbox);
     const rsp = makeMetaEl({ implementation: 'rsp', component: 'button' });
     document.body.append(rsp);
@@ -1026,18 +1028,18 @@ describe('playground block — init()', () => {
       expect(fetchStub.getCalls().filter(({ args }) => String(args[0]).includes(`sheet=${sheet}`)))
         .to.have.length(1);
     }
-    expect(rsp.querySelector('iframe').src).to.include('/deps/rsp/playground/index.html');
+    expect(new URL(rsp.querySelector('iframe').src).pathname)
+      .to.equal('/blocks/playground/preview/index.html');
   });
 
-  it('builds the iframe src pointing at the RSP shell with query params for rsp', async () => {
+  it('builds the shared shell src for an RSP playground', async () => {
     stubPlaygroundFetch(sandbox);
     const rspEl = makeMetaEl({ implementation: 'rsp', component: 'button' });
     document.body.append(rspEl);
     await init(rspEl);
     const iframe = rspEl.querySelector('iframe');
-    expect(iframe.src).to.include('/deps/rsp/playground/index.html');
-    expect(iframe.src).to.include('component=button');
-    expect(iframe.src).to.include('implementation=rsp');
+    expect(new URL(iframe.src).pathname).to.equal('/blocks/playground/preview/index.html');
+    expect(new URL(iframe.src).searchParams.get('frame')).to.be.a('string');
   });
 
   it('falls back to the generic shell for an implementation that is neither rsp nor swc', async () => {
@@ -1279,9 +1281,9 @@ describe('playground block — init()', () => {
       source: iframe.contentWindow,
     }));
     expect(postMessageSpy.calledWith(
-      { type: 'markup-response', markup: '<swc-button>Label</swc-button>' },
+      sinon.match({ type: 'markup-response' }),
       '*',
-    )).to.be.true;
+    )).to.be.false;
   });
 
   it('ignores a markup-request from an unrelated frame', async () => {
@@ -1333,20 +1335,6 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 24,
-      }),
-      '*',
-    )).to.be.true;
-    postMessageSpy.resetHistory();
-
     const picker = rspEl.querySelector('.playground-control se-select');
     await picker.updateComplete;
     const native = picker.shadowRoot.querySelector('select');
@@ -1354,12 +1342,6 @@ describe('playground block — init()', () => {
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 40,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('size={40}');
   });
 
@@ -1382,8 +1364,6 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     const picker = rspEl.querySelector('.playground-control se-select');
     expect(picker).to.exist;
     await picker.updateComplete;
@@ -1392,12 +1372,6 @@ describe('playground block — init()', () => {
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 40,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('size={40}');
   });
 
@@ -1539,21 +1513,11 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     const input = rspEl.querySelector('.playground-control se-input');
     input.value = '75';
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update',
-        property: 'value',
-        value: 75,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('value={75}');
   });
 
@@ -2153,22 +2117,7 @@ describe('playground block — a snippet fragment seeds its text controls', () =
       markup: '<ProgressCircle aria-label="Loading" isIndeterminate="" />',
     }, { implementation: 'rsp', component: 'progress-circle' });
 
-    const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     expect(el.querySelector('.playground-control se-select').value).to.equal('yes');
-
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update',
-        property: 'isIndeterminate',
-        value: true,
-      }),
-      '*',
-    )).to.be.true;
   });
 });
 
