@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import { setConfig } from '../../scripts/ak.js';
-import buildVideoPlayer from '../../scripts/utils/video-player.js';
+import buildVideoPlayer, { buildPlayerFromLink, isVideoFile } from '../../scripts/utils/video-player.js';
 
 setConfig({ codeBase: '' });
 
@@ -231,5 +231,61 @@ describe('buildVideoPlayer, control', () => {
 
     expect(button.dataset.state).to.equal('playing');
     expect(button.getAttribute('aria-label')).to.equal(`Pause ${TITLE}`);
+  });
+});
+
+describe('isVideoFile', () => {
+  it('recognizes an MP4 path', () => {
+    expect(isVideoFile('/media/motion/panel-ease.mp4')).to.equal(true);
+  });
+
+  it('ignores the query string', () => {
+    expect(isVideoFile('/media/motion/panel-ease.mp4?v=2')).to.equal(true);
+  });
+
+  it('rejects a page that merely mentions mp4', () => {
+    expect(isVideoFile('https://example.com/about-mp4')).to.equal(false);
+  });
+
+  it('rejects a provider page', () => {
+    expect(isVideoFile('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).to.equal(false);
+  });
+
+  it('rejects an unparseable value', () => {
+    expect(isVideoFile('not a url')).to.equal(false);
+  });
+});
+
+describe('buildPlayerFromLink', () => {
+  function makeLink(html, href = SRC) {
+    const p = document.createElement('p');
+    p.innerHTML = `<a href="${href}">${html}</a>`;
+    document.body.append(p);
+    stage = p;
+    return p.querySelector('a');
+  }
+
+  it('builds a player from a link to a video file', () => {
+    const player = buildPlayerFromLink(makeLink(TITLE, '/media/motion/panel-ease.mp4'));
+
+    expect(player.classList.contains('video-stage')).to.equal(true);
+    expect(player.querySelector('.video-control').getAttribute('aria-label')).to.equal(`Play ${TITLE}`);
+  });
+
+  it('takes the poster and name from a wrapped image', () => {
+    const link = makeLink(`<img src="${PIXEL}" alt="${TITLE}">`, '/media/motion/panel-ease.mp4');
+
+    const player = buildPlayerFromLink(link);
+
+    expect(player.querySelector('video').getAttribute('poster')).to.equal(PIXEL);
+    expect(player.querySelector('.video-control').getAttribute('aria-label')).to.equal(`Play ${TITLE}`);
+  });
+
+  it('returns null for a link that is not a video file', () => {
+    expect(buildPlayerFromLink(makeLink('Read more', '/guidelines/motion')) === null).to.equal(true);
+  });
+
+  it('returns null when there is no link', () => {
+    expect(buildPlayerFromLink(null) === null).to.equal(true);
   });
 });

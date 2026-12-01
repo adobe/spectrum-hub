@@ -1,6 +1,10 @@
 import { getConfig } from '../../scripts/ak.js';
 import { getCellMedia, getCellText, toSafeHttpUrl } from '../../scripts/utils/cells.js';
-import buildVideoPlayer from '../../scripts/utils/video-player.js';
+import {
+  buildPlayerFromLink,
+  getVideoTitle,
+  isVideoFile,
+} from '../../scripts/utils/video-player.js';
 
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'm.youtube.com', 'youtube-nocookie.com'];
@@ -230,17 +234,6 @@ async function fetchOembed(url) {
 }
 
 /**
- * Whether `text` names the video rather than repeating its URL.
- *
- * @param {string} text Authored link or cell text
- * @param {string} href Authored URL
- * @returns {boolean}
- */
-function isCustomText(text, href) {
-  return Boolean(text) && text !== href && !/^https?:\/\//i.test(text);
-}
-
-/**
  * Whether `el` is the only content of `parent`, ignoring whitespace.
  *
  * @param {Element} parent Candidate wrapper
@@ -250,36 +243,6 @@ function isCustomText(text, href) {
 function holdsOnly(parent, el) {
   return [...parent.childNodes].every((node) => node === el
     || (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()));
-}
-
-/**
- * Whether the URL points at a file this project plays itself.
- *
- * @param {string} href Candidate URL
- * @returns {boolean}
- */
-function isMp4Href(href) {
-  try {
-    return /\.mp4$/i.test(new URL(href).pathname);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The video's name, for the control's accessible name. Prefers link text that
- * names the video; falls back to the alt of a poster the link wraps, which is
- * the only text an author writes when the link is an image.
- *
- * @param {HTMLAnchorElement} [link] Authored media link
- * @param {string} href Resolved media URL
- * @returns {string}
- */
-function resolveTitle(link, href) {
-  if (!link) { return ''; }
-  const text = link.textContent.trim();
-  if (isCustomText(text, href)) { return text; }
-  return link.querySelector('img')?.getAttribute('alt')?.trim() || '';
 }
 
 /**
@@ -315,15 +278,16 @@ function toPlayLabel(title, id) {
  */
 function getLinkData(a) {
   const { href } = a;
-  const title = resolveTitle(a, href);
+  const title = getVideoTitle(a, href);
   const source = getVideoSource(href);
   return {
     href,
     source,
     title,
-    isMp4: isMp4Href(href),
+    isMp4: isVideoFile(href),
     playLabel: toPlayLabel(title, source?.id),
     hasCustomPlayLabel: Boolean(title),
+    link: a,
     posterMedia: null,
     captionNodes: [],
   };
@@ -341,7 +305,7 @@ function getBlockData(block) {
   const cell = block.querySelector(':scope > div > div') ?? block;
   const link = cell.querySelector('a[href]');
   const href = link?.href || toSafeHttpUrl(getCellText(cell));
-  const title = resolveTitle(link, href);
+  const title = getVideoTitle(link, href);
   const source = getVideoSource(href);
 
   // Everything after the media is the caption.
@@ -355,9 +319,10 @@ function getBlockData(block) {
     href,
     source,
     title,
-    isMp4: isMp4Href(href),
+    isMp4: isVideoFile(href),
     playLabel: toPlayLabel(title, source?.id),
     hasCustomPlayLabel: Boolean(title),
+    link,
     posterMedia: link ? getCellMedia(link) : null,
     captionNodes,
   };
@@ -581,12 +546,7 @@ export default async function init(el) {
   applyAspect(block);
 
   if (data.isMp4) {
-    const poster = data.posterMedia?.querySelector('img') ?? data.posterMedia;
-    block.replaceChildren(buildVideoPlayer({
-      src: data.href,
-      poster: poster?.getAttribute('src') || undefined,
-      title: data.title,
-    }));
+    block.replaceChildren(buildPlayerFromLink(data.link));
   } else {
     buildVideo(data, block);
   }

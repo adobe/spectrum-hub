@@ -99,3 +99,63 @@ export default function buildVideoPlayer({ src, poster, title } = {}) {
   stage.append(video, button);
   return stage;
 }
+
+/**
+ * Whether the URL points at a video file this project plays itself, rather
+ * than a page on a provider that brings its own player.
+ *
+ * @param {string} href Candidate URL
+ * @returns {boolean}
+ */
+export function isVideoFile(href) {
+  try {
+    return /\.mp4$/i.test(new URL(href, window.location.href).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether `text` names the video rather than repeating its URL.
+ *
+ * @param {string} text Authored link text
+ * @param {string} href Authored URL
+ * @returns {boolean}
+ */
+function isCustomText(text, href) {
+  return Boolean(text) && text !== href && !/^https?:\/\//i.test(text);
+}
+
+/**
+ * The video's name, for the control's accessible name. Prefers link text that
+ * names the video; falls back to the alt of a poster the link wraps, which is
+ * the only text an author writes when the link is an image.
+ *
+ * @param {HTMLAnchorElement} [link] Authored media link
+ * @param {string} [href] Resolved media URL
+ * @returns {string}
+ */
+export function getVideoTitle(link, href = link?.href) {
+  if (!link) { return ''; }
+  const text = link.textContent.trim();
+  if (isCustomText(text, href)) { return text; }
+  return link.querySelector('img')?.getAttribute('alt')?.trim() || '';
+}
+
+/**
+ * Builds a player from an authored link, taking the poster and the name from
+ * whatever the link wraps. Returns null when the link is not a video file, so
+ * a caller can leave other links alone.
+ *
+ * @param {HTMLAnchorElement} [link] Authored media link
+ * @returns {HTMLDivElement|null}
+ */
+export function buildPlayerFromLink(link) {
+  const href = link?.href;
+  if (!href || !isVideoFile(href)) { return null; }
+  return buildVideoPlayer({
+    src: href,
+    poster: link.querySelector('img')?.getAttribute('src') || undefined,
+    title: getVideoTitle(link, href),
+  });
+}

@@ -328,6 +328,21 @@ The video shrinks to fit narrower screens whatever the size.
 A URL that holds no playable video is left out of the page rather than
 rendered broken.
 
+### Videos in a usage comparison
+
+A `usage` panel renders a video the same way. Link the video in the panel's
+media cell, in place of an image, and the panel keeps its recommended or not
+recommended indicator and its caption:
+
+> | usage | |
+> | --- | --- |
+> | [Panel settles softly](/media/motion/settle.mp4) | [Panel snaps shut](/media/motion/snap.mp4) |
+> | Let the panel settle into place. | Do not snap the panel shut. |
+> | :icon-docheck: | :icon-dontcross: |
+
+Panels frame their video 16:9. Only an uploaded video works here; a YouTube or
+Adobe link in a usage panel stays an ordinary link.
+
 ## Audience-aware content
 
 Whole blocks can carry `audience-public` or `audience-private` classes. In

@@ -204,7 +204,7 @@ Block styles are unlayered, so [they override the global styles](https://develop
 | `status-table` | Tabular component status presentation |
 | `table` | General authored table decoration |
 | `tabs` | SWC tab groups built from labels and the following page or fragment sections |
-| `usage` | Recommended/not-recommended media guidance panels |
+| `usage` | Recommended/not-recommended guidance panels, holding images or videos |
 | `video` | Uploaded MP4 with its own play/pause control, or a YouTube or Adobe Video Publishing Cloud poster that loads the provider's player on activation |
 
 Read the implementation before changing an authored contract. Some blocks
