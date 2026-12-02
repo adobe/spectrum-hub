@@ -743,7 +743,6 @@ div[data-status],
       color: inherit;
       font-weight: inherit;
       text-decoration: none;
-      border: 1px solid red;
       position: relative;
 
       &:focus-visible {
@@ -754,6 +753,7 @@ div[data-status],
       &::after {
         position: absolute;
         content: '';
+        align-self: center;
         display: inline-block;
         inline-size: 20px;
         block-size: 20px;
