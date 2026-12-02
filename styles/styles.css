@@ -739,6 +739,52 @@ div[data-status],
       font-weight: 600;
     }
 
+    :is(h1, h2, h3, h4, h5, h6) > a {
+      color: inherit;
+      font-weight: inherit;
+      text-decoration: none;
+      position: relative;
+
+      &:focus-visible {
+        outline: var(--se-focus-indicator-width) solid var(--s2-blue-800);
+        outline-offset: var(--s2-spacing-50);
+      }
+
+      &::after {
+        position: absolute;
+        content: '';
+        align-self: center;
+        display: inline-block;
+        inline-size: 20px;
+        block-size: 20px;
+        margin-inline-start: var(--s2-spacing-75);
+        vertical-align: middle;
+        background-color: currentcolor;
+        mask-image: url('/img/icons/s2-icon-link-20-n.svg');
+        mask-repeat: no-repeat;
+        mask-position: center;
+        mask-size: contain;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+      }
+
+      &:is(:hover, :focus-visible)::after {
+        opacity: 1;
+      }
+    }
+
+    @media (hover: none) {
+      :is(h1, h2, h3, h4, h5, h6) a::after {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :is(h1, h2, h3, h4, h5, h6) a::after {
+        transition: none;
+      }
+    }
+
     code {
       background-color: rgb(from var(--s2-gray-1000) r g b / 8%);
       padding: 2px;
