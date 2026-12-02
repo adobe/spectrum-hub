@@ -1,4 +1,5 @@
 import { expect } from '@esm-bundle/chai';
+import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 
 import createLinkMarkup from '../../../tools/anchor-links/link-markup.js';
 
@@ -53,7 +54,10 @@ describe('heading link styles', () => {
     if (!hadSpectrumClass) { document.documentElement.classList.remove('spectrum-edge'); }
   });
 
-  afterEach(() => fixture.remove());
+  afterEach(async () => {
+    fixture.remove();
+    await emulateMedia({ reducedMotion: 'no-preference' });
+  });
 
   it('applies the icon to links at every heading level, but not paragraph links', () => {
     fixture = document.createElement('div');
@@ -74,14 +78,16 @@ describe('heading link styles', () => {
   });
 
   it('reveals the icon when a heading link receives keyboard focus', async () => {
+    await emulateMedia({ reducedMotion: 'reduce' });
     fixture = document.createElement('div');
-    fixture.innerHTML = '<h2><a href="#target">Heading link</a></h2>';
+    fixture.innerHTML = '<button type="button">Before heading</button><h2><a href="#target">Heading link</a></h2>';
     document.body.append(fixture);
     const headingLink = fixture.querySelector('a');
 
-    headingLink.focus();
+    fixture.querySelector('button').focus();
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement).to.equal(headingLink);
     expect(headingLink.matches(':focus-visible')).to.be.true;
-    await new Promise((resolve) => { setTimeout(resolve, 200); });
     expect(getComputedStyle(headingLink, '::after').opacity).to.equal('1');
   });
 });
