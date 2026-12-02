@@ -739,6 +739,49 @@ div[data-status],
       font-weight: 600;
     }
 
+    a.generated-anchor-link {
+      color: inherit;
+      font-weight: inherit;
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid var(--s2-blue-800);
+        outline-offset: 2px;
+      }
+
+      &::after {
+        content: '';
+        display: inline-block;
+        inline-size: 20px;
+        block-size: 20px;
+        margin-inline-start: var(--s2-spacing-75);
+        vertical-align: middle;
+        background-color: currentcolor;
+        mask-image: url('/img/icons/s2-icon-link-20-n.svg');
+        mask-repeat: no-repeat;
+        mask-position: center;
+        mask-size: contain;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+      }
+
+      &:is(:hover, :focus-visible)::after {
+        opacity: 1;
+      }
+    }
+
+    @media (hover: none) {
+      a.generated-anchor-link::after {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      a.generated-anchor-link::after {
+        transition: none;
+      }
+    }
+
     code {
       background-color: rgb(from var(--s2-gray-1000) r g b / 8%);
       padding: 2px;

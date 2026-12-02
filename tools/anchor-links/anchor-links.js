@@ -16,16 +16,10 @@
 /* eslint-disable import/no-unresolved */
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import { DA_ORIGIN } from 'https://da.live/nx/public/utils/constants.js';
+import toHeadingId, { normalizeHeadingText } from './heading-id.js';
+import createLinkMarkup from './link-markup.js';
 
 const sdk = DA_SDK;
-
-/**
- * Matches Franklin's toClassName — produces the same heading IDs the rendered page will have.
- * @param {string} name
- */
-function toClassName(name) {
-  return name.toLowerCase().replace(/[^0-9a-z]/gi, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-}
 
 async function getPageUrl() {
   const { context } = await sdk;
@@ -39,7 +33,9 @@ function getSelectedLinks() {
     const index = checkbox.id.split('-')[1];
     const titleInput = document.getElementById(`title-${index}`);
     const title = titleInput ? titleInput.value.trim() : checkbox.dataset.headingText;
-    if (title) links.push({ id: checkbox.value, title });
+    if (title) {
+      links.push({ id: checkbox.value, title });
+    }
   });
   return links;
 }
@@ -60,11 +56,16 @@ async function scanPageHeadings() {
     const { context, actions } = await sdk;
     const sourceUrl = `${DA_ORIGIN}/source/${context.org}/${context.repo}${context.path}.html`;
     const response = await actions.daFetch(sourceUrl);
-    if (!response.ok) throw new Error(`DA source fetch failed: ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`DA source fetch failed: ${response.status}`);
+    }
 
     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
     const headings = [...doc.querySelectorAll('h1, h2, h3, h4, h5, h6')]
-      .map((h) => ({ el: h, text: h.textContent.trim(), id: toClassName(h.textContent.trim()) }))
+      .map((el) => {
+        const text = normalizeHeadingText(el.textContent);
+        return { el, text, id: toHeadingId(text) };
+      })
       .filter(({ text, id }) => text && id);
 
     if (headings.length === 0) {
@@ -128,12 +129,11 @@ async function scanPageHeadings() {
 
 async function createJumpLinks() {
   const selected = getSelectedLinks();
-  if (selected.length === 0) return;
+  if (selected.length === 0) { return; }
 
   const baseUrl = await getPageUrl();
-  const linksHtml = selected
-    .map(({ id, title }) => `<p><a href="${baseUrl}#${id}" title="${title}">${title}</a></p>`)
-    .join('');
+  const linksHtml = createLinkMarkup(selected, baseUrl);
+  console.log('hello', linksHtml)
 
   const { actions } = await sdk;
   actions.sendHTML(linksHtml);
