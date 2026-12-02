@@ -739,10 +739,12 @@ div[data-status],
       font-weight: 600;
     }
 
-    a.generated-anchor-link {
+    :is(h1, h2, h3, h4, h5, h6) > a {
       color: inherit;
       font-weight: inherit;
       text-decoration: none;
+      border: 1px solid red;
+      position: relative;
 
       &:focus-visible {
         outline: 2px solid var(--s2-blue-800);
@@ -750,6 +752,7 @@ div[data-status],
       }
 
       &::after {
+        position: absolute;
         content: '';
         display: inline-block;
         inline-size: 20px;
@@ -771,13 +774,13 @@ div[data-status],
     }
 
     @media (hover: none) {
-      a.generated-anchor-link::after {
+      :is(h1, h2, h3, h4, h5, h6) a::after {
         opacity: 1;
       }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      a.generated-anchor-link::after {
+      :is(h1, h2, h3, h4, h5, h6) a::after {
         transition: none;
       }
     }

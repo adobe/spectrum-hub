@@ -12,7 +12,6 @@ describe('normalizeHeadingText', () => {
     expect(normalizeHeadingText('Sizeable content')).to.equal('Sizeable content');
   });
 });
-
 describe('toHeadingId', () => {
   it('removes a leading size modifier', () => {
     expect(toHeadingId(':size-xl: Overview')).to.equal('overview');

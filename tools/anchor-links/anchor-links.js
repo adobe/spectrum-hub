@@ -34,7 +34,7 @@ function getSelectedLinks() {
     const titleInput = document.getElementById(`title-${index}`);
     const title = titleInput ? titleInput.value.trim() : checkbox.dataset.headingText;
     if (title) {
-      links.push({ id: checkbox.value, title });
+      links.push({ id: checkbox.value, title, headingTag: checkbox.dataset.headingTag });
     }
   });
   return links;
@@ -67,7 +67,6 @@ async function scanPageHeadings() {
         return { el, text, id: toHeadingId(text) };
       })
       .filter(({ text, id }) => text && id);
-
     if (headings.length === 0) {
       statusEl.textContent = 'No headings found in this document.';
       statusEl.className = 'status-message error';
@@ -89,6 +88,7 @@ async function scanPageHeadings() {
       checkbox.value = id;
       checkbox.id = `heading-${index}`;
       checkbox.dataset.headingText = text;
+      checkbox.dataset.headingTag = el.tagName;
 
       const label = document.createElement('label');
       label.htmlFor = `heading-${index}`;
@@ -133,7 +133,6 @@ async function createJumpLinks() {
 
   const baseUrl = await getPageUrl();
   const linksHtml = createLinkMarkup(selected, baseUrl);
-  console.log('hello', linksHtml)
 
   const { actions } = await sdk;
   actions.sendHTML(linksHtml);
