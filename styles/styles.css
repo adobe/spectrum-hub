@@ -746,8 +746,8 @@ div[data-status],
       position: relative;
 
       &:focus-visible {
-        outline: 2px solid var(--s2-blue-800);
-        outline-offset: 2px;
+        outline: var(--se-focus-indicator-width) solid var(--s2-blue-800);
+        outline-offset: var(--s2-spacing-50);
       }
 
       &::after {

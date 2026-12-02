@@ -63,5 +63,7 @@ describe('anchor-links plugin', () => {
     expect([...container.children].map((el) => el.tagName)).to.deep.equal(['H2', 'H3']);
     expect([...container.querySelectorAll('a')].map((link) => link.textContent))
       .to.deep.equal(['Overview', 'Overview']);
+    expect([...container.querySelectorAll('a')].map((link) => link.getAttribute('href')))
+      .to.deep.equal(['#overview', '#overview']);
   });
 });

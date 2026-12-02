@@ -21,12 +21,6 @@ import createLinkMarkup from './link-markup.js';
 
 const sdk = DA_SDK;
 
-async function getPageUrl() {
-  const { context } = await sdk;
-  const path = context.path.replace(/\/index$/, '') || '/';
-  return `https://main--${context.repo}--${context.org}.aem.page${path}`;
-}
-
 function getSelectedLinks() {
   const links = [];
   document.querySelectorAll('input[name="selected-headings"]:checked').forEach((checkbox) => {
@@ -131,8 +125,7 @@ async function createJumpLinks() {
   const selected = getSelectedLinks();
   if (selected.length === 0) { return; }
 
-  const baseUrl = await getPageUrl();
-  const linksHtml = createLinkMarkup(selected, baseUrl);
+  const linksHtml = createLinkMarkup(selected);
 
   const { actions } = await sdk;
   actions.sendHTML(linksHtml);

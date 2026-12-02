@@ -6,7 +6,6 @@ describe('createLinkMarkup', () => {
   it('creates a navigational link and leaves icon rendering to CSS', () => {
     const markup = createLinkMarkup(
       [{ id: 'overview', title: 'Overview link', headingTag: 'H2' }],
-      'https://example.com/guide',
     );
 
     const container = document.createElement('div');
@@ -14,7 +13,7 @@ describe('createLinkMarkup', () => {
     const heading = container.querySelector('h2');
     expect(heading).not.to.be.null;
     expect(heading.querySelector('a').textContent).to.equal('Overview link');
-    expect(markup).to.contain('href="https://example.com/guide#overview"');
+    expect(heading.querySelector('a').getAttribute('href')).to.equal('#overview');
     expect(markup).to.contain('title="Overview link"');
     expect(markup).not.to.contain('<svg');
     expect(markup).not.to.contain('<img');
@@ -24,7 +23,7 @@ describe('createLinkMarkup', () => {
     const markup = createLinkMarkup([
       { id: 'one', title: 'First link', headingTag: 'H1' },
       { id: 'two', title: 'Second link', headingTag: 'H6' },
-    ], 'https://example.com/guide');
+    ]);
     const container = document.createElement('div');
     container.innerHTML = markup;
     expect([...container.children].map((heading) => heading.tagName)).to.deep.equal(['H1', 'H6']);
