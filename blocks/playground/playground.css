@@ -48,6 +48,18 @@
     display: block;
     border-radius: var(--s2-corner-radius-300);
   }
+
+  /* The block's only visible failure UI: the iframe is removed on a preview
+     error and this replaces it, centred by the preview box's own flex rules.
+     `ch` sets the measure from the text itself, which no spacing token does. */
+  .playground-preview-error {
+    margin: 0;
+    max-inline-size: 40ch;
+    text-align: center;
+    font-size: var(--s2-component-s-regular-font-size);
+    line-height: 1.6;
+    color: var(--s2-red-1100);
+  }
 }
 
 .playground-controls {

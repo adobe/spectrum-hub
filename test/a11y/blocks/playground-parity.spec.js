@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -484,18 +485,24 @@ test('snippet-state loads once per document only for the two stateful SWC exampl
   expect(frames.filter((frame) => frame !== page.mainFrame())).toHaveLength(2);
 });
 
-test('a failed snippet-state import displays a preview error instead of stale content', async ({ page, context }) => {
-  await context.route('**/snippet-state.js', (route) => (
-    route.request().frame() === page.mainFrame() ? route.continue() : route.abort()
-  ));
+for (const colorScheme of ['light', 'dark']) {
+  test(`a failed snippet-state import displays a readable preview error in ${colorScheme} mode`, async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme });
+    await context.route('**/snippet-state.js', (route) => (
+      route.request().frame() === page.mainFrame() ? route.continue() : route.abort()
+    ));
 
-  await page.goto(`${FIXTURE}?playgrounds=swc-conversation-turn`);
-  const block = page.locator('#swc-conversation-turn');
-  await expect(block.locator('.playground-layout')).toBeVisible();
-  await expect(block.getByRole('alert')).toBeVisible();
-  await expect(block.getByRole('alert')).toContainText('Preview unavailable (runtime-import)');
-  await expect(block.locator('iframe')).toHaveCount(0);
-});
+    await page.goto(`${FIXTURE}?playgrounds=swc-conversation-turn`);
+    const block = page.locator('#swc-conversation-turn');
+    await expect(block.locator('.playground-layout')).toBeVisible();
+    await expect(block.getByRole('alert')).toBeVisible();
+    await expect(block.getByRole('alert')).toContainText('Preview unavailable (runtime-import)');
+    await expect(block.locator('iframe')).toHaveCount(0);
+
+    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toHaveLength(0);
+  });
+}
 
 test('RSP controls deliver typed values only to their own live component', async ({ page }) => {
   await gotoFixture(page);
