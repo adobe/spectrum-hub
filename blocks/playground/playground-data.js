@@ -37,7 +37,7 @@ export function clearFetchCache() {
   legacyFetchCache.clear();
 }
 
-// Reuse normalized rows without retaining discarded worksheet responses.
+// Reuse normalized rows without extending workbook lifetimes.
 const normalizedSheets = new WeakMap();
 
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so

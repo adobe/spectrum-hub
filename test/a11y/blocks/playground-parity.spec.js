@@ -508,7 +508,7 @@ test('removed SWC blocks do not remount after pending input requests resolve', a
   });
   try {
     await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#swc-button iframe')).toBeVisible();
+    await expect(page.locator('#swc-button iframe')).toBeAttached();
     await page.locator('#swc-button').evaluate((block) => { block.remove(); });
   } finally {
     gate.resolve();

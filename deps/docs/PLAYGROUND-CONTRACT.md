@@ -102,7 +102,7 @@ exports and the one-argument `fetchPlaygroundSheets(url)` call for cached parent
 That path shares normalized sheets and evicts failed reads so callers can retry.
 Fresh parents pass the coordinator as the second argument and bypass the legacy
 cache. They share normalized rows for each cached worksheet response; fresh
-responses are normalized separately without retaining discarded responses.
+responses are normalized separately. Weak keys do not keep workbook objects alive.
 Phase-8 TODOs mark the compatibility cache and direct-fetch path for removal.
 
 ### Coordinator ownership
@@ -119,6 +119,9 @@ singleton, listener, or observer. The caller owns its lifetime.
 | `broadcastTheme()` | Send `"dark"`, `"light"`, or `null` from the theme root's forced-scheme classes. One observer also broadcasts root class changes and prunes removed frames. |
 | `size` | Count active registrations. |
 | `destroy()` | Unregister all frames, close ports, clear timers/cache, and disconnect the page listener and observers. Repeated calls are safe. |
+
+Successful JSON reads reuse the same parsed value, including object identity,
+for each URL until the coordinator is destroyed. Treat shared JSON as read-only.
 
 Register a disconnected iframe before starting its initial navigation and
 appending it. Its URL must include `?frame=<encoded-frame-id>`. Do not attach

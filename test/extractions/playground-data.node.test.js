@@ -5,6 +5,7 @@ import {
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { createPlaygroundCoordinator } from '../../blocks/playground/playground-coordinator.js';
 import {
   fetchPlaygroundSheets,
   getComponentProperties,
@@ -187,9 +188,10 @@ describe('fetchPlaygroundSheets', () => {
     assert.deepEqual(map.get('variant'), { control: 'picker', options: [] });
   });
 
-  it('normalizes each cached worksheet once across concurrent and later callers', async () => {
+  it('normalizes each cached worksheet once through the page coordinator', async (t) => {
     let componentReads = 0;
     let controlReads = 0;
+    let fetches = 0;
     const sheets = {
       components: {
         data: [{ get Component() { componentReads += 1; return 'Button'; } }],
@@ -198,9 +200,19 @@ describe('fetchPlaygroundSheets', () => {
         data: [{ get Property() { controlReads += 1; return 'variant'; } }],
       },
     };
-    const resources = {
-      json: async (url) => sheets[new URL(url).searchParams.get('sheet')],
-    };
+    const resources = createPlaygroundCoordinator({
+      hostWindow: new EventTarget(),
+      themeRoot: { classList: { contains: () => false } },
+      createObserver: () => ({ observe() {}, disconnect() {} }),
+      fetchImpl: async (url) => {
+        fetches += 1;
+        return {
+          ok: true,
+          json: async () => sheets[new URL(url).searchParams.get('sheet')],
+        };
+      },
+    });
+    t.after(() => resources.destroy());
 
     const [first, second] = await Promise.all([
       fetchPlaygroundSheets(SHEET_URL, resources),
@@ -210,6 +222,7 @@ describe('fetchPlaygroundSheets', () => {
 
     assert.equal(componentReads, 1);
     assert.equal(controlReads, 1);
+    assert.equal(fetches, 2);
     assert.deepEqual(first.componentsSheet, [{ component: 'Button' }]);
     assert.deepEqual(first.controlsSheet, [{ property: 'variant' }]);
     assert.equal(first.componentsSheet, second.componentsSheet);

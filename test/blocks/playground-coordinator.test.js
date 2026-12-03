@@ -155,7 +155,8 @@ describe('unused playground coordinator', () => {
       coordinator.json('/catalog'), coordinator.json('/catalog'),
     ]);
     expect(first).to.deep.equal({ ok: true });
-    expect(second).to.deep.equal(first);
+    expect(second).to.equal(first);
+    expect(await coordinator.json('/catalog')).to.equal(first);
     expect(await coordinator.text('/catalog')).to.equal('{"ok":true}');
     expect(fetchImpl.callCount).to.equal(3);
   });
