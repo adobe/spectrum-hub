@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 import {
   pruneStaleData,
@@ -10,6 +11,8 @@ import {
 } from '../../deps/rsp/extract-props.js';
 import { buildProgram } from '../../deps/rsp/build-ts-checker.js';
 import { componentFileNames, discoverComponents } from '../../deps/rsp/discover-components.js';
+
+const packagePins = JSON.parse(readFileSync(new URL('../../deps/rsp/version.json', import.meta.url), 'utf8'));
 
 describe('buildComponentData', () => {
   const props = [{ property: 'size', type: "'M'" }];
@@ -134,9 +137,16 @@ describe('extractPropsFromType', () => {
 
 describe('extractComponentProps', () => {
   function makeMockFetch(sourcesByCanonicalPath) {
+    const sourcesByUrl = Object.fromEntries(Object.entries(sourcesByCanonicalPath)
+      .map(([path, source]) => {
+        const pinnedPath = path.replace(
+          /^@react-spectrum\/(s2|ai)\//,
+          (_, pkg) => `@react-spectrum/${pkg}@${packagePins[pkg]}/`,
+        );
+        return [`https://unpkg.com/${pinnedPath}`, source];
+      }));
     return async (url) => {
-      const canonicalPath = url.replace(/^https:\/\/unpkg\.com\//, '');
-      const text = sourcesByCanonicalPath[canonicalPath];
+      const text = sourcesByUrl[url];
       return { ok: text !== undefined, status: text !== undefined ? 200 : 404, text: async () => text ?? '' };
     };
   }
