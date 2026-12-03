@@ -652,6 +652,20 @@ describe('buildRspSnippet — composite components', () => {
     const snippet = buildRspSnippet('Tabs', { density: { value: 'compact' } }, markupWithAriaLabel);
     expect(snippet.includes('aria-label="Example tabs"')).to.be.true;
   });
+
+  it('keeps AI parents and siblings while editing a nested route target', () => {
+    const snippet = buildRspSnippet('ResponseStatusTitle', {
+      label: { value: 'Response complete' },
+    }, '<ResponseStatus status="success"><ResponseStatusTitle>Analyzing</ResponseStatusTitle><ResponseStatusPanel>Details</ResponseStatusPanel></ResponseStatus>');
+    const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+    expect(root.tagName).to.equal('ResponseStatus');
+    expect(root.getAttribute('status')).to.equal('success');
+    expect([...root.children].map((child) => child.tagName))
+      .to.deep.equal(['ResponseStatusTitle', 'ResponseStatusPanel']);
+    expect(root.children[0].textContent).to.equal('Response complete');
+    expect(root.children[0].hasAttribute('status')).to.be.false;
+    expect(root.children[1].textContent).to.equal('Details');
+  });
 });
 
 // --- buildRspSnippet — self-closing / no-children components ----------------
@@ -1040,6 +1054,94 @@ describe('playground block — init()', () => {
     const iframe = rspEl.querySelector('iframe');
     expect(new URL(iframe.src).pathname).to.equal('/blocks/playground/preview/index.html');
     expect(new URL(iframe.src).searchParams.get('frame')).to.be.a('string');
+  });
+
+  [
+    { path: '/web/rsp/patterns/ai/response-status', usesAi: true },
+    { path: '/web/rsp/patterns-extra/ai/response-status', usesAi: false },
+  ].forEach(({ path, usesAi }) => {
+    it(`selects the RSP runtime from the export-keyed roster at ${path}`, async () => {
+      const [manifest, roster] = await Promise.all([
+        fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+        fetch('/deps/rsp/components.json').then((response) => response.json()),
+      ]);
+      const fetchStub = stubPlaygroundFetch(sandbox, { components: [], controls: [] });
+      fetchStub.withArgs(sinon.match(/\/deps\/rsp\/playground\/runtime-manifest\.json$/))
+        .callsFake(async () => jsonResponse(manifest));
+      fetchStub.withArgs(sinon.match(/\/deps\/rsp\/components\.json$/))
+        .callsFake(async () => jsonResponse(roster));
+      const originalUrl = window.location.href;
+      const originalState = window.history.state;
+      const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status' });
+      document.body.append(rspEl);
+      let preview;
+      try {
+        window.history.replaceState(originalState, '', path);
+        await init(rspEl);
+        preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
+        expect(preview.initial.model.componentTitle).to.equal('ResponseStatus');
+        if (usesAi) {
+          expect(preview.initial.model.runtimeSource).to.equal('ai');
+          expect(preview.initial.runtime.modules.some(({ url }) => url.includes('/ai@0.5.2')))
+            .to.be.true;
+        } else {
+          expect(preview.initial.model.runtimeSource).to.be.undefined;
+          expect(preview.initial.runtime).to.be.null;
+        }
+      } finally {
+        preview?.close();
+        window.history.replaceState(originalState, '', originalUrl);
+      }
+    });
+  });
+
+  it('seeds controls from the nested RSP target and keeps its copied composition aligned', async () => {
+    const [manifest, roster] = await Promise.all([
+      fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+      fetch('/deps/rsp/components.json').then((response) => response.json()),
+    ]);
+    const fetchStub = stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'response-status-title', Properties: 'label' }],
+      controls: [{ Property: 'label', control: 'textfield' }],
+      rsp: { props: [] },
+      markup: '<ResponseStatus status="success"><ResponseStatusTitle>Analyzing</ResponseStatusTitle><ResponseStatusPanel>Details</ResponseStatusPanel></ResponseStatus>',
+    });
+    fetchStub.withArgs(sinon.match(/\/deps\/rsp\/playground\/runtime-manifest\.json$/))
+      .callsFake(async () => jsonResponse(manifest));
+    fetchStub.withArgs(sinon.match(/\/deps\/rsp\/components\.json$/))
+      .callsFake(async () => jsonResponse(roster));
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status-title' });
+    document.body.append(rspEl);
+    let preview;
+    try {
+      window.history.replaceState(originalState, '', '/web/rsp/patterns/ai/response-status-title');
+      await init(rspEl);
+      const input = rspEl.querySelector('.playground-control se-input');
+      expect(input.value).to.equal('Analyzing');
+      preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
+      expect(preview.initial.model.runtimeSource).to.equal('ai');
+      expect(preview.initial.model.values.label).to.equal('Analyzing');
+      const update = preview.next('prop-update');
+      await input.updateComplete;
+      const native = input.shadowRoot.querySelector('input');
+      native.value = 'Response complete';
+      native.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(await update).to.include({ property: 'label', value: 'Response complete' });
+      await waitPastDisclosureDebounce();
+      const root = new DOMParser()
+        .parseFromString(rspEl.querySelector('pre').textContent, 'application/xml').documentElement;
+      expect(root.tagName).to.equal('ResponseStatus');
+      expect(root.getAttribute('status')).to.equal('success');
+      expect(root.children[0].tagName).to.equal('ResponseStatusTitle');
+      expect(root.children[0].textContent).to.equal('Response complete');
+      expect(root.children[1].tagName).to.equal('ResponseStatusPanel');
+      expect(root.children[1].textContent).to.equal('Details');
+    } finally {
+      preview?.close();
+      window.history.replaceState(originalState, '', originalUrl);
+    }
   });
 
   it('falls back to the generic shell for an implementation that is neither rsp nor swc', async () => {

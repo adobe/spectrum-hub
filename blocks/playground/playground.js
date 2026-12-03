@@ -20,6 +20,7 @@ import {
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
 import { buildRspRuntime } from '../../deps/rsp/playground/build-preview-runtime.js';
+import { findPreviewTarget } from '../../deps/rsp/playground/build-preview-element.js';
 import '../../deps/se/se.js';
 import { createPlaygroundCoordinator } from './playground-coordinator.js';
 
@@ -264,7 +265,8 @@ export function buildRspSnippet(
   // needed for RSP's PascalCase component names.
   const xmlDoc = document.implementation.createDocument(null, null, null);
   const el = xmlDoc.createElement(componentName);
-  const fragmentRoot = parseXmlFragmentRoot(markup);
+  const compositionRoot = parseXmlFragmentRoot(markup);
+  const fragmentRoot = findPreviewTarget(compositionRoot, componentName) ?? compositionRoot;
 
   // Some routes need a real Trigger wrapper to be usable; a route with no
   // `trigger` of its own (e.g. toast) fires imperatively instead,
@@ -288,14 +290,20 @@ export function buildRspSnippet(
 
   const withImports = (snippet) => {
     if (!fragmentRoot) { return snippet; }
-    const imports = collectFragmentTagNames(fragmentRoot)
+    const imports = collectFragmentTagNames(compositionRoot)
       .map((tagName) => [tagName, resolveExternalComponent(tagName)])
       .filter(([, external]) => external)
       .map(([tagName, external]) => `import ${tagName} from '${external.specifier}';`);
     return imports.length ? `${imports.join('\n')}\n\n${snippet}` : snippet;
   };
 
-  if (shape === 'none') { return withImports(serializeElement(el, 0, true)); }
+  if (shape === 'none') {
+    if (fragmentRoot && fragmentRoot !== compositionRoot) {
+      fragmentRoot.replaceWith(el);
+      return withImports(serializeElement(compositionRoot, 0, true));
+    }
+    return withImports(serializeElement(el, 0, true));
+  }
 
   const triggerButton = xmlDoc.createElement('Button');
   triggerButton.textContent = overlayTrigger.triggerLabel;
@@ -580,9 +588,12 @@ export function buildPlaygroundModel({
   component, implementation, componentMeta, componentsSheet, controlsSheet, propRows, snippetMarkup,
 }) {
   const hasRealLabelProp = implementation === 'rsp' && hasLabelProp(propRows);
-  const fragmentRoot = implementation === 'rsp'
+  const compositionRoot = implementation === 'rsp'
     ? parseXmlFragmentRoot(snippetMarkup)
     : parseHtmlFragmentRoot(snippetMarkup, componentMeta.previewName).fragmentRoot;
+  const fragmentRoot = implementation === 'rsp'
+    ? findPreviewTarget(compositionRoot, componentMeta.componentTitle) ?? compositionRoot
+    : compositionRoot;
   const controlsMap = buildControlsMap(controlsSheet);
   const authoredProps = getComponentProperties(
     component,
@@ -780,7 +791,7 @@ export default async function init(el) {
           resources.json(`${base}/deps/rsp/components.json`),
         ]);
         const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
-        if (onPatternsPage && roster[component]?.package === 'ai') {
+        if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
           model.runtimeSource = 'ai';
         }
         model.runtime = buildRspRuntime(model, manifest);

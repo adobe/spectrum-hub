@@ -297,6 +297,9 @@ The additive tree builder preserves PascalCase, nested update targets,
 ancestors/siblings, mixed native/text children, and authored composite children
 when no content override is supplied. Explicit label/children controls replace
 target content; toggling an icon alone retains its authored children.
+The parent reads initial control defaults from that same nested target. Copied
+RSP snippets retain its required parents and siblings while applying controls
+to the selected component.
 Quoted numeric, boolean, and JSON expressions become typed props. Unset
 sentinels are omitted, and icon/label aliases are resolved before initial render.
 The adapter unmounts React and releases styles, the import map, sizing hooks,
