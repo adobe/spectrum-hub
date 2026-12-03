@@ -70,6 +70,50 @@ Filtering is the consumer's job. `blocks/table/table.js` keeps `EXCLUDED_SOURCES
 
 What the playground does with a row once it has one — and the naming rules every lookup is keyed on — is documented in [../docs/PLAYGROUND-CONTRACT.md](../docs/PLAYGROUND-CONTRACT.md).
 
+### AI snippet coverage
+
+The 29 AI snippets are adapted from the public
+[React Spectrum AI component documentation](https://react-spectrum.adobe.com/ai-components).
+They demonstrate static compositions and the components' built-in behavior.
+They do not simulate an AI service, submit prompts to a backend, or add application
+callbacks to suggestions. Attachment selection uses the package's default attachment
+renderer. The pixel loader starts paused.
+
+These XML-compatible JSX files prepare content for Phase 6 of the
+[playground rollout](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
+They do not activate AI previews or change the legacy renderer. The shared RSP
+adapter consumes the compositions using the committed S2, AI, and React pins.
+There is no runtime JSX evaluation or additional build step.
+
+Parent contexts are included for threads, attachment grids, status panels, source
+lists, and prompt controls. Native assistant text uses `CanvasText` so it follows
+the composition's color scheme without requiring the documentation's build-time
+style macros.
+
+The following documented examples remain deferred under the static-fragment scope:
+
+| Component | Additional support needed |
+| --- | --- |
+| `Attachment` | A custom attachment render function to expose the route target and its props. |
+| `PromptToken` | A token render function and a `PromptFieldValue` instance. |
+| `ThreadLoadMoreItem` | An application load-more callback. |
+| `CommandMenuItem` | An application action callback. |
+| `PromptFieldVoiceButton` | Browser speech support and explicit error handling. |
+
+`AIButton`, `AttachmentList`, and `NumberBadge` are not documented public targets on
+that page, so this set does not invent examples for them. `InsertMenuButton` and
+`PixelLoader` are included and are present in the component roster.
+
+Live CDN integration checks use the existing shared-shell test harness and are
+opt-in:
+
+```sh
+RSP_LIVE_PREVIEWS=1 npx playwright test test/a11y/blocks/playground-ai-snippets.spec.js --project=chromium --workers=1
+```
+
+These checks exercise the pinned packages, not the legacy AI renderer. Regular
+unit and accessibility suites remain independent of CDN availability.
+
 ## Running the extraction
 
 ```sh
