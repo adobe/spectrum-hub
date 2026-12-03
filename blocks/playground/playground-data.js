@@ -19,42 +19,15 @@ import { capitalize } from '../../deps/rsp/playground/pascal-case.js';
 // here — text-keys.js is the shared definition, this is just the local name.
 export { TEXT_KEYS };
 
-// A page commonly renders more than one playground block — every one of them
-// needs this same workbook (and often the same per-component prop-data/markup
-// too, when a component appears in more than one block) — so in-flight/settled
-// requests are shared by URL instead of every block re-issuing its own fetch.
-// The cached value is a live network response, never mutated by any reader
-// here, so sharing the same object/array reference across callers is safe.
-const fetchCache = new Map();
-
-export function cachedFetch(url, run) {
-  if (!fetchCache.has(url)) {
-    // A failed request isn't cached — an unrelated block retrying the same
-    // URL later (e.g. after a transient network blip) should get a fresh try.
-    fetchCache.set(url, run().catch((err) => {
-      fetchCache.delete(url);
-      throw err;
-    }));
-  }
-  return fetchCache.get(url);
-}
-
-// Test-only: clears entries so each test starts from a clean cache instead of
-// reusing another test's mocked response for the same URL.
-export function clearFetchCache() {
-  fetchCache.clear();
-}
-
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
+//
+// `resources` is the page's playground coordinator, which owns the shared
+// representation-aware fetch cache: a page commonly renders more than one
+// playground block, and every one of them needs this same workbook, so reads are
+// shared by URL there instead of each block re-issuing its own fetch.
 function fetchSheet(url, sheet, resources) {
-  const sheetUrl = `${url}?sheet=${sheet}`;
-  const read = resources ? resources.json(sheetUrl) : cachedFetch(sheetUrl, async () => {
-    const resp = await fetch(sheetUrl);
-    if (!resp.ok) { throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${resp.status}`); }
-    return resp.json();
-  });
-  return read.then(({ data }) => data.map((row) => Object.fromEntries(
+  return resources.json(`${url}?sheet=${sheet}`).then(({ data }) => data.map((row) => Object.fromEntries(
     Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
   )));
 }

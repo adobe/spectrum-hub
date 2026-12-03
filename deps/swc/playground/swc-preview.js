@@ -1,6 +1,7 @@
 import { applySwcProp } from './apply-swc-prop.js';
 import { defineSwc, VERSION } from './define-swc.js';
 import { attachPreviewStyles } from '../../shared/playground/preview-styles.js';
+import { STATEFUL_TAGS } from '../../shared/playground/stateful-components.js';
 
 function prepareMarkup(model, mount, ownerDocument, listeners) {
   if (!model.snippetMarkup?.trim()) {
@@ -77,7 +78,7 @@ export async function init({
     const tags = [...new Set([...mount.querySelectorAll('*')]
       .map(({ localName }) => localName).filter((tag) => tag.startsWith('swc-')))];
     phase = 'runtime-import';
-    const snippetState = ['swc-conversation-turn', 'swc-response-status'].includes(root.localName)
+    const snippetState = STATEFUL_TAGS.includes(root.localName)
       ? import('./snippet-state.js') : null;
     const [state] = await Promise.all([snippetState, ...tags.map(async (tag) => {
       try {

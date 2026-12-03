@@ -164,15 +164,18 @@ describe('unused playground coordinator', () => {
     fetchImpl.onCall(0).resolves(new Response('unavailable', { status: 503 }));
     fetchImpl.onCall(1).resolves(new Response('invalid json'));
     fetchImpl.onCall(2).resolves(new Response('{"ready":true}'));
+    const failures = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      let failure;
       try {
         await coordinator.json('/catalog');
       } catch (error) {
-        failure = error;
+        failures.push(error);
       }
-      expect(failure).to.be.instanceOf(Error);
     }
+    // The message has to name the URL and status: it is the only description of the
+    // failure that reaches the block's preview-error alert.
+    expect(failures[0].message).to.equal('Failed to fetch /catalog: 503');
+    expect(failures[1]).to.be.instanceOf(Error);
     expect(await coordinator.json('/catalog')).to.deep.equal({ ready: true });
   });
 

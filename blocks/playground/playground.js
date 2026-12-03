@@ -12,6 +12,7 @@ import { hasLabelProp } from '../../deps/rsp/playground/apply-rsp-prop.js';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 import { getPlaygroundConfig } from '../../scripts/utils/implementations.js';
 import { isUnsetOption, optionLabel } from '../../deps/shared/playground/unset-control-options.js';
+import { STATEFUL_COMPONENTS } from '../../deps/shared/playground/stateful-components.js';
 import { OVERLAY_TRIGGERS, overlayShape, propsOwner } from '../../deps/rsp/playground/overlay-triggers.js';
 import {
   collectFragmentTagNames,
@@ -771,7 +772,7 @@ export default async function init(el) {
     component, implementation, componentMeta, ...inputs,
   }));
   const snippetStatePromise = implementation === 'swc'
-    && ['conversation-turn', 'response-status'].includes(component)
+    && STATEFUL_COMPONENTS.includes(component)
     ? import('../../deps/swc/playground/snippet-state.js')
     : Promise.resolve(null);
   const inputsPromise = Promise.all([modelPromise, snippetStatePromise]);
@@ -796,8 +797,10 @@ export default async function init(el) {
       initPromise: inputsPromise.then(([model]) => ({ model })),
       onError(error) {
         config.log('playground: preview failed', error);
-        errorStatus.textContent = `Preview unavailable (${error.phase}): ${error.message}`;
+        // Unhide before writing: a `hidden` element is outside the accessibility
+        // tree, so text written into it first is not a live-region change.
         errorStatus.hidden = false;
+        errorStatus.textContent = `Preview unavailable (${error.phase}): ${error.message}`;
         iframe.remove();
       },
       onDiagnostic(diagnostic) {

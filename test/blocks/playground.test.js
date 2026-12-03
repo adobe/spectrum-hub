@@ -10,7 +10,6 @@ import init, {
   debounce,
   resolveComponentMeta,
 } from '../../blocks/playground/playground.js';
-import { clearFetchCache } from '../../blocks/playground/playground-data.js';
 import { setConfig } from '../../scripts/ak.js';
 
 // Minimal DOM-like helpers — just enough structure for the pure-function tests.
@@ -27,6 +26,10 @@ function makeEl(rows) {
   return { children: rows };
 }
 
+// Test isolation for every test in this file. init() reads the workbook and catalogs
+// through the page coordinator, a module-level singleton that caches by URL and
+// outlives a single test — a non-persisted pagehide is what destroys it, so without
+// this a test would get a previous test's mocked response instead of its own.
 afterEach(() => {
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
 });
@@ -377,6 +380,41 @@ describe('buildSwcSnippet — prompt-field markup', () => {
       'Ready to get started? Ask a question, share an idea, or add a task.',
     );
     expect(field.hasAttribute('"')).to.be.false;
+  });
+});
+
+// The block gates its snippet-state import on the component slug and the SWC preview
+// adapter gates its own on the custom element tag. Both read this one list, so a
+// component can't reach one side and not the other — which would leave the copied
+// snippet without the state the rendered preview applies.
+describe('stateful SWC component list', () => {
+  // Minimal markup each updater needs: both return null when their required children
+  // are absent, so a bare element can't tell "supported" from "not supported" apart.
+  const FIXTURES = {
+    'swc-conversation-turn': '<swc-user-message>Hi</swc-user-message>',
+    'swc-response-status': '<span slot="label">Working</span>'
+      + '<swc-response-status-step><span slot="description">Searching</span></swc-response-status-step>',
+  };
+  let createSnippetStateUpdater;
+  let STATEFUL_COMPONENTS;
+  let STATEFUL_TAGS;
+
+  before(async () => {
+    ({ createSnippetStateUpdater } = await import('../../deps/swc/playground/snippet-state.js'));
+    ({ STATEFUL_COMPONENTS, STATEFUL_TAGS } = await import('../../deps/shared/playground/stateful-components.js'));
+  });
+
+  it('derives the adapter\'s tag list from the block\'s component slugs', () => {
+    expect(STATEFUL_TAGS).to.deep.equal(STATEFUL_COMPONENTS.map((name) => `swc-${name}`));
+  });
+
+  it('names only components snippet-state.js can actually update', () => {
+    STATEFUL_TAGS.forEach((tag) => {
+      const root = document.createElement(tag);
+      root.innerHTML = FIXTURES[tag] ?? '';
+      expect(createSnippetStateUpdater(root), tag).to.be.a('function');
+    });
+    expect(createSnippetStateUpdater(document.createElement('swc-button'))).to.equal(null);
   });
 });
 
@@ -909,14 +947,9 @@ describe('playground block — init()', () => {
     document.body.innerHTML = '';
     el = makeMetaEl({ implementation: 'swc', component: 'button' });
     document.body.append(el);
-    // Every test below hits the same URLs (same codeBase + mostly the same
-    // component) with its own per-test mocked responses — without this, a
-    // test would get a previous test's cached response instead of its own.
-    clearFetchCache();
   });
 
   afterEach(() => {
-    window.dispatchEvent(new PageTransitionEvent('pagehide'));
     sandbox.restore();
   });
 
@@ -958,6 +991,30 @@ describe('playground block — init()', () => {
     expect(error.hidden).to.be.false;
     expect(error.textContent).to.include('Preview unavailable');
     expect(logStub.called).to.be.true;
+  });
+
+  // A role="alert" is a live region only while it is in the accessibility tree, so
+  // writing the message into a still-hidden element and unhiding it afterwards leaves
+  // the announcement up to how each engine treats the unhide. Unhiding first makes the
+  // message an ordinary text mutation inside a live region, which announces reliably.
+  it('unhides the preview alert before writing the failure message into it', async () => {
+    sandbox.stub(window, 'fetch').resolves(new Response('', { status: 500 }));
+    const records = [];
+    const observer = new MutationObserver((entries) => records.push(...entries));
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['hidden'],
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    await init(el);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    observer.disconnect();
+    const error = el.querySelector('[role="alert"]');
+    const own = records.filter(({ target }) => target === error || error.contains(target));
+    expect(own.map(({ type }) => type)).to.deep.equal(['attributes', 'childList']);
+    expect(own[0].attributeName).to.equal('hidden');
   });
 
   it('shares workbook reads across SWC and legacy RSP parents', async () => {
@@ -1150,6 +1207,9 @@ describe('playground block — init()', () => {
   // default label) — the iframe must explicitly signal readiness instead.
   it('does not send prop updates to the iframe on load alone', async () => {
     stubPlaygroundFetch(sandbox);
+    // Legacy path only: SWC routes through the coordinator channel, which never
+    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
+    el.children[0].children[1].textContent = 'rsp';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1171,6 +1231,9 @@ describe('playground block — init()', () => {
 
   it('ignores a preview-ready message from an unrelated frame', async () => {
     stubPlaygroundFetch(sandbox);
+    // Legacy path only: SWC routes through the coordinator channel, which never
+    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
+    el.children[0].children[1].textContent = 'rsp';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1223,6 +1286,9 @@ describe('playground block — init()', () => {
 
   it('ignores a markup-request from an unrelated frame', async () => {
     stubPlaygroundFetch(sandbox);
+    // Legacy path only: SWC routes through the coordinator channel, which never
+    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
+    el.children[0].children[1].textContent = 'rsp';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1759,7 +1825,6 @@ describe('playground block — a component with no controls', () => {
     sandbox = sinon.createSandbox();
     sandbox.stub(console, 'warn');
     document.body.innerHTML = '';
-    clearFetchCache();
   });
 
   afterEach(() => {
@@ -1810,7 +1875,6 @@ describe('playground block — a route whose props live on its trigger', () => {
     sandbox = sinon.createSandbox();
     sandbox.stub(console, 'warn');
     document.body.innerHTML = '';
-    clearFetchCache();
   });
 
   afterEach(() => { sandbox.restore(); });
@@ -1974,7 +2038,6 @@ describe('playground block — a snippet fragment seeds its text controls', () =
     sandbox = sinon.createSandbox();
     sandbox.stub(console, 'warn');
     document.body.innerHTML = '';
-    clearFetchCache();
   });
 
   afterEach(() => {

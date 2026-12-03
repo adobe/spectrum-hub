@@ -31,7 +31,10 @@ changes to the root's `type` and `status` attributes. The code builder applies t
 same updates before serialization, so displayed and copied HTML reflects the
 selected message, labels, descriptions, and steps without playground-only scripts.
 Both the parent and SWC preview dynamically import the helper only for these two
-SWC examples. The parent loads it alongside the playground inputs and passes
+SWC examples, which
+[`stateful-components.js`](../shared/playground/stateful-components.js) names once
+for both sides — the parent reads it by component slug, the adapter by element tag.
+The parent loads it alongside the playground inputs and passes
 its updater factory into `buildSwcSnippet()`, keeping serialization synchronous.
 Other SWC examples and RSP/native playgrounds do not request the helper.
 
