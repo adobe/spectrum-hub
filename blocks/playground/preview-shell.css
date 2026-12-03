@@ -26,6 +26,10 @@ body {
   min-height: 100vh;
 }
 
+.playground-shell {
+  color: canvastext;
+}
+
 /* staticColor previews need a contrasting backdrop, independent of theme.
    "auto" defaults its icon/text to black regardless of the surrounding theme
    (it has no ambient container to auto-detect against in this bare preview

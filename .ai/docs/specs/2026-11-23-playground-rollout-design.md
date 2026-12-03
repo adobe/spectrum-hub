@@ -15,12 +15,15 @@ through [#230](https://github.com/adobe/spectrum-hub/pull/230),
 [#231](https://github.com/adobe/spectrum-hub/pull/231),
 [#232](https://github.com/adobe/spectrum-hub/pull/232), and
 [#233](https://github.com/adobe/spectrum-hub/pull/233). Phase 3's merge commit
-is `f4a33f6f`. Its shell and coordinator remain unused by production parents.
+is `f4a33f6f`. That slice leaves its shell and coordinator unused by production parents.
 
-Phase 4 is implemented locally on `pg-adapters`, rebased onto `main` at
-`f4a33f6f`. It retains the merged phase 3 work and adds unused SWC and RSP S2/AI
-adapters. Phases 5 through 8 remain planned. Confirm the next branch base
-before continuing; this design does not choose bases for later slices.
+Phase 4 is merged into `main` through
+[#234](https://github.com/adobe/spectrum-hub/pull/234) at `af898e5b`.
+Phase 5 is implemented locally on `pg-activation-swc`, based on that commit.
+It activates the shared shell for fresh SWC parents only. RSP/native routing
+and sandbox permissions remain unchanged. Live authored-route inventory,
+deployed compatibility checks, and human activation review remain pending.
+Phases 6 through 8 remain planned. Confirm later branch bases before continuing.
 
 Source commits combine production changes and tests. Extract only the work
 owned by each rollout phase rather than applying the entire refactor commit.
@@ -122,7 +125,7 @@ The unit suites cover both endpoints and asynchronous lifecycle failures.
 coordinator with test adapters, including sibling/foreign-parent rejection,
 frame isolation, navigation, visible errors, axe, and the accessibility tree.
 This proves transport behavior, not real SWC/RSP loading or opaque-origin
-compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#unused-shared-shell-phase-3)
+compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#shared-shell-phases-3-and-5)
 documents the API and same-origin deployment assumption.
 
 Production parents, legacy frame URLs, routing, and manifest consumers are
@@ -156,7 +159,7 @@ complete interaction coverage, or Firefox/WebKit proof.
 
 These preparations leave production parents on legacy frames and do not
 enable sandboxing outside the test harness. Route inventory, package-level
-interaction checks, deployment headers, and request/loading budgets remain
+interaction checks, deployment headers, and measured loading review remain
 activation gates.
 
 Initialization errors distinguish `fragment-parse`, `runtime-import`, and
@@ -164,6 +167,67 @@ Initialization errors distinguish `fragment-parse`, `runtime-import`, and
 parent notification. Untagged initialization failures still use `mount`.
 Adapter errors retain the original exception as their `cause`; the first
 reported failure remains authoritative.
+
+### Phase 5: parent pipeline and SWC activation
+
+The parent builds a cloneable model from the existing workbook, catalog,
+snippet, and control policies. One lazily created, page-owned coordinator
+shares parent JSON/text reads across all implementations. Only SWC registers
+frames and uses its authenticated channel for initialization and updates.
+
+Fresh SWC parents select `blocks/playground/preview/index.html` locally.
+The implementation registry keeps its legacy `shell` fields, so a cached
+legacy parent using a fresh registry still selects its compatible document.
+RSP and native frames retain their legacy URLs and messages. The RSP runtime
+manifest is not requested.
+
+Registration precedes navigation and attachment. The shell can load while
+inputs are pending; controls and copied code stay in the parent. Failures
+retire and remove the frame, show a parent alert with the failure phase, and
+leave available controls and copied code usable. The SWC adapter starts styles
+before waiting for component definitions and loads snippet-state only for
+conversation-turn and response-status.
+
+Lazy frames do not spend their startup deadline waiting below the viewport.
+The deadline starts when a lazy frame intersects, loads, or authenticates,
+whichever occurs first. Non-lazy frames retain the registration-time deadline.
+Nonpersisted `pagehide` releases the page coordinator and shell adapter;
+persisted `pagehide` retains both for back-forward-cache restoration.
+
+Local Chromium checks exercise actual SWC packages for button,
+conversation-turn, response-status, prompt-field, message-sources, popover,
+tooltip, and link. Deterministic desktop/mobile tests cover typed and early
+updates, frame isolation, errors, removal/navigation, dark loading contrast,
+copied-state parity, and a cached legacy SWC document with the unchanged registry.
+These checks do not prove every authored route or deployed cache combination.
+
+**Loading evidence:** Use measurements and human review, not the inherited
+request-reduction and 5% timing budget. That budget was not justified for this
+SWC-only slice. The local two-frame button/badge probe uses actual SWC packages,
+one warm-up, five fresh contexts, disabled browser network cache, deterministic
+input data, and no concurrent validation jobs:
+
+| Metric | Legacy baseline | Latest phase 5 sample |
+| --- | --- | --- |
+| Requests, median | 219 | 225 |
+| Encoded bytes, median | 868,233 | 453,587 |
+| First observable ready preview, median | 315 ms | 257.5 ms |
+| First observable ready preview, range | 293.3–380 ms | 255.2–324.8 ms |
+
+The additional six requests reflect the shared shell/adapter module graph
+replacing legacy transport. Do not interpret the byte or timing differences
+as established gains: repeated clean phase 5 samples also measured a 541.5 ms
+median, and repeated font transfers vary from zero to about 214 KB each.
+The latest trace contains no failed requests or HTTP errors. Readiness means
+an upgraded root and loaded linked stylesheets, not paint or LCP. The opt-in
+probe records per-request timings/status and a measured-diff fingerprint;
+commands and limits are in the [test guide](../../../test/a11y/README.md#playground-rollout-parity).
+
+**Remaining activation gates:** The live components workbook returned HTTP 401
+during inventory. Obtain an authorized authored-route inventory, confirm
+same-origin deployment behavior and supported old/fresh cache combinations,
+and review real-page loading and interactions before publication. No deployment
+or sandbox isolation is claimed by this local implementation.
 
 ### Phase 6 prerequisite: RSP extraction and runtime pin alignment
 
@@ -244,5 +308,5 @@ copied-code expectations into the RSP adapter and activation stages.
 
 Before each activation, inventory the authored playground routes and controls,
 verify their expected export/prop owner, run real-package browser checks, and
-check accessibility and request budgets. Transport canaries alone do not prove
+check accessibility and measured loading evidence. Transport canaries alone do not prove
 that every published component renders correctly.

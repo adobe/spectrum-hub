@@ -138,7 +138,8 @@ export function startPreviewShell({
     hostWindow.removeEventListener('message', connect);
   }
 
-  function destroy() {
+  function destroy(event) {
+    if (event?.persisted) { return; }
     if (destroyed) { return; }
     destroyed = true;
     hostWindow.removeEventListener('message', connect);

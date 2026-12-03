@@ -174,8 +174,9 @@ they need their own browser installation and development server. Run them with
 
 ### Playground rollout parity
 
-`blocks/playground-parity.spec.js` exercises the existing parent and real legacy
-preview documents with deterministic workbook, catalog, image, and CDN responses:
+`blocks/playground-parity.spec.js` exercises the phase 5 parent, real SWC shared
+shell, and legacy RSP/native documents with deterministic workbook, catalog,
+image, and CDN responses:
 
 ```bash
 npm run test:a11y -- test/a11y/blocks/playground-parity.spec.js
@@ -210,7 +211,44 @@ checks; they do not replace them. AI is not active in this production baseline.
 Its real-package and nested-target checks belong to the adapter/activation
 stages of the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
-### Unused shared playground shell
+The activation checks also cover early shell loading, visible parent errors
+with usable controls/copied code, removal/navigation cleanup, and a cached
+legacy SWC document using the unchanged implementation registry.
+`playground.spec.js` uses the real shared shell and adapter with package
+stand-ins, including a dark-mode contrast check while snippet inputs are pending.
+
+For actual SWC packages with committed snippets/catalogs, run:
+
+```bash
+PLAYGROUND_REAL_PACKAGES=1 npx playwright test \
+  test/a11y/blocks/playground-parity.spec.js --project=chromium \
+  -g 'real SWC packages' --workers=1
+```
+
+This opt-in check covers button, conversation-turn, response-status, prompt-field,
+message-sources, popover, tooltip, and link. Its workbook rows are deterministic
+fixtures, not an inventory of live authored pages.
+
+Record local loading evidence separately, with no concurrent validation jobs:
+
+```bash
+PLAYGROUND_BENCHMARK_OUTPUT=/tmp/playground-loading.json \
+PLAYGROUND_BENCHMARK_LABEL=after npx playwright test \
+  test/a11y/blocks/playground-parity.spec.js --project=chromium \
+  -g 'SWC activation loading measurements' --workers=1
+```
+
+The probe uses actual SWC packages for button/badge, one warm-up, five fresh
+contexts, disabled browser network cache, and deterministic workbook/catalog/
+snippet responses. It excludes AEM live-reload resources. The JSON includes
+the HEAD revision, measured-diff fingerprint, per-request timings/status/errors,
+request/encoded-byte totals, and first observable ready preview time. Readiness
+means an upgraded root and loaded linked stylesheets, not first paint or LCP.
+Font-transfer deduplication and CDN variability affect comparisons. Phase 5
+uses measurements and review, not an inherited numerical pass/fail budget.
+This is not a deployed performance or all-routes acceptance check.
+
+### Shared playground shell harness
 
 `blocks/playground-shell.spec.js` uses `fixtures/playground-shell.html` to
 register real iframe documents at `/blocks/playground/preview/index.html`.

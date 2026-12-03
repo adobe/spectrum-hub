@@ -19,51 +19,62 @@ import { capitalize } from '../../deps/rsp/playground/pascal-case.js';
 // here — text-keys.js is the shared definition, this is just the local name.
 export { TEXT_KEYS };
 
-// A page commonly renders more than one playground block — every one of them
-// needs this same workbook (and often the same per-component prop-data/markup
-// too, when a component appears in more than one block) — so in-flight/settled
-// requests are shared by URL instead of every block re-issuing its own fetch.
-// The cached value is a live network response, never mutated by any reader
-// here, so sharing the same object/array reference across callers is safe.
-const fetchCache = new Map();
+// TODO(phase 8): Remove this compatibility cache and its exports only after the
+// cache, open-tab, and rollback gates pass. Cached legacy parents still import it.
+const legacyFetchCache = new Map();
 
 export function cachedFetch(url, run) {
-  if (!fetchCache.has(url)) {
-    // A failed request isn't cached — an unrelated block retrying the same
-    // URL later (e.g. after a transient network blip) should get a fresh try.
-    fetchCache.set(url, run().catch((err) => {
-      fetchCache.delete(url);
+  if (!legacyFetchCache.has(url)) {
+    legacyFetchCache.set(url, run().catch((err) => {
+      legacyFetchCache.delete(url);
       throw err;
     }));
   }
-  return fetchCache.get(url);
+  return legacyFetchCache.get(url);
 }
 
-// Test-only: clears entries so each test starts from a clean cache instead of
-// reusing another test's mocked response for the same URL.
 export function clearFetchCache() {
-  fetchCache.clear();
+  legacyFetchCache.clear();
 }
+
+// Reuse normalized rows without extending workbook lifetimes.
+const normalizedSheets = new WeakMap();
 
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
-function fetchSheet(url, sheet) {
+//
+// Fresh parents pass the page coordinator for shared representation-aware reads.
+// Cached legacy parents omit it and retain their original normalized-sheet cache.
+function fetchSheet(url, sheet, resources) {
   const sheetUrl = `${url}?sheet=${sheet}`;
-  return cachedFetch(sheetUrl, async () => {
-    const resp = await fetch(sheetUrl);
-    if (!resp.ok) { throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${resp.status}`); }
-    const { data } = await resp.json();
-    return data.map((row) => Object.fromEntries(
-      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
-    ));
-  });
+  const readSheet = async () => {
+    let workbook;
+    if (resources) {
+      workbook = await resources.json(sheetUrl);
+    } else {
+      // TODO(phase 8): Remove this one-argument compatibility path only after the
+      // cache, open-tab, and rollback gates pass.
+      const response = await fetch(sheetUrl);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${response.status}`);
+      }
+      workbook = await response.json();
+    }
+    if (!normalizedSheets.has(workbook)) {
+      normalizedSheets.set(workbook, workbook.data.map((row) => Object.fromEntries(
+        Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+      )));
+    }
+    return normalizedSheets.get(workbook);
+  };
+  return resources ? readSheet() : cachedFetch(sheetUrl, readSheet);
 }
 
 // Fetches both playground tabs (components + controls) from the workbook.
-export async function fetchPlaygroundSheets(url) {
+export async function fetchPlaygroundSheets(url, resources) {
   const [componentsSheet, controlsSheet] = await Promise.all([
-    fetchSheet(url, 'components'),
-    fetchSheet(url, 'controls'),
+    fetchSheet(url, 'components', resources),
+    fetchSheet(url, 'controls', resources),
   ]);
   return { componentsSheet, controlsSheet };
 }

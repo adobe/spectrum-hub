@@ -5,7 +5,6 @@ import {
   buildControlsMap,
   resolveControl,
   findProp,
-  cachedFetch,
   FREEFORM_CONTROLS,
   TEXT_KEYS,
 } from './playground-data.js';
@@ -13,6 +12,7 @@ import { hasLabelProp } from '../../deps/rsp/playground/apply-rsp-prop.js';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 import { getPlaygroundConfig } from '../../scripts/utils/implementations.js';
 import { isUnsetOption, optionLabel } from '../../deps/shared/playground/unset-control-options.js';
+import { STATEFUL_COMPONENTS } from '../../deps/shared/playground/stateful-components.js';
 import { OVERLAY_TRIGGERS, overlayShape, propsOwner } from '../../deps/rsp/playground/overlay-triggers.js';
 import {
   collectFragmentTagNames,
@@ -20,6 +20,26 @@ import {
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
 import '../../deps/se/se.js';
+import { createPlaygroundCoordinator } from './playground-coordinator.js';
+
+let pageCoordinator;
+let nextFrameId = 0;
+
+function getPageCoordinator() {
+  if (!pageCoordinator) {
+    pageCoordinator = createPlaygroundCoordinator();
+    const coordinator = pageCoordinator;
+    const release = (event) => {
+      if (!event.persisted) {
+        coordinator.destroy();
+        pageCoordinator = undefined;
+        window.removeEventListener('pagehide', release);
+      }
+    };
+    window.addEventListener('pagehide', release);
+  }
+  return pageCoordinator;
+}
 
 // --- Pure helpers ------------------------------------
 
@@ -425,27 +445,6 @@ function buildControl(controlType, property, options, currentValue, onChange) {
   return wrapper;
 }
 
-// --- Fetch helpers ----------------------------------------------------------
-
-// Shared via cachedFetch (playground-data.js) — more than one playground
-// block on a page commonly requests the same per-component prop-data or
-// markup fragment (e.g. two variants of the same component).
-function fetchOrThrow(url, readBody) {
-  return cachedFetch(url, async () => {
-    const resp = await fetch(url);
-    if (!resp.ok) { throw new Error(`Failed to fetch ${url}: ${resp.status}`); }
-    return readBody(resp);
-  });
-}
-
-function fetchJson(url) {
-  return fetchOrThrow(url, (resp) => resp.json());
-}
-
-function fetchText(url) {
-  return fetchOrThrow(url, (resp) => resp.text());
-}
-
 // --- Block wiring helpers (each a distinct job init() delegates to) --------
 
 // The block's own shell: an image viewer for an implementation with no live
@@ -490,7 +489,14 @@ export function resolveComponentMeta(component, implementation, base) {
 
 // Only the spreadsheet fetch is allowed to reject and abort init(); a missing
 // prop-data file or markup fragment (leaf component) degrades to empty instead.
-async function fetchPlaygroundInputs(base, componentMeta, component, impl, spreadsheetUrl) {
+async function fetchPlaygroundInputs(
+  base,
+  componentMeta,
+  component,
+  impl,
+  spreadsheetUrl,
+  resources,
+) {
   const { propsTitle, markupUrl } = componentMeta;
   // Exactly one catalog: the page's own. Fetching both guaranteed a 404 on every RSP
   // page (most RSP components have no SWC counterpart) and was what let one
@@ -500,14 +506,16 @@ async function fetchPlaygroundInputs(base, componentMeta, component, impl, sprea
     swc: `${base}/deps/swc/data/swc-${component}.json`,
   }[impl];
   const [{ componentsSheet, controlsSheet }, propRows, snippetMarkup] = await Promise.all([
-    fetchPlaygroundSheets(spreadsheetUrl),
+    fetchPlaygroundSheets(spreadsheetUrl, resources),
     // No catalog is a normal state, not a failure: ios/android ship none, and a leaf
     // component may have no data file. `d.props ?? d` absorbs the one remaining shape
     // difference between the catalogs — rsp wraps its rows, swc is a bare array.
-    catalogUrl ? fetchJson(catalogUrl).then((d) => d.props ?? d).catch(() => []) : [],
+    catalogUrl ? resources.json(catalogUrl)
+      .then((d) => d.props ?? d).catch(() => []) : [],
     // markupUrl is null for an implementation with no live preview — the generic
     // image-viewer shell never asks for markup.
-    markupUrl ? fetchText(markupUrl).catch(() => '') : '',
+    markupUrl ? resources.text(markupUrl)
+      .catch(() => '') : '',
   ]);
   return {
     componentsSheet, controlsSheet, propRows, snippetMarkup,
@@ -567,9 +575,52 @@ function buildControlDescriptors(
   }, []);
 }
 
+export function buildPlaygroundModel({
+  component, implementation, componentMeta, componentsSheet, controlsSheet, propRows, snippetMarkup,
+}) {
+  const hasRealLabelProp = implementation === 'rsp' && hasLabelProp(propRows);
+  const fragmentRoot = implementation === 'rsp'
+    ? parseXmlFragmentRoot(snippetMarkup)
+    : parseHtmlFragmentRoot(snippetMarkup, componentMeta.previewName).fragmentRoot;
+  const controlsMap = buildControlsMap(controlsSheet);
+  const authoredProps = getComponentProperties(
+    component,
+    implementation,
+    componentsSheet,
+    // eslint-disable-next-line no-console
+    (message) => console.warn(`Playground (${component}): ${message}`),
+  );
+  const currentProps = {};
+  const descriptors = buildControlDescriptors(
+    component,
+    implementation,
+    authoredProps,
+    controlsMap,
+    propRows,
+    currentProps,
+    fragmentRoot,
+  );
+  return {
+    component,
+    implementation,
+    componentTitle: componentMeta.componentTitle,
+    propsTitle: componentMeta.propsTitle,
+    snippetMarkup,
+    hasRealLabelProp,
+    descriptors,
+    currentProps,
+    values: Object.fromEntries(Object.entries(currentProps)
+      .filter(([, entry]) => entry.value !== undefined)
+      .map(([property, entry]) => [
+        property,
+        FREEFORM_CONTROLS.has(entry.controlType) ? entry.value : yesNoToBoolean(entry.value),
+      ])),
+  };
+}
+
 function createPreviewIframe(iframeUrl, title) {
   const iframe = document.createElement('iframe');
-  iframe.src = iframeUrl;
+  if (iframeUrl) { iframe.src = iframeUrl; }
   iframe.title = title;
   iframe.setAttribute('loading', 'lazy');
   return iframe;
@@ -708,35 +759,108 @@ export default async function init(el) {
   const sheetUrl = meta.spreadsheet ?? `${base}/playground-data.json`;
   const componentMeta = resolveComponentMeta(component, implementation, base);
   const { componentTitle, previewName, previewShellPath } = componentMeta;
-
-  let componentsSheet;
-  let controlsSheet;
-  let propRows;
-  let snippetMarkup;
+  const resources = getPageCoordinator();
+  const coordinator = implementation === 'swc' ? resources : null;
+  const modelPromise = fetchPlaygroundInputs(
+    base,
+    componentMeta,
+    component,
+    implementation,
+    sheetUrl,
+    resources,
+  ).then((inputs) => buildPlaygroundModel({
+    component, implementation, componentMeta, ...inputs,
+  }));
+  const snippetStatePromise = implementation === 'swc'
+    && STATEFUL_COMPONENTS.includes(component)
+    ? import('../../deps/swc/playground/snippet-state.js')
+    : Promise.resolve(null);
+  const inputsPromise = Promise.all([modelPromise, snippetStatePromise]);
+  const previewArea = document.createElement('div');
+  previewArea.classList.add('playground-preview');
+  const layout = document.createElement('div');
+  layout.classList.add('playground-layout');
+  layout.append(previewArea);
+  // Neither depends on the resolved model, so both can be built before the inputs
+  // land and filled in afterwards.
+  const pre = document.createElement('pre');
+  const disclosure = buildCodeDisclosure(pre);
+  const copyButton = disclosure.querySelector('.playground-copy');
+  copyButton.disabled = true;
+  const previewStatus = document.createElement('div');
+  previewStatus.className = 'playground-preview-status visually-hidden';
+  previewStatus.setAttribute('role', 'status');
+  previewStatus.setAttribute('aria-live', 'polite');
+  previewStatus.setAttribute('aria-atomic', 'true');
+  let iframe;
+  let postPropUpdate;
+  let unregister;
+  let controlsTrack;
+  let loadingStatus;
+  if (coordinator) {
+    nextFrameId += 1;
+    const frameId = `playground-${nextFrameId}`;
+    iframe = createPreviewIframe(null, `${componentTitle} component preview`);
+    layout.classList.add('playground-layout-pending');
+    loadingStatus = document.createElement('p');
+    loadingStatus.className = 'playground-preview-loading';
+    loadingStatus.setAttribute('role', 'status');
+    loadingStatus.textContent = 'Loading component preview...';
+    const errorStatus = document.createElement('p');
+    errorStatus.className = 'playground-preview-error';
+    errorStatus.setAttribute('role', 'alert');
+    errorStatus.hidden = true;
+    unregister = coordinator.register(iframe, {
+      frameId,
+      initPromise: inputsPromise.then(([model]) => ({ model })),
+      onError(error) {
+        config.log('playground: preview failed', error);
+        loadingStatus.remove();
+        // Unhide before writing: a `hidden` element is outside the accessibility
+        // tree, so text written into it first is not a live-region change.
+        errorStatus.hidden = false;
+        errorStatus.textContent = `Preview unavailable (${error.phase}): ${error.message}`;
+        iframe.remove();
+      },
+      onDiagnostic(diagnostic) {
+        config.log('playground: preview diagnostic', diagnostic);
+      },
+    });
+    iframe.src = `${base}/blocks/playground/preview/index.html?frame=${encodeURIComponent(frameId)}`;
+    postPropUpdate = (property, attribute, value, controlType) => {
+      coordinator.update(iframe, {
+        property, attribute, value, controlType,
+      });
+    };
+    previewArea.append(iframe, errorStatus);
+    // Reserve the controls column until the model tells us whether it exists.
+    // The hidden frame keeps loading without painting an intermediate width.
+    // Only the real controls panel gets a role and accessible name.
+    controlsTrack = document.createElement('div');
+    controlsTrack.className = 'playground-controls';
+    layout.append(controlsTrack, loadingStatus);
+    el.replaceChildren(layout, disclosure, previewStatus);
+  }
+  let model;
   let createStateUpdater;
-
   try {
-    const [inputs, snippetState] = await Promise.all([
-      fetchPlaygroundInputs(base, componentMeta, component, implementation, sheetUrl),
-      implementation === 'swc' && ['conversation-turn', 'response-status'].includes(component)
-        ? import('../../deps/swc/playground/snippet-state.js')
-        : null,
-    ]);
-    ({
-      componentsSheet, controlsSheet, propRows, snippetMarkup,
-    } = inputs);
+    const [resolved, snippetState] = await inputsPromise;
+    model = resolved;
     createStateUpdater = snippetState?.createSnippetStateUpdater;
   } catch (err) {
-    config.log('sandbox block: initialization failed', err);
-    el.remove();
+    if (!coordinator) {
+      config.log('sandbox block: initialization failed', err);
+      el.remove();
+    }
     return;
   }
-
-  // Whether THIS component's own RSP data documents a real "label" prop
-  // (e.g. Meter, AvatarGroup) — see buildRspSnippet's hasRealLabelProp param
-  // and apply-rsp-prop.js's matching resolveRspPropKey for the live-preview
-  // side of this same decision.
-  const hasRealLabelProp = implementation === 'rsp' && hasLabelProp(propRows);
+  if (coordinator && !el.isConnected) {
+    unregister();
+    return;
+  }
+  const {
+    snippetMarkup, hasRealLabelProp, currentProps, descriptors,
+  } = model;
 
   // The one thing that cannot live in the registry as data. Keyed by id rather than
   // branched on, and defaulting to the markup serializer an implementation with no
@@ -747,50 +871,15 @@ export default async function init(el) {
   };
   const buildSnippet = SNIPPET_BUILDERS[implementation] ?? SNIPPET_BUILDERS.swc;
 
-  // Keyed the same way, and for the same reason: HTML parsing would lowercase RSP's
-  // JSX tag and prop names, so each implementation reads the fragment with its own parser.
-  const FRAGMENT_PARSERS = {
-    rsp: () => parseXmlFragmentRoot(snippetMarkup),
-    swc: () => parseHtmlFragmentRoot(snippetMarkup, previewName).fragmentRoot,
-  };
-  const fragmentRoot = (FRAGMENT_PARSERS[implementation] ?? FRAGMENT_PARSERS.swc)();
+  if (!coordinator) {
+    const iframeUrl = `${base}/${previewShellPath}?component=${encodeURIComponent(component)}&implementation=${encodeURIComponent(implementation)}`;
+    iframe = createPreviewIframe(iframeUrl, `${componentTitle} component preview`);
+    postPropUpdate = wireIframeMessaging(iframe, currentProps, snippetMarkup);
+    previewArea.appendChild(iframe);
+  }
 
-  const controlsMap = buildControlsMap(controlsSheet);
-  const authoredProps = getComponentProperties(
-    component,
-    implementation,
-    componentsSheet,
-    // eslint-disable-next-line no-console
-    (message) => console.warn(`Playground (${component}): ${message}`),
-  );
-
-  const currentProps = {};
-  const descriptors = buildControlDescriptors(
-    component,
-    implementation,
-    authoredProps,
-    controlsMap,
-    propRows,
-    currentProps,
-    fragmentRoot,
-  );
-
-  // Each implementation's shell (previewShellPath, resolved above) reads
-  // ?component & ?implementation from the URL. For swc it fetches the matching
-  // markup fragment (deps/swc/playground/snippets/<component>.html); for rsp it
-  // loads from esm.sh; for ios/android it shows the image viewer.
-  const iframeUrl = `${base}/${previewShellPath}?component=${encodeURIComponent(component)}&implementation=${encodeURIComponent(implementation)}`;
-  const iframe = createPreviewIframe(iframeUrl, `${componentTitle} component preview`);
-  const postPropUpdate = wireIframeMessaging(iframe, currentProps, snippetMarkup);
-
-  const pre = document.createElement('pre');
   updateDisclosure(pre, buildSnippet, previewName, currentProps);
-
-  const previewStatus = document.createElement('div');
-  previewStatus.className = 'playground-preview-status visually-hidden';
-  previewStatus.setAttribute('role', 'status');
-  previewStatus.setAttribute('aria-live', 'polite');
-  previewStatus.setAttribute('aria-atomic', 'true');
+  copyButton.disabled = false;
 
   // The live preview (postPropUpdate) stays synchronous for instant visual
   // feedback; only the code-snippet rebuild — a full re-clone + re-serialize
@@ -819,16 +908,17 @@ export default async function init(el) {
     },
   );
 
-  const disclosure = buildCodeDisclosure(pre);
-
-  const previewArea = document.createElement('div');
-  previewArea.classList.add('playground-preview');
-  previewArea.appendChild(iframe);
-
-  const layout = document.createElement('div');
-  layout.classList.add('playground-layout');
   // With no controls the preview is the only flex child and fills the row.
-  layout.append(...[previewArea, controlsPanel].filter(Boolean));
-
-  el.replaceChildren(layout, disclosure, previewStatus);
+  if (coordinator) {
+    if (controlsPanel) {
+      controlsTrack.replaceWith(controlsPanel);
+    } else {
+      controlsTrack.remove();
+    }
+    layout.classList.remove('playground-layout-pending');
+    loadingStatus.remove();
+  } else {
+    if (controlsPanel) { layout.append(controlsPanel); }
+    el.replaceChildren(layout, disclosure, previewStatus);
+  }
 }

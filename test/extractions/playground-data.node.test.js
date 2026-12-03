@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { describe, it, mock, beforeEach } from 'node:test';
+import {
+  afterEach, describe, it, mock,
+} from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { createPlaygroundCoordinator } from '../../blocks/playground/playground-coordinator.js';
 import {
   fetchPlaygroundSheets,
   getComponentProperties,
@@ -127,10 +130,7 @@ const SWC_PROPS = [
 describe('fetchPlaygroundSheets', () => {
   const SHEET_URL = 'https://example.com/playground.json';
 
-  // Every test below reuses SHEET_URL — without this, the second test to run
-  // would get the first test's cached (mocked) response instead of hitting
-  // its own newly-mocked fetch.
-  beforeEach(() => clearFetchCache());
+  afterEach(() => clearFetchCache());
 
   // Raw rows as an AEM workbook returns them: capitalized column headers that
   // the utility is expected to lowercase.
@@ -142,21 +142,23 @@ describe('fetchPlaygroundSheets', () => {
     { Property: 'variant', Control: 'picker' },
   ];
 
-  function respondBySheet(t) {
+  // Stands in for the page coordinator, the only reader the block passes in.
+  function respondBySheet() {
     const calls = [];
-    t.mock.method(globalThis, 'fetch', async (requestUrl) => {
-      calls.push(requestUrl);
-      const sheet = new URL(requestUrl).searchParams.get('sheet');
-      const data = sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS;
-      return { ok: true, json: async () => ({ data }) };
-    });
-    return calls;
+    const resources = {
+      json: async (requestUrl) => {
+        calls.push(requestUrl);
+        const sheet = new URL(requestUrl).searchParams.get('sheet');
+        return { data: sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS };
+      },
+    };
+    return { calls, resources };
   }
 
-  it('returns parsed data for both the components and controls tabs', async (t) => {
-    respondBySheet(t);
+  it('returns parsed data for both the components and controls tabs', async () => {
+    const { resources } = respondBySheet();
 
-    const { componentsSheet, controlsSheet } = await fetchPlaygroundSheets(SHEET_URL);
+    const { componentsSheet, controlsSheet } = await fetchPlaygroundSheets(SHEET_URL, resources);
 
     assert.deepEqual(componentsSheet, [
       { component: 'Button', properties: 'variant, size' },
@@ -167,89 +169,158 @@ describe('fetchPlaygroundSheets', () => {
     ]);
   });
 
-  it('requests both the components and controls tabs of the given workbook', async (t) => {
-    const calls = respondBySheet(t);
+  it('requests both the components and controls tabs of the given workbook', async () => {
+    const { calls, resources } = respondBySheet();
 
-    await fetchPlaygroundSheets(SHEET_URL);
+    await fetchPlaygroundSheets(SHEET_URL, resources);
 
     assert.ok(calls.includes(`${SHEET_URL}?sheet=components`));
     assert.ok(calls.includes(`${SHEET_URL}?sheet=controls`));
   });
 
-  it('lowercases column headers so downstream lookups are case-insensitive', async (t) => {
-    respondBySheet(t);
+  it('lowercases column headers so downstream lookups are case-insensitive', async () => {
+    const { resources } = respondBySheet();
 
-    const { controlsSheet } = await fetchPlaygroundSheets(SHEET_URL);
+    const { controlsSheet } = await fetchPlaygroundSheets(SHEET_URL, resources);
 
     // buildControlsMap keys off the lowercased "property"/"control" columns.
     const map = buildControlsMap(controlsSheet);
     assert.deepEqual(map.get('variant'), { control: 'picker', options: [] });
   });
 
-  it('throws with the sheet name and status when a response is not ok', async (t) => {
-    t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 404 }));
+  it('normalizes each cached worksheet once through the page coordinator', async (t) => {
+    let componentReads = 0;
+    let controlReads = 0;
+    let fetches = 0;
+    const sheets = {
+      components: {
+        data: [{ get Component() { componentReads += 1; return 'Button'; } }],
+      },
+      controls: {
+        data: [{ get Property() { controlReads += 1; return 'variant'; } }],
+      },
+    };
+    const resources = createPlaygroundCoordinator({
+      hostWindow: new EventTarget(),
+      themeRoot: { classList: { contains: () => false } },
+      createObserver: () => ({ observe() {}, disconnect() {} }),
+      fetchImpl: async (url) => {
+        fetches += 1;
+        return {
+          ok: true,
+          json: async () => sheets[new URL(url).searchParams.get('sheet')],
+        };
+      },
+    });
+    t.after(() => resources.destroy());
+
+    const [first, second] = await Promise.all([
+      fetchPlaygroundSheets(SHEET_URL, resources),
+      fetchPlaygroundSheets(SHEET_URL, resources),
+    ]);
+    const later = await fetchPlaygroundSheets(SHEET_URL, resources);
+
+    assert.equal(componentReads, 1);
+    assert.equal(controlReads, 1);
+    assert.equal(fetches, 2);
+    assert.deepEqual(first.componentsSheet, [{ component: 'Button' }]);
+    assert.deepEqual(first.controlsSheet, [{ property: 'variant' }]);
+    assert.equal(first.componentsSheet, second.componentsSheet);
+    assert.equal(first.controlsSheet, later.controlsSheet);
+  });
+
+  it('normalizes fresh worksheet responses without reprocessing unchanged responses', async () => {
+    let components = { data: [{ Component: 'Button' }] };
+    const controls = { data: RAW_CONTROLS };
+    const resources = {
+      json: async (url) => (new URL(url).searchParams.get('sheet') === 'components'
+        ? components : controls),
+    };
+    const first = await fetchPlaygroundSheets(SHEET_URL, resources);
+    components = { data: [{ Component: 'Link' }] };
+
+    const second = await fetchPlaygroundSheets(SHEET_URL, resources);
+
+    assert.deepEqual(first.componentsSheet, [{ component: 'Button' }]);
+    assert.deepEqual(second.componentsSheet, [{ component: 'Link' }]);
+    assert.equal(first.controlsSheet, second.controlsSheet);
+  });
+
+  it('surfaces a failed workbook read instead of resolving with partial sheets', async () => {
+    const resources = { json: async () => { throw new Error('Failed to fetch /playground.json: 404'); } };
+
+    await assert.rejects(
+      fetchPlaygroundSheets(SHEET_URL, resources),
+      /Failed to fetch .+: 404/,
+    );
+  });
+
+  it('supports cached legacy callers without a coordinator', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async (requestUrl) => {
+      const sheet = new URL(requestUrl).searchParams.get('sheet');
+      return new Response(JSON.stringify({
+        data: sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS,
+      }));
+    });
+
+    const [first, second] = await Promise.all([
+      fetchPlaygroundSheets(SHEET_URL),
+      fetchPlaygroundSheets(SHEET_URL),
+    ]);
+
+    assert.deepEqual(first.componentsSheet, [
+      { component: 'Button', properties: 'variant, size' },
+      { component: 'Accordion', properties: '' },
+    ]);
+    assert.deepEqual(first.controlsSheet, [{ property: 'variant', control: 'picker' }]);
+    assert.equal(first.componentsSheet, second.componentsSheet);
+    assert.equal(first.controlsSheet, second.controlsSheet);
+    assert.equal(fetch.mock.callCount(), 2);
+  });
+
+  it('retries failed legacy workbook reads without refetching successful sheets', async (t) => {
+    let failed = false;
+    const fetch = t.mock.method(globalThis, 'fetch', async (requestUrl) => {
+      const sheet = new URL(requestUrl).searchParams.get('sheet');
+      if (sheet === 'components' && !failed) {
+        failed = true;
+        return new Response('', { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        data: sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS,
+      }));
+    });
 
     await assert.rejects(
       fetchPlaygroundSheets(SHEET_URL),
-      /Failed to fetch sheet ".+" from .+: 404/,
+      /Failed to fetch sheet "components" from .+: 503/,
     );
+    const { componentsSheet } = await fetchPlaygroundSheets(SHEET_URL);
+
+    assert.equal(componentsSheet[0].component, 'Button');
+    assert.equal(fetch.mock.callCount(), 3);
   });
 });
 
-describe('cachedFetch', () => {
-  beforeEach(() => clearFetchCache());
+describe('legacy cachedFetch', () => {
+  afterEach(() => clearFetchCache());
 
-  it('runs the given function on the first call for a URL', async () => {
-    const run = mock.fn(async () => 'value');
-    await cachedFetch('https://example.com/a', run);
-    assert.equal(run.mock.callCount(), 1);
-  });
-
-  it('does not re-run the function for a URL it has already resolved', async () => {
-    const run = mock.fn(async () => 'value');
-    await cachedFetch('https://example.com/a', run);
-    await cachedFetch('https://example.com/a', run);
-    await cachedFetch('https://example.com/a', run);
-    assert.equal(run.mock.callCount(), 1);
-  });
-
-  it('returns the same resolved value to every caller', async () => {
-    const run = mock.fn(async () => ({ some: 'data' }));
-    const first = await cachedFetch('https://example.com/a', run);
-    const second = await cachedFetch('https://example.com/a', run);
-    assert.equal(first, second);
-  });
-
-  it('shares a single in-flight call across concurrent callers, not one per caller', async () => {
-    const run = mock.fn(async () => 'value');
-    const [a, b, c] = await Promise.all([
-      cachedFetch('https://example.com/a', run),
-      cachedFetch('https://example.com/a', run),
-      cachedFetch('https://example.com/a', run),
-    ]);
-    assert.equal(run.mock.callCount(), 1);
-    assert.deepEqual([a, b, c], ['value', 'value', 'value']);
-  });
-
-  it('runs the function separately for different URLs', async () => {
-    const run = mock.fn(async () => 'value');
-    await cachedFetch('https://example.com/a', run);
-    await cachedFetch('https://example.com/b', run);
-    assert.equal(run.mock.callCount(), 2);
-  });
-
-  it('does not cache a rejection, so a later call can retry', async () => {
-    let calls = 0;
+  it('evicts rejected reads and shares the retried result across callers', async () => {
+    let attempts = 0;
     const run = mock.fn(async () => {
-      calls += 1;
-      if (calls === 1) { throw new Error('network blip'); }
-      return 'recovered';
+      attempts += 1;
+      if (attempts === 1) { throw new Error('offline'); }
+      return { ready: true };
     });
+    const url = 'https://example.com/legacy-catalog.json';
 
-    await assert.rejects(cachedFetch('https://example.com/a', run), /network blip/);
-    const result = await cachedFetch('https://example.com/a', run);
+    await assert.rejects(cachedFetch(url, run), /offline/);
+    const [first, second] = await Promise.all([
+      cachedFetch(url, run), cachedFetch(url, run),
+    ]);
 
-    assert.equal(result, 'recovered');
+    assert.deepEqual(first, { ready: true });
+    assert.equal(first, second);
     assert.equal(run.mock.callCount(), 2);
   });
 });

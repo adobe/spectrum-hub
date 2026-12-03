@@ -40,6 +40,8 @@ describe('unused playground coordinator', () => {
   let hostWindow;
   let fetchImpl;
   let onError;
+  let intersect;
+  let visibilityObserver;
 
   before(async () => {
     ({ createPlaygroundCoordinator } = await import('../../blocks/playground/playground-coordinator.js'));
@@ -56,6 +58,7 @@ describe('unused playground coordinator', () => {
     };
     fetchImpl = sinon.stub();
     onError = sinon.spy();
+    visibilityObserver = { observe: sinon.spy(), unobserve: sinon.spy(), disconnect: sinon.spy() };
     coordinator = createPlaygroundCoordinator({
       hostWindow,
       themeRoot,
@@ -63,6 +66,10 @@ describe('unused playground coordinator', () => {
       createObserver: (callback) => {
         mutate = callback;
         return observer;
+      },
+      createVisibilityObserver: (callback) => {
+        intersect = callback;
+        return visibilityObserver;
       },
       createChannel: () => {
         const channel = new MessageChannel();
@@ -105,6 +112,35 @@ describe('unused playground coordinator', () => {
     })).to.be.true;
   });
 
+  it('does not expire a lazy frame before it becomes visible or begins loading', async () => {
+    const clock = sinon.useFakeTimers();
+    const iframe = frame();
+    iframe.loading = 'lazy';
+    coordinator.register(iframe, { frameId, init, onError });
+    await clock.tickAsync(31_000);
+    expect(onError.called).to.be.false;
+    expect(coordinator.size).to.equal(1);
+    expect(visibilityObserver.observe.calledOnceWith(iframe)).to.be.true;
+    intersect([{ target: iframe, isIntersecting: true }]);
+    await clock.tickAsync(29_999);
+    expect(onError.called).to.be.false;
+    await clock.tickAsync(1);
+    expect(onError.calledOnce).to.be.true;
+    expect(onError.firstCall.args[0].phase).to.equal('startup');
+    expect(visibilityObserver.unobserve.calledWith(iframe)).to.be.true;
+  });
+
+  it('starts a lazy frame deadline when its document loads before intersection', async () => {
+    const clock = sinon.useFakeTimers();
+    const iframe = frame();
+    iframe.loading = 'lazy';
+    coordinator.register(iframe, { frameId, init, onError });
+    iframe.dispatchEvent(new Event('load'));
+    await clock.tickAsync(30_000);
+    expect(onError.calledOnce).to.be.true;
+    expect(onError.firstCall.args[0].phase).to.equal('startup');
+  });
+
   it('shares concurrent reads, keeps representations separate, and retries rejected reads', async () => {
     fetchImpl.onFirstCall().rejects(new Error('offline'));
     fetchImpl.callsFake(async () => new Response('{"ok":true}'));
@@ -119,7 +155,8 @@ describe('unused playground coordinator', () => {
       coordinator.json('/catalog'), coordinator.json('/catalog'),
     ]);
     expect(first).to.deep.equal({ ok: true });
-    expect(second).to.deep.equal(first);
+    expect(second).to.equal(first);
+    expect(await coordinator.json('/catalog')).to.equal(first);
     expect(await coordinator.text('/catalog')).to.equal('{"ok":true}');
     expect(fetchImpl.callCount).to.equal(3);
   });
@@ -128,15 +165,18 @@ describe('unused playground coordinator', () => {
     fetchImpl.onCall(0).resolves(new Response('unavailable', { status: 503 }));
     fetchImpl.onCall(1).resolves(new Response('invalid json'));
     fetchImpl.onCall(2).resolves(new Response('{"ready":true}'));
+    const failures = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      let failure;
       try {
         await coordinator.json('/catalog');
       } catch (error) {
-        failure = error;
+        failures.push(error);
       }
-      expect(failure).to.be.instanceOf(Error);
     }
+    // The message has to name the URL and status: it is the only description of the
+    // failure that reaches the block's preview-error alert.
+    expect(failures[0].message).to.equal('Failed to fetch /catalog: 503');
+    expect(failures[1]).to.be.instanceOf(Error);
     expect(await coordinator.json('/catalog')).to.deep.equal({ ready: true });
   });
 

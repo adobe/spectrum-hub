@@ -1,6 +1,14 @@
 .playground {
   --playground-iframe-min-block-size: 300px;
   --playground-controls-min-inline-size: 300px;
+
+  /* Floor heights for the two parts that exist only once the workbook, catalog and
+     markup resolve. Without them the block occupies almost nothing until its
+     JavaScript runs, and filling it shifts every section below it — measured as the
+     whole of this block's CLS. These reserve the shortest real block, so no component
+     gains dead space; a taller one still grows, by less than it otherwise would. */
+  --playground-controls-min-block-size: 88px;
+  --playground-disclosure-min-block-size: 159px;
   --playground-border-color: var(--s2-gray-300);
   --playground-border-radius: 32px;
   --playground-inner-radius: calc(var(--playground-border-radius) - 1px);
@@ -11,6 +19,23 @@
   background-color: var(--s2-gray-25);
   border-radius: var(--playground-border-radius);
   container-type: inline-size;
+
+  /* Stacked layout: the controls sit below the preview and add their own height.
+     This has to sit on the block itself, which exists in the markup before init()
+     runs — a container query cannot style its own container, so the width below
+     approximates where `@container (width >= 600px)` flips (the block runs about
+     0.83 of the viewport). Being off only trades a little dead space against a
+     little residual shift; the real layout stays container-driven. */
+  min-block-size: calc(
+    var(--playground-iframe-min-block-size) + var(--playground-controls-min-block-size) +
+    var(--playground-disclosure-min-block-size)
+  );
+
+  @media (width >= 720px) {
+    min-block-size: calc(
+      var(--playground-iframe-min-block-size) + var(--playground-disclosure-min-block-size)
+    );
+  }
 
   /* light-scheme gets a shadow, dark-scheme doesn't */
   .light-scheme & {
@@ -28,6 +53,27 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2-spacing-400);
+
+  &.playground-layout-pending {
+    position: relative;
+
+    iframe {
+      visibility: hidden;
+    }
+  }
+
+  .playground-preview-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: var(--s2-spacing-400);
+    text-align: center;
+    font-size: var(--s2-component-s-regular-font-size);
+    line-height: 1.6;
+    color: var(--s2-gray-800);
+  }
 }
 
 .playground-preview {
@@ -47,6 +93,18 @@
     min-block-size: var(--playground-iframe-min-block-size);
     display: block;
     border-radius: var(--s2-corner-radius-300);
+  }
+
+  /* The block's only visible failure UI: the iframe is removed on a preview
+     error and this replaces it, centred by the preview box's own flex rules.
+     `ch` sets the measure from the text itself, which no spacing token does. */
+  .playground-preview-error {
+    margin: 0;
+    max-inline-size: 40ch;
+    text-align: center;
+    font-size: var(--s2-component-s-regular-font-size);
+    line-height: 1.6;
+    color: var(--s2-red-1100);
   }
 }
 
@@ -163,7 +221,12 @@
       mask-image: url('/img/icons/s2-icon-checkmarkcircle-20-n.svg');
     }
 
-    &:hover {
+    &:disabled {
+      cursor: default;
+      color: var(--s2-gray-400);
+    }
+
+    &:hover:not(:disabled) {
       background-color: var(--s2-gray-50);
     }
 
