@@ -297,9 +297,15 @@ The additive tree builder preserves PascalCase, nested update targets,
 ancestors/siblings, mixed native/text children, and authored composite children
 when no content override is supplied. Explicit label/children controls replace
 target content; toggling an icon alone retains its authored children.
-The parent reads initial control defaults from that same nested target. Copied
-RSP snippets retain its required parents and siblings while applying controls
+The parent reads initial control defaults from that same nested target using
+the adapter's typed attribute decoder, including quoted `"{true}"` and `"{false}"`.
+Copied RSP snippets retain its required parents and siblings while applying controls
 to the selected component.
+Explicit control values override authored attributes in copied code. Turning a
+boolean off removes the SWC attribute but emits an explicit RSP `prop={false}`,
+so omission cannot restore a component's true default. Clearing a control or
+selecting an unset option removes its authored attribute; an undefined value
+leaves it unchanged. Freeform `"yes"` and `"no"` remain strings.
 Quoted numeric, boolean, and JSON expressions become typed props. Unset
 sentinels are omitted, and icon/label aliases are resolved before initial render.
 The adapter unmounts React and releases styles, the import map, sizing hooks,

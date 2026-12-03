@@ -7,6 +7,7 @@ import init, {
   parseDefault,
   buildSwcSnippet,
   buildRspSnippet,
+  buildPlaygroundModel,
   debounce,
   resolveComponentMeta,
 } from '../../blocks/playground/playground.js';
@@ -231,6 +232,46 @@ describe('buildSwcSnippet', () => {
     const snippet = buildSwcSnippet('swc-action-button', props);
     expect(snippet.includes('disabled')).to.be.false;
     expect(snippet.includes('variant="primary"')).to.be.true;
+  });
+
+  it('removes an authored boolean attribute when its control turns off', () => {
+    const markup = '<swc-button disabled variant="primary">Save</swc-button>';
+    for (const value of ['no', false]) {
+      const snippet = buildSwcSnippet('swc-button', {
+        isDisabled: { attribute: 'disabled', value },
+      }, markup);
+      expect(snippet).not.to.include('disabled');
+      expect(snippet).to.include('variant="primary"');
+      expect(snippet).to.include('Save');
+    }
+    expect(buildSwcSnippet('swc-button', {
+      isDisabled: { attribute: 'disabled', value: 'yes' },
+    }, markup)).to.include('  disabled');
+  });
+
+  it('keeps an authored attribute when its control has no value to contribute', () => {
+    const snippet = buildSwcSnippet('swc-button', {
+      isDisabled: { attribute: 'disabled', value: undefined },
+    }, '<swc-button disabled>Save</swc-button>');
+    expect(snippet).to.include('  disabled');
+  });
+
+  it('removes an authored attribute when its control is explicitly cleared', () => {
+    for (const value of ['', NONE_OPTION]) {
+      const snippet = buildSwcSnippet('swc-button', {
+        variant: { attribute: 'variant', value },
+      }, '<swc-button variant="primary">Save</swc-button>');
+      expect(snippet).not.to.include('variant');
+    }
+  });
+
+  it('serializes freeform yes/no values as text rather than booleans', () => {
+    for (const value of ['yes', 'no']) {
+      const snippet = buildSwcSnippet('swc-textfield', {
+        placeholder: { attribute: 'placeholder', value, controlType: 'textfield' },
+      }, '<swc-textfield placeholder="Authored" />');
+      expect(snippet).to.include(`placeholder="${value}"`);
+    }
   });
 });
 
@@ -521,13 +562,45 @@ describe('buildRspSnippet', () => {
     expect(snippet).to.equal('<ActionButton\n  isDisabled\n  variant="primary">\n  Action\n</ActionButton>');
   });
 
-  it('omits a boolean-false prop entirely', () => {
+  it('serializes a boolean-false prop explicitly', () => {
     const props = {
       isQuiet: { value: 'no' },
       children: { value: 'Action' },
     };
     const snippet = buildRspSnippet('ActionButton', props);
-    expect(snippet.includes('isQuiet')).to.be.false;
+    expect(snippet).to.include('isQuiet={false}');
+  });
+
+  it('overrides an authored boolean prop with explicit false inside a composition', () => {
+    const markup = '<span role="status"><PixelLoader isPlaying="" size="{28}" /></span>';
+    for (const value of ['no', false]) {
+      const snippet = buildRspSnippet('PixelLoader', { isPlaying: { value } }, markup);
+      const root = new DOMParser().parseFromString(
+        snippet.replace('isPlaying={false}', 'isPlaying="{false}"')
+          .replace('size={28}', 'size="{28}"'),
+        'application/xml',
+      ).documentElement;
+      expect(root.tagName).to.equal('span');
+      expect(root.getAttribute('role')).to.equal('status');
+      expect(root.firstElementChild.getAttribute('isPlaying')).to.equal('{false}');
+      expect(root.firstElementChild.getAttribute('size')).to.equal('{28}');
+    }
+    expect(buildRspSnippet('PixelLoader', { isPlaying: { value: 'yes' } }, markup))
+      .to.include('  isPlaying\n');
+  });
+
+  it('serializes freeform yes/no RSP props as text', () => {
+    for (const value of ['yes', 'no']) {
+      expect(buildRspSnippet('TextField', {
+        placeholder: { value, controlType: 'textfield' },
+      }, '<TextField placeholder="Authored" />')).to.include(`placeholder="${value}"`);
+    }
+  });
+
+  it('removes an authored RSP prop when its control selects an unset option', () => {
+    expect(buildRspSnippet('ActionButton', {
+      staticColor: { value: NONE_OPTION },
+    }, '<ActionButton staticColor="white">Save</ActionButton>')).not.to.include('staticColor');
   });
 
   it('uses the property name as-authored, not a translated attribute', () => {
@@ -545,6 +618,50 @@ describe('buildRspSnippet', () => {
     const snippet = buildRspSnippet('Badge', {});
     expect(snippet.startsWith('<Badge')).to.be.true;
     expect(snippet.endsWith('</Badge>')).to.be.true;
+  });
+});
+
+describe('buildPlaygroundModel — typed nested RSP defaults', () => {
+  let propRows;
+  let snippetMarkup;
+
+  before(async () => {
+    [propRows, snippetMarkup] = await Promise.all([
+      fetch('/deps/rsp/data/PixelLoader.json').then((response) => response.json())
+        .then((catalog) => catalog.props),
+      fetch('/deps/rsp/playground/snippets/pixel-loader.jsx').then((response) => response.text()),
+    ]);
+  });
+
+  [false, true].forEach((value) => {
+    it(`seeds the switch and preview model with authored ${value}`, () => {
+      const model = buildPlaygroundModel({
+        component: 'pixel-loader',
+        implementation: 'rsp',
+        componentMeta: { componentTitle: 'PixelLoader', propsTitle: 'PixelLoader' },
+        componentsSheet: [{ component: 'pixel-loader', properties: 'isPlaying' }],
+        controlsSheet: [{ property: 'isPlaying', control: 'switch' }],
+        propRows,
+        snippetMarkup: snippetMarkup.replace('isPlaying="{false}"', `isPlaying="{${value}}"`),
+      });
+      expect(model.descriptors).to.have.length(1);
+      expect(model.descriptors[0].defaultValue).to.equal(value ? 'yes' : 'no');
+      expect(model.values).to.deep.equal({ isPlaying: value });
+    });
+  });
+
+  it('keeps non-scalar authored expressions as text in freeform control values', () => {
+    const expression = '{{"width":240}}';
+    const model = buildPlaygroundModel({
+      component: 'text-field',
+      implementation: 'rsp',
+      componentMeta: { componentTitle: 'TextField', propsTitle: 'TextField' },
+      componentsSheet: [{ component: 'text-field', properties: 'styles' }],
+      controlsSheet: [{ property: 'styles', control: 'textfield' }],
+      propRows: [{ property: 'styles', kind: 'unknown', values: [], type: 'StylesProp' }],
+      snippetMarkup: `<TextField styles='${expression}' />`,
+    });
+    expect(model.values).to.deep.equal({ styles: expression });
   });
 });
 
@@ -1689,7 +1806,7 @@ describe('playground block — init()', () => {
     expect(sw.textContent.trim()).to.equal('isDisabled');
   });
 
-  it('updates the code disclosure when a switch is toggled', async () => {
+  it('updates authored boolean markup in the disclosure when a switch is toggled off and on', async () => {
     stubPlaygroundFetch(sandbox, {
       components: [{ Component: 'Button', Properties: 'isDisabled' }],
       controls: [{ Property: 'isDisabled', control: 'switch' }],
@@ -1697,6 +1814,7 @@ describe('playground block — init()', () => {
         property: 'disabled', attribute: 'disabled', type: 'boolean', kind: 'boolean', values: [], default: 'false',
       }],
       rsp: { props: [] },
+      markup: '<swc-button disabled>Save</swc-button>',
     });
     await init(el);
     const sw = el.querySelector('.playground-control se-switch');
@@ -1707,8 +1825,18 @@ describe('playground block — init()', () => {
     native.checked = true;
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
-    expect(pre.textContent).to.not.equal(before);
-    expect(pre.textContent.includes('disabled')).to.be.true;
+    expect(pre.textContent).to.include('  disabled');
+    const disabledSnippet = pre.textContent;
+    native.checked = false;
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitPastDisclosureDebounce();
+    expect(pre.textContent).to.not.equal(disabledSnippet);
+    expect(pre.textContent).not.to.include('disabled');
+    expect(pre.textContent).to.equal(before);
+    native.checked = true;
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitPastDisclosureDebounce();
+    expect(pre.textContent).to.equal(disabledSnippet);
   });
 
   // "icon" has no real prop for resolvePickerOptions to introspect (no "icon"
@@ -1958,6 +2086,19 @@ describe('playground block — a route whose props live on its trigger', () => {
     expect(snippet.includes('<Tooltip placement')).to.be.false;
     // The route's own element is still the wrapped child.
     expect(snippet.includes('<Tooltip>')).to.be.true;
+  });
+
+  it('serializes controlled false on the trigger without retaining the authored target prop', () => {
+    const snippet = buildRspSnippet(
+      'Tooltip',
+      { isDisabled: { value: 'no' } },
+      '<Tooltip isDisabled="">Helpful tip</Tooltip>',
+      false,
+      'tooltip',
+    );
+    expect(snippet).to.include('<TooltipTrigger\n  isDisabled={false}>');
+    expect(snippet).to.include('<Tooltip>Helpful tip</Tooltip>');
+    expect(snippet.match(/isDisabled/g)).to.have.length(1);
   });
 
   it('leaves a self-owned overlay route applying props to its own element', () => {
@@ -2220,6 +2361,42 @@ describe('playground block — a snippet fragment seeds its text controls', () =
     }, { implementation: 'rsp', component: 'progress-circle' });
 
     expect(el.querySelector('.playground-control se-select').value).to.equal('yes');
+  });
+
+  it('keeps explicit RSP false aligned across the control, preview updates, and disclosure', async () => {
+    const el = await renderWith({
+      components: [{ Component: 'progress-circle', Properties: 'isIndeterminate' }],
+      controls: [{ Property: 'isIndeterminate', control: 'picker' }],
+      rsp: {
+        props: [{
+          property: 'isIndeterminate', type: 'boolean', kind: 'boolean', values: [],
+        }],
+      },
+      markup: '<ProgressCircle aria-label="Loading" isIndeterminate="{false}" />',
+    }, { implementation: 'rsp', component: 'progress-circle' });
+    const select = el.querySelector('.playground-control se-select');
+    const pre = el.querySelector('pre');
+    const preview = await connectSwcPreview(el.querySelector('iframe'), sandbox);
+    try {
+      expect(select.value).to.equal('no');
+      expect(preview.initial.model.values).to.deep.equal({ isIndeterminate: false });
+      expect(pre.textContent).to.include('isIndeterminate={false}');
+      await select.updateComplete;
+      const native = select.shadowRoot.querySelector('select');
+      for (const value of ['yes', 'no']) {
+        const update = preview.next('prop-update');
+        native.value = value;
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(await update).to.include({ property: 'isIndeterminate', value: value === 'yes' });
+        await waitPastDisclosureDebounce();
+        expect(pre.textContent).to.include(
+          value === 'yes' ? '  isIndeterminate\n' : '  isIndeterminate={false}\n',
+        );
+        expect(pre.textContent).to.include('aria-label="Loading"');
+      }
+    } finally {
+      preview.close();
+    }
   });
 });
 

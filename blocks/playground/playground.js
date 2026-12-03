@@ -16,11 +16,10 @@ import { STATEFUL_COMPONENTS } from '../../deps/shared/playground/stateful-compo
 import { OVERLAY_TRIGGERS, overlayShape, propsOwner } from '../../deps/rsp/playground/overlay-triggers.js';
 import {
   collectFragmentTagNames,
-  parseRspAttributeValue,
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
 import { buildRspRuntime } from '../../deps/rsp/playground/build-preview-runtime.js';
-import { findPreviewTarget } from '../../deps/rsp/playground/build-preview-element.js';
+import { findPreviewTarget, parsePreviewAttributeValue } from '../../deps/rsp/playground/build-preview-element.js';
 import '../../deps/se/se.js';
 import { createPlaygroundCoordinator } from './playground-coordinator.js';
 
@@ -188,7 +187,11 @@ function snippetDefault(property, attribute, fragmentRoot, parseValue = (value) 
   if (!fragmentRoot) { return undefined; }
   // `attribute` is the SWC name for this prop; RSP has none and uses the prop as-authored.
   const authored = fragmentRoot.getAttribute(attribute ?? property);
-  if (authored !== null) { return parseValue(authored); }
+  if (authored !== null) {
+    const parsed = parseValue(authored);
+    // The coordinator accepts scalar control values, not parsed objects or arrays.
+    return typeof parsed === 'object' ? authored : parsed;
+  }
   // Flat text only: a fragment with element children is a composite whose text belongs to
   // its subcomponents, the same distinction applySnippetChildren makes above.
   if (!TEXT_KEYS.has(property) || fragmentRoot.children.length) { return undefined; }
@@ -206,7 +209,7 @@ function buildSnippetElement(
   hasRealLabelTarget,
   resolveAttribute,
   attributeTarget = el,
-  formatAttributeValue = (value) => value,
+  formatAttributeValue = (value) => (value === false ? null : value),
 ) {
   if (fragmentRoot) {
     [...fragmentRoot.attributes].forEach((attr) => el.setAttribute(attr.name, attr.value));
@@ -215,15 +218,24 @@ function buildSnippetElement(
     const { value } = entry;
     const isRealLabelProp = prop === 'label' && hasRealLabelTarget;
     const attribute = resolveAttribute(prop, entry);
+    if ((TEXT_KEYS.has(prop) && !isRealLabelProp) || attribute === null || value === undefined) {
+      return;
+    }
+    if (attributeTarget !== el) { el.removeAttribute(attribute); }
     // An unset sentinel ("None"/"default") is the control's label for an absent prop,
     // never real markup — the same reason the apply path removes it rather than
     // reflecting it. Compared via isUnsetOption so a new sentinel can't slip through.
-    const isUnset = value === undefined || value === '' || value === 'no' || isUnsetOption(value);
-    if ((TEXT_KEYS.has(prop) && !isRealLabelProp) || attribute === null || isUnset) { return; }
-    attributeTarget.setAttribute(
-      attribute,
-      value === 'yes' ? '' : formatAttributeValue(value),
-    );
+    if (value === '' || isUnsetOption(value)) {
+      attributeTarget.removeAttribute(attribute);
+      return;
+    }
+    const typedValue = FREEFORM_CONTROLS.has(entry.controlType) ? value : yesNoToBoolean(value);
+    const formattedValue = typedValue === true ? '' : formatAttributeValue(typedValue);
+    if (formattedValue === null) {
+      attributeTarget.removeAttribute(attribute);
+    } else {
+      attributeTarget.setAttribute(attribute, formattedValue);
+    }
   });
 
   applySnippetChildren(el, currentProps, fragmentRoot, hasRealLabelTarget);
@@ -285,7 +297,7 @@ export function buildRspSnippet(
     hasRealLabelProp,
     (prop) => prop,
     trigger && propsOwner(routeName) ? trigger : el,
-    (value) => (typeof value === 'number' ? `{${value}}` : value),
+    (value) => (typeof value === 'number' || typeof value === 'boolean' ? `{${value}}` : value),
   );
 
   const withImports = (snippet) => {
@@ -561,7 +573,7 @@ function buildControlDescriptors(
         property,
         descriptor.attribute,
         fragmentRoot,
-        implementation === 'rsp' ? parseRspAttributeValue : undefined,
+        implementation === 'rsp' ? parsePreviewAttributeValue : undefined,
       )
       ?? parseDefault(findProp(property, propRows)?.default)
       ?? descriptor.options[0];
