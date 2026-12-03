@@ -19,17 +19,49 @@ import { capitalize } from '../../deps/rsp/playground/pascal-case.js';
 // here — text-keys.js is the shared definition, this is just the local name.
 export { TEXT_KEYS };
 
+// TODO(phase 8): Remove this compatibility cache and its exports only after the
+// cache, open-tab, and rollback gates pass. Cached legacy parents still import it.
+const legacyFetchCache = new Map();
+
+export function cachedFetch(url, run) {
+  if (!legacyFetchCache.has(url)) {
+    legacyFetchCache.set(url, run().catch((err) => {
+      legacyFetchCache.delete(url);
+      throw err;
+    }));
+  }
+  return legacyFetchCache.get(url);
+}
+
+export function clearFetchCache() {
+  legacyFetchCache.clear();
+}
+
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
 //
-// `resources` is the page's playground coordinator, which owns the shared
-// representation-aware fetch cache: a page commonly renders more than one
-// playground block, and every one of them needs this same workbook, so reads are
-// shared by URL there instead of each block re-issuing its own fetch.
+// Fresh parents pass the page coordinator for shared representation-aware reads.
+// Cached legacy parents omit it and retain their original normalized-sheet cache.
 function fetchSheet(url, sheet, resources) {
-  return resources.json(`${url}?sheet=${sheet}`).then(({ data }) => data.map((row) => Object.fromEntries(
-    Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
-  )));
+  const sheetUrl = `${url}?sheet=${sheet}`;
+  const readSheet = async () => {
+    let workbook;
+    if (resources) {
+      workbook = await resources.json(sheetUrl);
+    } else {
+      // TODO(phase 8): Remove this one-argument compatibility path only after the
+      // cache, open-tab, and rollback gates pass.
+      const response = await fetch(sheetUrl);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${response.status}`);
+      }
+      workbook = await response.json();
+    }
+    return workbook.data.map((row) => Object.fromEntries(
+      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+    ));
+  };
+  return resources ? readSheet() : cachedFetch(sheetUrl, readSheet);
 }
 
 // Fetches both playground tabs (components + controls) from the workbook.

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { NONE_OPTION } from '../../../deps/shared/playground/unset-control-options.js';
@@ -442,6 +442,30 @@ test('removed SWC blocks do not remount after pending input requests resolve', a
   await page.waitForLoadState('networkidle');
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(adapters).toEqual([]);
+});
+
+test('cached legacy parent works with fresh helpers', async ({ page }) => {
+  // Frozen from 35ff280b5bcb9339ce65d8978b4145b5b88a6b8b so shallow CI checkouts
+  // exercise the real old parent without requiring historical Git objects.
+  const legacyParent = readFileSync(new URL('../fixtures/playground-legacy-parent.js.txt', import.meta.url), 'utf8');
+  await page.route('**/blocks/playground/playground.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: legacyParent,
+  }));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto(`${FIXTURE}?playgrounds=swc-button`);
+
+  expect(errors).toEqual([]);
+  const block = page.locator('#swc-button');
+  await expect(block.locator('iframe'))
+    .toHaveAttribute('src', /\/deps\/swc\/playground\/index.html\?component=button&implementation=swc/);
+  const button = block.frameLocator('iframe').locator('swc-button');
+  await expect(button).toHaveText('Button');
+  await block.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(button).toHaveAttribute('disabled', '');
+  await expect(block.locator('pre')).toContainText('disabled');
 });
 
 test('cached SWC parent routing still initializes the real legacy frame', async ({ page }) => {

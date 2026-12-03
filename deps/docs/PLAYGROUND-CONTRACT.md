@@ -91,6 +91,12 @@ Fresh SWC parents choose the new URL locally, so cached legacy parents importing
 a fresh registry still receive their expected protocol. Keep legacy URLs and
 exports until phase 8's cache, open-tab, and rollback gates pass.
 
+`playground-data.js` retains the legacy `cachedFetch()` and `clearFetchCache()`
+exports and the one-argument `fetchPlaygroundSheets(url)` call for cached parents.
+That path shares normalized sheets and evicts failed reads so callers can retry.
+Fresh parents pass the coordinator as the second argument and bypass the legacy
+cache. Phase-8 TODOs mark the compatibility cache and direct-fetch path for removal.
+
 ### Coordinator ownership
 
 [`createPlaygroundCoordinator()`](../../blocks/playground/playground-coordinator.js)
