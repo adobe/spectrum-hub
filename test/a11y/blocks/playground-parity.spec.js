@@ -332,12 +332,15 @@ test('SWC shell starts while inputs load and receives early freeform updates', a
     await expect(page.locator('#swc-button iframe')).toHaveAttribute('src', /preview\/index.html/);
     await expect(page.locator('#swc-button').frameLocator('iframe').getByRole('status'))
       .toHaveText('Loading component preview...');
+    await expect(page.locator('#swc-button').getByRole('button', { name: 'Copy code' }))
+      .toBeDisabled();
   } finally {
     gate.resolve();
   }
   const block = page.locator('#swc-button');
   const button = block.frameLocator('iframe').locator('swc-button');
   await expect(button).toHaveText('yes');
+  await expect(block.getByRole('button', { name: 'Copy code' })).toBeEnabled();
   await block.getByRole('textbox', { name: 'label' }).fill('no');
   await expect(button).toHaveText('no');
 });
@@ -393,8 +396,22 @@ test('SWC parent reports frame failure visibly and keeps controls and copied cod
   const block = page.locator('#swc-button');
   await expect(block.getByRole('alert')).toBeVisible();
   await expect(block.getByRole('alert')).toContainText('Preview unavailable');
+  await expect(block.getByRole('button', { name: 'Copy code' })).toBeEnabled();
   await block.getByRole('switch', { name: 'isDisabled' }).click();
   await expect(block.locator('pre')).toContainText('disabled');
+});
+
+test('Copy code stays disabled when workbook loading fails', async ({ page }) => {
+  await page.route('**/playground-data.json?sheet=components', (route) => route.fulfill({
+    status: 503,
+    body: 'Unavailable',
+  }));
+  await page.goto(`${FIXTURE}?playgrounds=swc-button`);
+  const block = page.locator('#swc-button');
+
+  await expect(block.getByRole('alert')).toBeVisible();
+  await expect(block.locator('pre')).toBeEmpty();
+  await expect(block.getByRole('button', { name: 'Copy code' })).toBeDisabled();
 });
 
 test('SWC controls changed before component definition preserve booleans and literal text', async ({ page }) => {

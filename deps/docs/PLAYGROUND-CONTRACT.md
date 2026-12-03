@@ -86,6 +86,9 @@ round trip or arbitrary adapter URL is involved. Parent errors include the
 failure phase, remove the failed iframe, and preserve available controls and
 copied code.
 
+Copy code stays disabled until the initial snippet is populated. Input failures
+leave it disabled; preview-only failures still allow copying available code.
+
 The implementation registry's legacy `shell` fields remain unchanged.
 Fresh SWC parents choose the new URL locally, so cached legacy parents importing
 a fresh registry still receive their expected protocol. Keep legacy URLs and
@@ -95,7 +98,9 @@ exports until phase 8's cache, open-tab, and rollback gates pass.
 exports and the one-argument `fetchPlaygroundSheets(url)` call for cached parents.
 That path shares normalized sheets and evicts failed reads so callers can retry.
 Fresh parents pass the coordinator as the second argument and bypass the legacy
-cache. Phase-8 TODOs mark the compatibility cache and direct-fetch path for removal.
+cache. They share normalized rows for each cached worksheet response; fresh
+responses are normalized separately without retaining discarded responses.
+Phase-8 TODOs mark the compatibility cache and direct-fetch path for removal.
 
 ### Coordinator ownership
 

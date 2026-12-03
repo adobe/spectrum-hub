@@ -785,6 +785,8 @@ export default async function init(el) {
   // land and filled in afterwards.
   const pre = document.createElement('pre');
   const disclosure = buildCodeDisclosure(pre);
+  const copyButton = disclosure.querySelector('.playground-copy');
+  copyButton.disabled = true;
   const previewStatus = document.createElement('div');
   previewStatus.className = 'playground-preview-status visually-hidden';
   previewStatus.setAttribute('role', 'status');
@@ -873,6 +875,7 @@ export default async function init(el) {
   }
 
   updateDisclosure(pre, buildSnippet, previewName, currentProps);
+  copyButton.disabled = false;
 
   // The live preview (postPropUpdate) stays synchronous for instant visual
   // feedback; only the code-snippet rebuild — a full re-clone + re-serialize

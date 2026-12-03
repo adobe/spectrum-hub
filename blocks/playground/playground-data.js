@@ -37,6 +37,9 @@ export function clearFetchCache() {
   legacyFetchCache.clear();
 }
 
+// Reuse normalized rows without retaining discarded worksheet responses.
+const normalizedSheets = new WeakMap();
+
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
 //
@@ -57,9 +60,12 @@ function fetchSheet(url, sheet, resources) {
       }
       workbook = await response.json();
     }
-    return workbook.data.map((row) => Object.fromEntries(
-      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
-    ));
+    if (!normalizedSheets.has(workbook)) {
+      normalizedSheets.set(workbook, workbook.data.map((row) => Object.fromEntries(
+        Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+      )));
+    }
+    return normalizedSheets.get(workbook);
   };
   return resources ? readSheet() : cachedFetch(sheetUrl, readSheet);
 }

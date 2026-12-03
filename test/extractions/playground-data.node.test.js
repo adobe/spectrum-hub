@@ -187,6 +187,52 @@ describe('fetchPlaygroundSheets', () => {
     assert.deepEqual(map.get('variant'), { control: 'picker', options: [] });
   });
 
+  it('normalizes each cached worksheet once across concurrent and later callers', async () => {
+    let componentReads = 0;
+    let controlReads = 0;
+    const sheets = {
+      components: {
+        data: [{ get Component() { componentReads += 1; return 'Button'; } }],
+      },
+      controls: {
+        data: [{ get Property() { controlReads += 1; return 'variant'; } }],
+      },
+    };
+    const resources = {
+      json: async (url) => sheets[new URL(url).searchParams.get('sheet')],
+    };
+
+    const [first, second] = await Promise.all([
+      fetchPlaygroundSheets(SHEET_URL, resources),
+      fetchPlaygroundSheets(SHEET_URL, resources),
+    ]);
+    const later = await fetchPlaygroundSheets(SHEET_URL, resources);
+
+    assert.equal(componentReads, 1);
+    assert.equal(controlReads, 1);
+    assert.deepEqual(first.componentsSheet, [{ component: 'Button' }]);
+    assert.deepEqual(first.controlsSheet, [{ property: 'variant' }]);
+    assert.equal(first.componentsSheet, second.componentsSheet);
+    assert.equal(first.controlsSheet, later.controlsSheet);
+  });
+
+  it('normalizes fresh worksheet responses without reprocessing unchanged responses', async () => {
+    let components = { data: [{ Component: 'Button' }] };
+    const controls = { data: RAW_CONTROLS };
+    const resources = {
+      json: async (url) => (new URL(url).searchParams.get('sheet') === 'components'
+        ? components : controls),
+    };
+    const first = await fetchPlaygroundSheets(SHEET_URL, resources);
+    components = { data: [{ Component: 'Link' }] };
+
+    const second = await fetchPlaygroundSheets(SHEET_URL, resources);
+
+    assert.deepEqual(first.componentsSheet, [{ component: 'Button' }]);
+    assert.deepEqual(second.componentsSheet, [{ component: 'Link' }]);
+    assert.equal(first.controlsSheet, second.controlsSheet);
+  });
+
   it('surfaces a failed workbook read instead of resolving with partial sheets', async () => {
     const resources = { json: async () => { throw new Error('Failed to fetch /playground.json: 404'); } };
 

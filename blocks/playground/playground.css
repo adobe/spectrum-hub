@@ -200,7 +200,12 @@
       mask-image: url('/img/icons/s2-icon-checkmarkcircle-20-n.svg');
     }
 
-    &:hover {
+    &:disabled {
+      cursor: default;
+      color: var(--s2-gray-400);
+    }
+
+    &:hover:not(:disabled) {
       background-color: var(--s2-gray-50);
     }
 
