@@ -342,6 +342,51 @@ test('SWC shell starts while inputs load and receives early freeform updates', a
   await expect(button).toHaveText('no');
 });
 
+// The shell is appended before the workbook, catalog and markup resolve so the frame
+// starts loading early. That head start must not be paid for with a layout shift: the
+// preview has to occupy its final box from the first paint, not resize once the
+// controls column and code disclosure arrive.
+test('the early SWC preview keeps its box when the controls and code land', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {
+    await gate.promise;
+    await route.fulfill({ contentType: 'text/plain', body: '<swc-button>Save</swc-button>' });
+  });
+  const block = page.locator('#swc-button');
+  let early;
+  try {
+    await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
+    await expect(block.locator('iframe')).toBeVisible();
+    early = await block.locator('iframe').boundingBox();
+  } finally {
+    gate.resolve();
+  }
+  await expect(block.locator('.playground-control').first()).toBeVisible();
+  const settled = await block.locator('iframe').boundingBox();
+  expect(settled.width).toBe(early.width);
+  expect(settled.x).toBe(early.x);
+  expect(settled.y).toBe(early.y);
+});
+
+// The block reserves its floor height in CSS because it exists in the markup before
+// init() runs. Without that reservation, filling it shifted every section below:
+// 0.17 on this fixture before the reservation, and 0.23 once the shared shell began
+// claiming its space in two stages instead of one.
+test('rendering the playgrounds shifts nothing below them', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__cls = 0;
+    new PerformanceObserver((list) => {
+      list.getEntries().filter(({ hadRecentInput }) => !hadRecentInput)
+        .forEach(({ value }) => { window.__cls += value; });
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto(FIXTURE, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.playground-layout')).toHaveCount(10);
+  await expect(page.locator('#swc-button .playground-control').first()).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => window.__cls), { timeout: 5000 })
+    .toBeLessThan(0.01);
+});
+
 test('SWC parent reports frame failure visibly and keeps controls and copied code usable', async ({ page }) => {
   await page.route('https://esm.sh/@adobe/spectrum-wc@**', (route) => route.abort());
   await page.goto(`${FIXTURE}?playgrounds=swc-button`);

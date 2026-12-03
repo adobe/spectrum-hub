@@ -781,9 +781,19 @@ export default async function init(el) {
   const layout = document.createElement('div');
   layout.classList.add('playground-layout');
   layout.append(previewArea);
+  // Neither depends on the resolved model, so both can be built before the inputs
+  // land and filled in afterwards.
+  const pre = document.createElement('pre');
+  const disclosure = buildCodeDisclosure(pre);
+  const previewStatus = document.createElement('div');
+  previewStatus.className = 'playground-preview-status visually-hidden';
+  previewStatus.setAttribute('role', 'status');
+  previewStatus.setAttribute('aria-live', 'polite');
+  previewStatus.setAttribute('aria-atomic', 'true');
   let iframe;
   let postPropUpdate;
   let unregister;
+  let controlsTrack;
   if (coordinator) {
     nextFrameId += 1;
     const frameId = `playground-${nextFrameId}`;
@@ -814,7 +824,16 @@ export default async function init(el) {
       });
     };
     previewArea.append(iframe, errorStatus);
-    el.replaceChildren(layout);
+    // The frame starts loading before the inputs resolve, so the rest of the block
+    // has to claim its space now. An empty track holds the controls column's
+    // `flex: 0 0 300px` open, which is what keeps the preview at its final width
+    // instead of painting full-bleed and narrowing when the controls arrive. No
+    // role or label here: the real panel carries those, and an empty labelled
+    // group would announce a region with nothing in it.
+    controlsTrack = document.createElement('div');
+    controlsTrack.className = 'playground-controls';
+    layout.append(controlsTrack);
+    el.replaceChildren(layout, disclosure, previewStatus);
   }
   let model;
   let createStateUpdater;
@@ -853,14 +872,7 @@ export default async function init(el) {
     previewArea.appendChild(iframe);
   }
 
-  const pre = document.createElement('pre');
   updateDisclosure(pre, buildSnippet, previewName, currentProps);
-
-  const previewStatus = document.createElement('div');
-  previewStatus.className = 'playground-preview-status visually-hidden';
-  previewStatus.setAttribute('role', 'status');
-  previewStatus.setAttribute('aria-live', 'polite');
-  previewStatus.setAttribute('aria-atomic', 'true');
 
   // The live preview (postPropUpdate) stays synchronous for instant visual
   // feedback; only the code-snippet rebuild — a full re-clone + re-serialize
@@ -889,13 +901,15 @@ export default async function init(el) {
     },
   );
 
-  const disclosure = buildCodeDisclosure(pre);
-
   // With no controls the preview is the only flex child and fills the row.
-  if (controlsPanel) { layout.append(controlsPanel); }
   if (coordinator) {
-    el.append(disclosure, previewStatus);
+    if (controlsPanel) {
+      controlsTrack.replaceWith(controlsPanel);
+    } else {
+      controlsTrack.remove();
+    }
   } else {
+    if (controlsPanel) { layout.append(controlsPanel); }
     el.replaceChildren(layout, disclosure, previewStatus);
   }
 }
