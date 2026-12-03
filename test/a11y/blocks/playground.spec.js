@@ -47,7 +47,7 @@ test('playground loading status has sufficient contrast in dark mode', async ({ 
   try {
     await page.emulateMedia({ colorScheme: 'dark' });
     await gotoBlock(page, { ...block, readySelector: '.playground-layout' });
-    await expect(page.frameLocator('iframe').getByRole('status'))
+    await expect(page.locator('.playground-layout').getByRole('status'))
       .toHaveText('Loading component preview...');
     const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
     expect(results.violations, formatViolations(results.violations)).toHaveLength(0);

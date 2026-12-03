@@ -796,10 +796,16 @@ export default async function init(el) {
   let postPropUpdate;
   let unregister;
   let controlsTrack;
+  let loadingStatus;
   if (coordinator) {
     nextFrameId += 1;
     const frameId = `playground-${nextFrameId}`;
     iframe = createPreviewIframe(null, `${componentTitle} component preview`);
+    layout.classList.add('playground-layout-pending');
+    loadingStatus = document.createElement('p');
+    loadingStatus.className = 'playground-preview-loading';
+    loadingStatus.setAttribute('role', 'status');
+    loadingStatus.textContent = 'Loading component preview...';
     const errorStatus = document.createElement('p');
     errorStatus.className = 'playground-preview-error';
     errorStatus.setAttribute('role', 'alert');
@@ -809,6 +815,7 @@ export default async function init(el) {
       initPromise: inputsPromise.then(([model]) => ({ model })),
       onError(error) {
         config.log('playground: preview failed', error);
+        loadingStatus.remove();
         // Unhide before writing: a `hidden` element is outside the accessibility
         // tree, so text written into it first is not a live-region change.
         errorStatus.hidden = false;
@@ -826,15 +833,12 @@ export default async function init(el) {
       });
     };
     previewArea.append(iframe, errorStatus);
-    // The frame starts loading before the inputs resolve, so the rest of the block
-    // has to claim its space now. An empty track holds the controls column's
-    // `flex: 0 0 300px` open, which is what keeps the preview at its final width
-    // instead of painting full-bleed and narrowing when the controls arrive. No
-    // role or label here: the real panel carries those, and an empty labelled
-    // group would announce a region with nothing in it.
+    // Reserve the controls column until the model tells us whether it exists.
+    // The hidden frame keeps loading without painting an intermediate width.
+    // Only the real controls panel gets a role and accessible name.
     controlsTrack = document.createElement('div');
     controlsTrack.className = 'playground-controls';
-    layout.append(controlsTrack);
+    layout.append(controlsTrack, loadingStatus);
     el.replaceChildren(layout, disclosure, previewStatus);
   }
   let model;
@@ -911,6 +915,8 @@ export default async function init(el) {
     } else {
       controlsTrack.remove();
     }
+    layout.classList.remove('playground-layout-pending');
+    loadingStatus.remove();
   } else {
     if (controlsPanel) { layout.append(controlsPanel); }
     el.replaceChildren(layout, disclosure, previewStatus);

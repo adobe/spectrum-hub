@@ -80,7 +80,10 @@ Freeform `"yes"`/`"no"` remains text; other boolean controls send booleans.
 Absent values are omitted rather than sent as `undefined`.
 
 Only SWC registers a disconnected iframe, assigns its frame-identified shell
-URL, and attaches it before awaiting inputs. Initialization sends the prepared
+URL, and attaches it before awaiting inputs. A visible loading status spans the
+reserved layout while the iframe loads without being shown. The parent reveals
+the iframe only after it has added or removed the controls column, so previews
+without controls first appear at full width. Initialization sends the prepared
 model once. Parent controls send typed channel updates; no markup-request
 round trip or arbitrary adapter URL is involved. Parent errors include the
 failure phase, remove the failed iframe, and preserve available controls and

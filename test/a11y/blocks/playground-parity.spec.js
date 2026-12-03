@@ -330,7 +330,10 @@ test('SWC shell starts while inputs load and receives early freeform updates', a
   try {
     await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#swc-button iframe')).toHaveAttribute('src', /preview\/index.html/);
-    await expect(page.locator('#swc-button').frameLocator('iframe').getByRole('status'))
+    await expect(page.locator('#swc-button').frameLocator('iframe').getByRole('status', { includeHidden: true }))
+      .toHaveText('Loading component preview...');
+    await expect(page.locator('#swc-button iframe')).toBeHidden();
+    await expect(page.locator('#swc-button .playground-layout').getByRole('status'))
       .toHaveText('Loading component preview...');
     await expect(page.locator('#swc-button').getByRole('button', { name: 'Copy code' }))
       .toBeDisabled();
@@ -340,15 +343,64 @@ test('SWC shell starts while inputs load and receives early freeform updates', a
   const block = page.locator('#swc-button');
   const button = block.frameLocator('iframe').locator('swc-button');
   await expect(button).toHaveText('yes');
+  await expect(block.locator('iframe')).toBeVisible();
+  await expect(block.locator('.playground-layout').getByRole('status')).toHaveCount(0);
   await expect(block.getByRole('button', { name: 'Copy code' })).toBeEnabled();
   await block.getByRole('textbox', { name: 'label' }).fill('no');
   await expect(button).toHaveText('no');
 });
 
-// The shell is appended before the workbook, catalog and markup resolve so the frame
-// starts loading early. That head start must not be paid for with a layout shift: the
-// preview has to occupy its final box from the first paint, not resize once the
-// controls column and code disclosure arrive.
+test('control-less SWC previews first appear at their final full width', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route('**/playground-data.json?sheet=components', async (route) => {
+    await gate.promise;
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [{ Component: 'Badge', Properties: '' }] }),
+    });
+  });
+  await page.addInitScript(() => {
+    window.__firstVisiblePreviewWidth = null;
+    const recordFirstVisibleWidth = () => {
+      const iframe = document.querySelector('#swc-badge iframe');
+      if (iframe && getComputedStyle(iframe).visibility === 'visible'
+        && iframe.getClientRects().length) {
+        window.__firstVisiblePreviewWidth = iframe.getBoundingClientRect().width;
+      } else {
+        requestAnimationFrame(recordFirstVisibleWidth);
+      }
+    };
+    requestAnimationFrame(recordFirstVisibleWidth);
+  });
+  const block = page.locator('#swc-badge');
+  try {
+    await page.goto(`${FIXTURE}?playgrounds=swc-badge`, { waitUntil: 'domcontentloaded' });
+    await expect(block.frameLocator('iframe').locator('#mount')).toHaveAttribute('aria-busy', 'true');
+    await expect(block.locator('iframe')).toBeHidden();
+    await expect(block.locator('.playground-layout').getByRole('status'))
+      .toHaveText('Loading component preview...');
+    expect(await page.evaluate(() => window.__firstVisiblePreviewWidth)).toBeNull();
+  } finally {
+    gate.resolve();
+  }
+  await expect(block.frameLocator('iframe').locator('swc-badge')).toHaveText('Badge');
+  await expect(block.locator('iframe')).toBeVisible();
+  await expect(block.locator('.playground-controls')).toHaveCount(0);
+  await expect(block.locator('.playground-layout').getByRole('status')).toHaveCount(0);
+  const availableWidth = await block.locator('.playground-layout').evaluate((layout) => {
+    const style = getComputedStyle(layout);
+    return layout.getBoundingClientRect().width
+      - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  const preview = await block.locator('.playground-preview').boundingBox();
+  expect(preview.width).toBeCloseTo(availableWidth, 1);
+  const settled = await block.locator('iframe').boundingBox();
+  await expect.poll(() => page.evaluate(() => window.__firstVisiblePreviewWidth))
+    .toBeCloseTo(settled.width, 1);
+});
+
+// Hidden frames still reserve space while their inputs load. When controls exist,
+// revealing the completed layout must not move or resize that reserved box.
 test('the early SWC preview keeps its box when the controls and code land', async ({ page }) => {
   const gate = Promise.withResolvers();
   await page.route('**/deps/swc/playground/snippets/button.html', async (route) => {
@@ -359,8 +411,11 @@ test('the early SWC preview keeps its box when the controls and code land', asyn
   let early;
   try {
     await page.goto(`${FIXTURE}?playgrounds=swc-button`, { waitUntil: 'domcontentloaded' });
-    await expect(block.locator('iframe')).toBeVisible();
-    early = await block.locator('iframe').boundingBox();
+    await expect(block.locator('iframe')).toBeAttached();
+    early = await block.locator('iframe').evaluate((iframe) => {
+      const { width, x, y } = iframe.getBoundingClientRect();
+      return { width, x, y };
+    });
   } finally {
     gate.resolve();
   }
@@ -396,6 +451,7 @@ test('SWC parent reports frame failure visibly and keeps controls and copied cod
   const block = page.locator('#swc-button');
   await expect(block.getByRole('alert')).toBeVisible();
   await expect(block.getByRole('alert')).toContainText('Preview unavailable');
+  await expect(block.locator('.playground-layout').getByRole('status')).toHaveCount(0);
   await expect(block.getByRole('button', { name: 'Copy code' })).toBeEnabled();
   await block.getByRole('switch', { name: 'isDisabled' }).click();
   await expect(block.locator('pre')).toContainText('disabled');
@@ -410,6 +466,7 @@ test('Copy code stays disabled when workbook loading fails', async ({ page }) =>
   const block = page.locator('#swc-button');
 
   await expect(block.getByRole('alert')).toBeVisible();
+  await expect(block.locator('.playground-layout').getByRole('status')).toHaveCount(0);
   await expect(block.locator('pre')).toBeEmpty();
   await expect(block.getByRole('button', { name: 'Copy code' })).toBeDisabled();
 });
