@@ -566,6 +566,49 @@ test('removed SWC blocks do not remount after pending input requests resolve', a
   expect(adapters).toEqual([]);
 });
 
+test('fresh parents work with the cached RSP helper', async ({ page }) => {
+  // Frozen from 89b01262a13ef73e88fc299f28931e8ec4795c4d before the decoder export existed.
+  const cachedHelper = readFileSync(new URL('../fixtures/playground-cached-rsp-helper.js.txt', import.meta.url), 'utf8');
+  await page.route('**/deps/rsp/playground/build-preview-element.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: cachedHelper,
+  }));
+  await page.route('**/deps/rsp/playground/snippets/button.jsx', (route) => route.fulfill({
+    contentType: 'text/plain',
+    body: '<Button isDisabled="{false}">Button</Button>',
+  }));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${FIXTURE}?playgrounds=swc-button,rsp-button,rsp-avatar,ios-button`);
+  expect(errors).toEqual([]);
+
+  const button = page.locator('#rsp-button');
+  const avatar = page.locator('#rsp-avatar');
+  await expect(button.locator('iframe')).toHaveAttribute('src', /\/preview\/index.html\?frame=/);
+  await expect.poll(async () => (await rspTree(button))?.props.children.props.isDisabled)
+    .toBe(false);
+  await expect(button.locator('pre')).toContainText('isDisabled={false}');
+  await button.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect.poll(async () => (await rspTree(button)).props.children.props.isDisabled)
+    .toBe(true);
+  await button.getByRole('textbox', { name: 'label' }).fill('Fresh parent');
+  await expect.poll(async () => (await rspTree(button)).props.children.props.children)
+    .toBe('Fresh parent');
+  await expect.poll(async () => (await rspTree(avatar))?.props.children.props.size).toBe(24);
+  await avatar.getByRole('combobox', { name: 'size' }).selectOption('40');
+  await expect.poll(async () => (await rspTree(avatar)).props.children.props.size).toBe(40);
+  await expect(avatar.locator('pre')).toContainText('size={40}');
+
+  const swc = page.locator('#swc-button');
+  const liveButton = swc.frameLocator('iframe').locator('swc-button');
+  await expect(liveButton).toHaveText('Button');
+  await swc.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(liveButton).toHaveAttribute('disabled', '');
+  await expect(page.locator('#ios-button iframe'))
+    .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
+  expect(errors).toEqual([]);
+});
+
 test('cached legacy parent works with fresh helpers', async ({ page }) => {
   // Frozen from 35ff280b5bcb9339ce65d8978b4145b5b88a6b8b so shallow CI checkouts
   // exercise the real old parent without requiring historical Git objects.

@@ -19,7 +19,7 @@ import {
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
 import { buildRspRuntime } from '../../deps/rsp/playground/build-preview-runtime.js';
-import { findPreviewTarget, parsePreviewAttributeValue } from '../../deps/rsp/playground/build-preview-element.js';
+import { findPreviewTarget, previewProps } from '../../deps/rsp/playground/build-preview-element.js';
 import '../../deps/se/se.js';
 import { createPlaygroundCoordinator } from './playground-coordinator.js';
 
@@ -183,12 +183,12 @@ function applySnippetChildren(el, currentProps, fragmentRoot, hasRealLabelTarget
 // The snippet fragment is dev-authored for one exact component, so its own value is a
 // better starting point for a control than the generic 'Label' placeholder — and without
 // it the control's placeholder overwrote the very text the fragment authored.
-function snippetDefault(property, attribute, fragmentRoot, parseValue = (value) => value) {
+function snippetDefault(property, attribute, fragmentRoot, parsedProps) {
   if (!fragmentRoot) { return undefined; }
   // `attribute` is the SWC name for this prop; RSP has none and uses the prop as-authored.
   const authored = fragmentRoot.getAttribute(attribute ?? property);
   if (authored !== null) {
-    const parsed = parseValue(authored);
+    const parsed = parsedProps ? parsedProps[attribute ?? property] : authored;
     // The coordinator accepts scalar control values, not parsed objects or arrays.
     return typeof parsed === 'object' ? authored : parsed;
   }
@@ -554,6 +554,7 @@ function buildControlDescriptors(
   currentProps,
   fragmentRoot,
 ) {
+  const parsedProps = implementation === 'rsp' && fragmentRoot ? previewProps(fragmentRoot) : null;
   return authoredProps.reduce((acc, property) => {
     const descriptor = resolveControl(
       property,
@@ -573,7 +574,7 @@ function buildControlDescriptors(
         property,
         descriptor.attribute,
         fragmentRoot,
-        implementation === 'rsp' ? parsePreviewAttributeValue : undefined,
+        parsedProps,
       )
       ?? parseDefault(findProp(property, propRows)?.default)
       ?? descriptor.options[0];

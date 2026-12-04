@@ -299,6 +299,8 @@ when no content override is supplied. Explicit label/children controls replace
 target content; toggling an icon alone retains its authored children.
 The parent reads initial control defaults from that same nested target using
 the adapter's typed attribute decoder, including quoted `"{true}"` and `"{false}"`.
+It imports the existing `findPreviewTarget` and `previewProps` exports so a
+cached pre-activation `build-preview-element.js` remains compatible.
 Copied RSP snippets retain its required parents and siblings while applying controls
 to the selected component.
 Explicit control values override authored attributes in copied code. Turning a

@@ -214,6 +214,9 @@ stages of the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollou
 The activation checks also cover early shell loading, visible parent errors
 with usable controls/copied code, removal/navigation cleanup, and cached
 legacy SWC and RSP parents using fresh helpers and their real legacy documents.
+The reverse cache combination loads a fresh parent with the frozen pre-activation
+RSP helper, checking initialization and typed controls without requiring new exports
+at the helper's existing URL.
 The RSP compatibility canary checks boolean, text, and numeric controls plus
 theme updates. Runtime-preparation failures are checked against the original
 fetch or missing-export message in the parent alert.
