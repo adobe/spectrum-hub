@@ -270,7 +270,7 @@
     "package": "ai"
   },
   "LabeledValue": {
-    "interface": "LabeledValueProps<LabeledValueTypes"
+    "interface": "LabeledValueProps<LabeledValueTypes>"
   },
   "LightboxCarousel": {
     "interface": "LightboxCarouselProps",

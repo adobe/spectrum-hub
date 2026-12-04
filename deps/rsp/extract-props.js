@@ -19,6 +19,7 @@ import ts from 'typescript';
 import { fetchComponentDocStatus } from './extract-doc-status.js';
 import { crawl, buildProgram } from './build-ts-checker.js';
 import { componentEntryPath } from './locate-published-files.js';
+import { findForwardRefProps } from './discover-components.js';
 import { typeToDisplayString, typeToValues, declaredValueOrder, propKind } from '../shared/prop-contract.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -117,7 +118,8 @@ export function extractPropsFromType(checker, type, primaryInterfaceName) {
 
 /**
  * Crawls a component's `.d.ts` import graph and resolves its named props interface to a
- * fully-inherited property list. Returns null when the interface itself can't be found (a
+ * fully-inherited property list, including instantiated forward-ref props aliases.
+ * Returns null when the props declaration can't be found (a
  * removed/renamed export), matching the previous pipeline's "not found" signal.
  *
  * @param {{ interface: string, file?: string }} config
@@ -131,6 +133,14 @@ export async function extractComponentProps(component, config, sharedFileCache) 
   const { program, checker } = buildProgram(fileCache, [entryPath]);
   const sourceFile = program.getSourceFile(entryPath);
   if (!sourceFile) return null;
+
+  const props = findForwardRefProps(sourceFile, component);
+  if (props?.getText(sourceFile) === config.interface) {
+    const type = checker.getTypeFromTypeNode(props);
+    const propsName = ts.isTypeReferenceNode(props)
+      ? props.typeName.getText(sourceFile) : config.interface;
+    return extractPropsFromType(checker, type, propsName);
+  }
 
   const interfaceDecl = findInterfaceDeclaration(sourceFile, config.interface);
   if (!interfaceDecl) return null;

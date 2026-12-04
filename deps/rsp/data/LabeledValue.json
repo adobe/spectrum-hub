@@ -1,0 +1,93 @@
+{
+  "props": [
+    {
+      "property": "value",
+      "type": "string | number | RangeValue<number> | string[] | Date | CalendarDate | CalendarDateTime | ZonedDateTime | Time | RangeValue<DateTime> | ReactElement<unknown, string | JSXElementConstructor<any>>",
+      "kind": "unknown",
+      "values": [],
+      "required": true,
+      "description": "The value to display.",
+      "inheritedFrom": "StringProps"
+    },
+    {
+      "property": "formatOptions",
+      "type": "any",
+      "kind": "unknown",
+      "values": [],
+      "description": "Formatting options for the value.",
+      "inheritedFrom": "StringProps"
+    },
+    {
+      "property": "label",
+      "type": "string | number | bigint | false | true | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode>",
+      "kind": "unknown",
+      "values": [],
+      "required": true,
+      "description": "The content to display as the label.",
+      "inheritedFrom": "LabeledValueBaseProps"
+    },
+    {
+      "property": "id",
+      "type": "string",
+      "kind": "text",
+      "values": [],
+      "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+      "inheritedFrom": "DOMProps"
+    },
+    {
+      "property": "styles",
+      "type": "StylesProp",
+      "kind": "unknown",
+      "values": [],
+      "description": "Spectrum-defined styles, returned by the `style()` macro.",
+      "inheritedFrom": "StyleProps"
+    },
+    {
+      "property": "labelPosition",
+      "type": "\"top\" | \"side\"",
+      "kind": "enum",
+      "values": [
+        "top",
+        "side"
+      ],
+      "default": "'top'",
+      "description": "The label's overall position relative to the element it is labeling.",
+      "inheritedFrom": "SpectrumLabelableProps"
+    },
+    {
+      "property": "labelAlign",
+      "type": "\"start\" | \"end\"",
+      "kind": "enum",
+      "values": [
+        "start",
+        "end"
+      ],
+      "default": "'start'",
+      "description": "The label's horizontal alignment relative to the element it is labeling.",
+      "inheritedFrom": "SpectrumLabelableProps"
+    },
+    {
+      "property": "contextualHelp",
+      "type": "string | number | bigint | false | true | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode>",
+      "kind": "unknown",
+      "values": [],
+      "description": "A ContextualHelp element to place next to the label.",
+      "inheritedFrom": "SpectrumLabelableProps"
+    },
+    {
+      "property": "size",
+      "type": "\"S\" | \"M\" | \"L\" | \"XL\"",
+      "kind": "enum",
+      "values": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "default": "'M'",
+      "description": "The size of the component.",
+      "inheritedFrom": "LabeledValueStyleProps"
+    }
+  ],
+  "status": "stable"
+}

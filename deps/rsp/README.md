@@ -218,7 +218,7 @@ Generated — do not edit by hand; the daily workflow overwrites it.
 
 | Field | Required | Meaning |
 | ----- | -------- | ------- |
-| **`interface`** | yes | The primary props interface to resolve, e.g. `ButtonProps`. |
+| **`interface`** | yes | The primary props interface or instantiated forward-ref props type, e.g. `ButtonProps` or `LabeledValueProps<LabeledValueTypes>`. |
 | **`file`** | no | The declaration path relative to `dist/types/src`, without `.d.ts`, when it differs from the component name. Supports nested paths such as `loader/react`. |
 | **`package`** | no | The publishing package, when it is not S2. Only `ai` today. |
 
@@ -251,7 +251,7 @@ This is distinct from the same table's `docs` field, which answers "which RSP **
 
 Most components need nothing — discovery finds them and the checker resolves them. When a component is missing or its props look wrong:
 
-1. Confirm it is in `components.json` with the right `interface`. Discovery supports `export declare const` and `export declare function`, including generic functions. When interface names differ, it can read a function's first parameter type if that references an exported interface in the same file.
+1. Confirm it is in `components.json` with the right `interface`. Discovery supports `export declare const` and `export declare function`, including generic functions. Forward-ref declarations retain complete generic arguments, and extraction resolves their instantiated props through the TypeScript checker. When interface names differ, discovery can read a function's first parameter type if that references an exported interface in the same file.
 2. Re-run `extract-props.js` and read the warnings. `"<Interface> not found in <file>.d.ts"` means `interface`/`file` is wrong.
 3. If a component resolves to **zero** props, check for an unresolved package or an intentionally empty upstream interface. `PromptFieldSubmitButtonProps` is intentionally empty. The catalog canary allows only that API to be empty and requires removing the exception if it gains props.
 
@@ -260,8 +260,6 @@ Most components need nothing — discovery finds them and the checker resolves t
 **`Omit<>` collapses on an unresolved heritage member.** If any interface in a chain references a package `locate-published-files.js` does not crawl, TypeScript collapses `Omit<T, K>` over that chain to zero properties — not just the unresolved part, the entire result, with no error. A component that suddenly reports no props almost always means a package needs adding to the crawl set. `react-aria`, `@types/react`, `react-stately`, and `@internationalized/date` are all in the set for exactly this reason.
 
 **`typescript` must stay on the 5.x line.** npm's `latest` tag points at the native/Go-ported compiler, whose default export is version metadata only — `ts.createProgram` and the rest of the classic API are absent. `package.json` pins `^5.9.3`; the caret keeps it off the 6.x/7.x line.
-
-**`LabeledValue` does not extract.** It is in the roster but produces no data file: `findComponentInterface`'s regex mismatches its declaration.
 
 **`PromptFieldContainer` does not register.** Its props interface is published as `PropFieldContainerProps` — an upstream typo, missing the `mt` — so neither the `<Component>Props` nor the `S2Spectrum<Component>Props` fallback finds it, and `buildEntry` drops it. It has no section on the AI docs page either. Adding a name exception here would go stale the moment the typo is fixed upstream, so it is left unregistered.
 

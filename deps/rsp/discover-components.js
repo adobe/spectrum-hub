@@ -43,6 +43,21 @@ async function fetchFirst(urls) {
   throw new Error(`Failed to fetch from all CDNs: ${urls[0]}`);
 }
 
+export function findForwardRefProps(sourceFile, componentName) {
+  const declaration = sourceFile.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((node) => ts.isIdentifier(node.name) && node.name.text === componentName);
+  const type = declaration?.type;
+  const typeName = type && (ts.isTypeReferenceNode(type) ? type.typeName
+    : ts.isImportTypeNode(type) ? type.qualifier : null);
+  if (typeName?.getText(sourceFile).split('.').at(-1) !== 'ForwardRefExoticComponent') {
+    return null;
+  }
+  const props = type.typeArguments?.[0];
+  return props && ts.isIntersectionTypeNode(props) ? props.types[0] : props;
+}
+
 /**
  * Finds the name of a component's props interface from its `.d.ts` source. Tries, in order:
  * the type argument of its `ForwardRefExoticComponent<...>` declaration (the common case),
@@ -51,12 +66,9 @@ async function fetchFirst(urls) {
  * extract-props.js resolves the interface's properties.
  */
 export function findComponentInterface(source, componentName) {
-  const decl = source.match(
-    new RegExp(
-      `export declare const ${componentName}:[^;]*?ForwardRefExoticComponent<([^&>]+)`,
-    ),
-  );
-  if (decl) return decl[1].trim();
+  const parsed = ts.createSourceFile('component.d.ts', source, ts.ScriptTarget.Latest);
+  const props = findForwardRefProps(parsed, componentName);
+  if (props) return props.getText(parsed);
 
   const exact = source.match(
     new RegExp(`export interface (${componentName}Props)\\b`),
@@ -68,7 +80,6 @@ export function findComponentInterface(source, componentName) {
   );
   if (spectrum) return spectrum[1];
 
-  const parsed = ts.createSourceFile('component.d.ts', source, ts.ScriptTarget.Latest);
   const declaration = parsed.statements.find(
     (node) => ts.isFunctionDeclaration(node) && node.name?.text === componentName,
   );
