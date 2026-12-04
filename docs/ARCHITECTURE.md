@@ -146,7 +146,26 @@ See [Blocks](./BLOCKS.md) for the complete contract.
 - favicon selection
 - footer initialization
 - real-user monitoring
+- organization and page structured data
 - non-production scheduler and sidekick integration
+
+The structured-data helper in `scripts/utils/structured-data.js` appends one
+JSON-LD script with an `@graph` containing the Spectrum `Organization` and a
+`WebPage` node. Adobe is the parent organization. The page uses its canonical
+path, title, and optional description, and references Spectrum as publisher.
+Identity URLs use `https://spectrum.adobe.com/`, including on preview and local
+hosts. This data requires JavaScript; `head.html` contains no unconditional
+JSON-LD. Pages whose robots metadata contains `noindex` are skipped before
+insertion or index requests. Existing authored JSON-LD is left untouched, and
+the helper does not add another script.
+
+The helper looks up the page in `/query-index.json` through the shared data
+store, following pagination when needed, and converts `lastModified` Unix
+seconds to an ISO `dateModified`. The full index is needed because the compact
+navigation index omits modification dates. This request is deferred and does
+not block page rendering. Missing rows or invalid dates leave `dateModified`
+unset; request failures are logged while preserving the other page fields.
+Repeated helper calls do not duplicate nodes, and existing JSON-LD is preserved.
 
 `scripts/postlcp.js` exists but is not imported by the current lifecycle. Do not
 assume it runs after LCP without first wiring and measuring that behavior.
