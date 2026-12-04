@@ -272,6 +272,40 @@
   "LabeledValue": {
     "interface": "LabeledValueProps<LabeledValueTypes"
   },
+  "LightboxCarousel": {
+    "interface": "LightboxCarouselProps",
+    "file": "Lightbox",
+    "package": "ai"
+  },
+  "LightboxItem": {
+    "interface": "LightboxItemProps",
+    "file": "Lightbox",
+    "package": "ai"
+  },
+  "LightboxItems": {
+    "interface": "LightboxItemsProps",
+    "file": "Lightbox",
+    "package": "ai"
+  },
+  "LightboxPicker": {
+    "interface": "LightboxPickerProps",
+    "file": "Lightbox",
+    "package": "ai"
+  },
+  "LightboxPickerItem": {
+    "interface": "LightboxPickerItemProps",
+    "file": "Lightbox",
+    "package": "ai"
+  },
+  "LightboxTrigger": {
+    "interface": "LightboxTriggerProps",
+    "package": "ai"
+  },
+  "LightboxTriggerContext": {
+    "interface": "LightboxTriggerContextProps",
+    "file": "LightboxTrigger",
+    "package": "ai"
+  },
   "Link": {
     "interface": "LinkProps"
   },
@@ -484,6 +518,9 @@
   "SliderBase": {
     "interface": "SliderBaseProps",
     "file": "Slider"
+  },
+  "SliderInput": {
+    "interface": "SliderInputProps"
   },
   "SourceList": {
     "interface": "SourceListProps",

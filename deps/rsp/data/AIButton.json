@@ -9,7 +9,9 @@
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "default": "'M'",
+      "description": "The size of the AIButton."
     },
     {
       "property": "brandColor",
@@ -21,7 +23,8 @@
       "property": "children",
       "type": "string",
       "kind": "text",
-      "values": []
+      "values": [],
+      "description": "The label to display in the AIButton."
     },
     {
       "property": "isDisabled",

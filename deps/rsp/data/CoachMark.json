@@ -148,7 +148,7 @@
     },
     {
       "property": "getTargetRect",
-      "type": "(target: Element) => DOMRect",
+      "type": "(target: Element) => DOMRectReadOnly",
       "kind": "unknown",
       "values": [],
       "default": "target.getBoundingClientRect()",
@@ -226,6 +226,14 @@
       "values": [],
       "default": "document.body",
       "description": "The container element in which the overlay portal will be placed. This may have unknown\nbehavior depending on where it is portalled to.",
+      "inheritedFrom": "PopoverProps"
+    },
+    {
+      "property": "restoreFocus",
+      "type": "RefObject<FocusableElement> | (details: { modality: Modality; defaultTarget: FocusableElement; }) => FocusableElement",
+      "kind": "unknown",
+      "values": [],
+      "description": "Where focus goes when the popover closes. By default, focus returns to the element that was\nfocused when the popover opened. Pass a ref or a function to choose another element, for\nexample when that element was removed while the popover was open. A function receives the\ncurrent interaction modality and the element focus is about to return to by default, or\n`null` if there is none.",
       "inheritedFrom": "PopoverProps"
     },
     {

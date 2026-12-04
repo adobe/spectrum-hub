@@ -130,6 +130,27 @@ export default {
     "insert-token-menu-item": {
       "package": "ai"
     },
+    "lightbox-carousel": {
+      "package": "ai"
+    },
+    "lightbox-item": {
+      "package": "ai"
+    },
+    "lightbox-items": {
+      "package": "ai"
+    },
+    "lightbox-picker": {
+      "package": "ai"
+    },
+    "lightbox-picker-item": {
+      "package": "ai"
+    },
+    "lightbox-trigger": {
+      "package": "ai"
+    },
+    "lightbox-trigger-context": {
+      "package": "ai"
+    },
     "message-feedback": {
       "package": "ai"
     },

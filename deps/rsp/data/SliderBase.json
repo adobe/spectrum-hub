@@ -4,7 +4,8 @@
       "property": "children",
       "type": "string | number | bigint | false | true | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode>",
       "kind": "unknown",
-      "values": []
+      "values": [],
+      "description": "An optional `<SliderInput />` to allow editing the slider value within a text field."
     },
     {
       "property": "size",

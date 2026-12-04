@@ -159,6 +159,14 @@
   "PromptFieldAttachment",
   "PromptFieldAttachmentOverflow",
   "ResponseStatusExecutionStep",
-  "Tray"
+  "Tray",
+  "LightboxCarousel",
+  "LightboxItem",
+  "LightboxItems",
+  "LightboxPicker",
+  "LightboxPickerItem",
+  "LightboxTrigger",
+  "LightboxTriggerContext",
+  "SliderInput"
 ]
 

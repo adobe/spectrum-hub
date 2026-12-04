@@ -24,6 +24,14 @@
       "inheritedFrom": "DOMProps"
     },
     {
+      "property": "onAction",
+      "type": "(key: Key) => void",
+      "kind": "unknown",
+      "values": [],
+      "description": "Handler that is called when a user performs an action on an item. The exact user event depends\non the collection's `selectionBehavior` prop and the interaction modality.",
+      "inheritedFrom": "GridListProps"
+    },
+    {
       "property": "onRemove",
       "type": "(keys: Set<Key>) => void",
       "kind": "unknown",

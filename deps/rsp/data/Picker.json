@@ -79,6 +79,14 @@
       "inheritedFrom": "InputBase"
     },
     {
+      "property": "id",
+      "type": "string",
+      "kind": "text",
+      "values": [],
+      "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+      "inheritedFrom": "DOMProps"
+    },
+    {
       "property": "autoComplete",
       "type": "string",
       "kind": "text",
@@ -281,14 +289,6 @@
       "inheritedFrom": "KeyboardEvents"
     },
     {
-      "property": "id",
-      "type": "string",
-      "kind": "text",
-      "values": [],
-      "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
-      "inheritedFrom": "DOMProps"
-    },
-    {
       "property": "aria-label",
       "type": "string",
       "kind": "text",
@@ -319,14 +319,6 @@
       "values": [],
       "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
       "inheritedFrom": "AriaLabelingProps"
-    },
-    {
-      "property": "excludeFromTabOrder",
-      "type": "boolean",
-      "kind": "boolean",
-      "values": [],
-      "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
-      "inheritedFrom": "FocusableDOMProps"
     },
     {
       "property": "slot",
