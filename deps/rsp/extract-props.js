@@ -7,7 +7,7 @@
  * truth because S2 inherits through several hops and subtracts with `Omit<>` as often as
  * it adds — reading interface headers can do neither reliably.
  *
- * Usage: node deps/rsp/extract-props.js
+ * Usage: node deps/rsp/extract-props.js [--strict]
  */
 
 import {
@@ -151,23 +151,33 @@ export function buildComponentData(props, status) {
   return componentData;
 }
 
-async function main() {
-  mkdirSync(OUTPUT_DIR, { recursive: true });
+export async function main({
+  strict = false,
+  components = ALLOW_LIST,
+  outputDir = OUTPUT_DIR,
+} = {}) {
+  mkdirSync(outputDir, { recursive: true });
 
   const sharedFileCache = new Map();
   let count = 0;
-  for (const [component, config] of Object.entries(ALLOW_LIST)) {
+  for (const [component, config] of Object.entries(components)) {
     console.log(`Extracting ${component} (${componentEntryPath(component, config)})...`);
 
     let props;
     try {
       props = await extractComponentProps(component, config, sharedFileCache);
     } catch (err) {
+      if (strict) {
+        throw new Error(`Failed to extract ${component}: ${err.message}`, { cause: err });
+      }
       console.warn(`  Warning: failed to extract ${component}: ${err.message}`);
       continue;
     }
 
     if (!props) {
+      if (strict) {
+        throw new Error(`${component}: ${config.interface} not found in ${config.file ?? component}.d.ts`);
+      }
       console.warn(`  Warning: ${config.interface} not found in ${config.file ?? component}.d.ts`);
       continue;
     }
@@ -178,7 +188,7 @@ async function main() {
     const status = await fetchComponentDocStatus(component, config.package);
     const componentData = buildComponentData(props, status);
 
-    const outFile = join(OUTPUT_DIR, `${component}.json`);
+    const outFile = join(outputDir, `${component}.json`);
     writeFileSync(outFile, JSON.stringify(componentData, null, 2) + '\n');
     const statusNote = status ? `Status=${status}` : 'No doc page.';
     console.log(
@@ -187,17 +197,17 @@ async function main() {
     count++;
   }
 
-  const stale = pruneStaleData(readdirSync(OUTPUT_DIR), Object.keys(ALLOW_LIST));
+  const stale = pruneStaleData(readdirSync(outputDir), Object.keys(components));
   stale.forEach((file) => {
-    unlinkSync(join(OUTPUT_DIR, file));
+    unlinkSync(join(outputDir, file));
     console.log(`  Removed ${file} — not in components.json.`);
   });
 
-  console.log(`Done. Wrote ${count} component file(s) to ${OUTPUT_DIR}`);
+  console.log(`Done. Wrote ${count} component file(s) to ${outputDir}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main().catch((err) => {
+  main({ strict: process.argv.includes('--strict') }).catch((err) => {
     console.error(err);
     process.exit(1);
   });

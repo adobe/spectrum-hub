@@ -298,6 +298,47 @@ describe('workflow file references resolve', () => {
   }
 });
 
+describe('RSP coordinated release updates', () => {
+  const source = readFileSync(join(WORKFLOWS, 'extract-rsp-properties.yml'), 'utf8');
+
+  it('resolves pins before discovery and builds the manifest from the discovered roster before extraction', () => {
+    const commands = stepBlocks(source).flatMap((step) => {
+      const inline = step.text.match(/^ {8}run: (node .+)$/m);
+      return inline
+        ? [inline[1]]
+        : runCommands(runBlock(step)).map(({ text }) => normalizeShell(text));
+    });
+    const ordered = [
+      'node deps/rsp/generate-playground-runtime-manifest.js --update-pins',
+      'node deps/rsp/discover-components.js',
+      'node deps/rsp/generate-playground-runtime-manifest.js --locked',
+      'node deps/rsp/extract-props.js --strict',
+      'node deps/build-status-index.js',
+    ];
+    let previous = -1;
+    for (const command of ordered) {
+      const index = commands.indexOf(command);
+      assert.ok(index > previous, `Missing or out-of-order command: ${command}`);
+      previous = index;
+      const step = stepBlocks(source).find(({ text }) => text.includes(command));
+      assert.doesNotMatch(step.text, /continue-on-error:\s*true|if:\s*always\(\)/);
+    }
+  });
+
+  it('stages the pins and manifest with the catalogs in the existing update PR', () => {
+    const paths = referencesIn(source, /git add (.+)$/, (m) => m[1].trim().split(/\s+/));
+    for (const path of [
+      'deps/rsp/version.json',
+      'deps/rsp/playground/runtime-manifest.json',
+      'deps/rsp/components.json',
+      'deps/rsp/data/',
+      'deps/status-index.json',
+    ]) {
+      assert.ok(paths.includes(path), `Release update does not stage ${path}`);
+    }
+  });
+});
+
 describe('extraction workflow PR lifecycle', () => {
   for (const file of EXTRACTION_WORKFLOWS) {
     const source = readFileSync(join(WORKFLOWS, file), 'utf8');

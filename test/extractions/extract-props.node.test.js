@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readFileSync } from 'node:fs';
+import {
+  mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   pruneStaleData,
@@ -8,6 +12,7 @@ import {
   findInterfaceDeclaration,
   extractPropsFromType,
   extractComponentProps,
+  main,
 } from '../../deps/rsp/extract-props.js';
 import { buildProgram } from '../../deps/rsp/build-ts-checker.js';
 import { componentFileNames, discoverComponents } from '../../deps/rsp/discover-components.js';
@@ -149,6 +154,33 @@ describe('extractComponentProps', () => {
       const text = sourcesByUrl[url];
       return { ok: text !== undefined, status: text !== undefined ? 200 : 404, text: async () => text ?? '' };
     };
+  }
+
+  for (const [label, source] of [
+    ['unavailable component types', null],
+    ['a missing props interface', 'export interface OtherProps {}'],
+  ]) {
+    it(`strict extraction rejects ${label} without publishing or pruning catalogs`, async (t) => {
+      const outputDir = mkdtempSync(join(tmpdir(), 'rsp-strict-'));
+      t.after(() => rmSync(outputDir, { recursive: true, force: true }));
+      writeFileSync(join(outputDir, 'Example.json'), 'existing catalog');
+      writeFileSync(join(outputDir, 'Removed.json'), 'existing stale catalog');
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = makeMockFetch(source === null ? {} : {
+        '@react-spectrum/s2/dist/types/src/Example.d.ts': source,
+      });
+      try {
+        await assert.rejects(main({
+          strict: true,
+          components: { Example: { interface: 'ExampleProps' } },
+          outputDir,
+        }), /Example/);
+        assert.equal(readFileSync(join(outputDir, 'Example.json'), 'utf8'), 'existing catalog');
+        assert.deepEqual(readdirSync(outputDir).sort(), ['Example.json', 'Removed.json']);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   }
 
   it('extracts discovered AI declarations with nested paths and inherited S2 props', async () => {

@@ -226,19 +226,7 @@ function metadataUrl(config, lockedVersion) {
   return `https://esm.sh/${config.packageName}@${lockedVersion}/package.json`;
 }
 
-export async function generateRuntimeManifest({
-  locked = false,
-  check = false,
-  fetchImpl = fetch,
-  componentsPath = COMPONENTS_PATH,
-  outputPath = OUTPUT_PATH,
-  versionPath = VERSION_PATH,
-} = {}) {
-  if (locked && check) { throw new Error('Use either --locked or --check, not both.'); }
-  const components = JSON.parse(fs.readFileSync(componentsPath, 'utf8'));
-  const pins = locked || check ? readVersionPins(versionPath) : null;
-
-  const sources = {};
+async function resolveRuntimeVersions(fetchImpl, pins = null) {
   const aiConfig = RSP_RUNTIME_SOURCE_CONFIG.ai;
   const aiVersion = pins?.ai;
   const aiMetadata = await fetchJson(metadataUrl(aiConfig, aiVersion), fetchImpl);
@@ -259,6 +247,7 @@ export async function generateRuntimeManifest({
   const reactVersion = requireExactVersion(reactMetadata.version, 'React');
   if (pins) { requireMetadataVersion(reactMetadata, pins.react, 'React'); }
   const resolvedPins = { s2: supportVersion, ai: resolvedAiVersion, react: reactVersion };
+  const metadata = {};
   for (const [sourceId, config] of Object.entries(RSP_RUNTIME_SOURCE_CONFIG)) {
     const lockedVersion = resolvedPins[sourceId];
     // eslint-disable-next-line no-await-in-loop
@@ -267,6 +256,35 @@ export async function generateRuntimeManifest({
       : await fetchJson(metadataUrl(config, lockedVersion), fetchImpl);
     requireMetadataVersion(packageMetadata, lockedVersion, config.packageName);
     requireReactCompatibility(packageMetadata, reactVersion, config.packageName);
+    metadata[sourceId] = packageMetadata;
+  }
+  return { resolvedPins, metadata };
+}
+
+export async function updateRuntimePins({
+  fetchImpl = fetch,
+  versionPath = VERSION_PATH,
+} = {}) {
+  const { resolvedPins } = await resolveRuntimeVersions(fetchImpl);
+  writeRuntimeArtifacts([[versionPath, serializeManifest(resolvedPins)]]);
+  return resolvedPins;
+}
+
+export async function generateRuntimeManifest({
+  locked = false,
+  check = false,
+  fetchImpl = fetch,
+  componentsPath = COMPONENTS_PATH,
+  outputPath = OUTPUT_PATH,
+  versionPath = VERSION_PATH,
+} = {}) {
+  if (locked && check) { throw new Error('Use either --locked or --check, not both.'); }
+  const components = JSON.parse(fs.readFileSync(componentsPath, 'utf8'));
+  const pins = locked || check ? readVersionPins(versionPath) : null;
+  const { resolvedPins, metadata } = await resolveRuntimeVersions(fetchImpl, pins);
+  const sources = {};
+  for (const [sourceId, config] of Object.entries(RSP_RUNTIME_SOURCE_CONFIG)) {
+    const packageMetadata = metadata[sourceId];
     const listingUrl = config.listingUrl.replace('{version}', packageMetadata.version);
     // eslint-disable-next-line no-await-in-loop
     const listing = await fetchJson(listingUrl, fetchImpl);
@@ -283,7 +301,7 @@ export async function generateRuntimeManifest({
       publicRootSource,
       sourceConfig: config,
     });
-    sources[sourceId].reactVersion = reactVersion;
+    sources[sourceId].reactVersion = resolvedPins.react;
   }
 
   const moduleCache = new Map();
@@ -313,6 +331,14 @@ export async function generateRuntimeManifest({
 export async function main(argv = process.argv.slice(2)) {
   const locked = argv.includes('--locked');
   const check = argv.includes('--check');
+  const updatePins = argv.includes('--update-pins');
+  if (updatePins && (locked || check)) {
+    throw new Error('Use --update-pins without --locked or --check.');
+  }
+  if (updatePins) {
+    await updateRuntimePins();
+    return;
+  }
   if (locked && check) { throw new Error('Use either --locked or --check, not both.'); }
   await generateRuntimeManifest({ locked, check });
 }

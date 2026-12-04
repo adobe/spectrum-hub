@@ -13,6 +13,8 @@ import {
 import {
   createRspRuntimeSource,
   generateRuntimeManifest,
+  main,
+  updateRuntimePins,
   writeManifestArtifact,
 } from '../../deps/rsp/generate-playground-runtime-manifest.js';
 
@@ -151,6 +153,58 @@ function generationFixture(t) {
 }
 
 describe('generateRuntimeManifest', () => {
+  it('updates compatible release pins before discovery without reading the roster or manifest', async (t) => {
+    const fixture = generationFixture(t);
+    writeFileSync(fixture.versionPath, '{"s2":"1.0.0","ai":"0.1.0","react":"19.0.0"}');
+    writeFileSync(fixture.outputPath, 'existing manifest');
+    rmSync(fixture.componentsPath);
+    await updateRuntimePins(fixture);
+    assert.deepEqual(JSON.parse(readFileSync(fixture.versionPath, 'utf8')), {
+      s2: '1.8.2', ai: '0.5.2', react: '19.3.1',
+    });
+    assert.equal(readFileSync(fixture.outputPath, 'utf8'), 'existing manifest');
+    assert.equal(fixture.requests.filter((url) => url.endsWith('/ai/package.json')).length, 1);
+    assert.equal(fixture.requests.some((url) => url.includes('/flat') || url.includes('unpkg')), false);
+  });
+
+  it('leaves release pins unchanged when the selected packages are incompatible', async (t) => {
+    const fixture = generationFixture(t);
+    const before = readFileSync(fixture.versionPath, 'utf8');
+    fixture.responses.get('https://esm.sh/@react-spectrum/s2@1.8.2/package.json')
+      .peerDependencies.react = '^18.0.0';
+    await assert.rejects(updateRuntimePins(fixture), /react.*19\.3\.1.*18\.0\.0/i);
+    assert.equal(readFileSync(fixture.versionPath, 'utf8'), before);
+    assert.equal(fs.existsSync(fixture.outputPath), false);
+  });
+
+  it('builds the refreshed roster from the selected pins without resolving another release', async (t) => {
+    const fixture = generationFixture(t);
+    rmSync(fixture.componentsPath);
+    await updateRuntimePins(fixture);
+    writeFileSync(fixture.componentsPath, JSON.stringify({
+      ActionButton: {},
+      NewButton: {},
+      PixelLoader: { package: 'ai' },
+    }));
+    fixture.responses.get('https://data.jsdelivr.com/v1/package/npm/@react-spectrum/s2@1.8.2/flat')
+      .files.push({ name: '/dist/exports/NewButton.mjs' });
+    fixture.responses.set(
+      'https://unpkg.com/@react-spectrum/s2@1.8.2/dist/exports/NewButton.mjs',
+      'export function NewButton() {}',
+    );
+    fixture.requests.length = 0;
+    const manifest = await generateRuntimeManifest({ ...fixture, locked: true });
+    assert.ok(manifest.sources.s2.exports.NewButton);
+    assert.equal(manifest.sources.s2.packageVersion, '1.8.2');
+    assert.equal(manifest.sources.ai.packageVersion, '0.5.2');
+    assert.equal(fixture.requests.some((url) => /react@\^|\/ai\/package/.test(url)), false);
+  });
+
+  it('rejects combining pin updates with locked generation or check mode', async () => {
+    await assert.rejects(main(['--update-pins', '--locked']), /without --locked or --check/);
+    await assert.rejects(main(['--update-pins', '--check']), /without --locked or --check/);
+  });
+
   it('resolves AI once, uses its exact S2 dependency and shares a concrete React release', async (t) => {
     const fixture = generationFixture(t);
     const manifest = await generateRuntimeManifest(fixture);

@@ -117,32 +117,44 @@ unit and accessibility suites remain independent of CDN availability.
 ## Running the extraction
 
 ```sh
+node deps/rsp/generate-playground-runtime-manifest.js --update-pins
 node deps/rsp/discover-components.js   # regenerates components.json, both packages
-node deps/rsp/extract-props.js         # regenerates data/*.json (several minutes)
+node deps/rsp/generate-playground-runtime-manifest.js --locked
+node deps/rsp/extract-props.js --strict # regenerates data/*.json (several minutes)
 node deps/build-status-index.js        # rebuilds the combined index
 ```
 
 `extract-props.js` shares one file cache across the whole run, so the ~250 base files common to every component are fetched once rather than per component. It also removes `data/*.json` for components no longer in `components.json`, and **fails closed** if the roster is less than half the size of the data directory — a broken discovery run must not be able to delete the catalog.
 
-Both scripts run daily via [`.github/workflows/extract-rsp-properties.yml`](../../.github/workflows/extract-rsp-properties.yml), which needs `npm ci` because the pipeline imports the real `typescript` package.
+The pipeline runs daily via [`.github/workflows/extract-rsp-properties.yml`](../../.github/workflows/extract-rsp-properties.yml), which needs `npm ci` because it imports the real `typescript` package.
+
+Each run resolves the latest AI release, its exact S2 dependency, and a compatible
+concrete React release before discovery. It then builds the manifest from the
+refreshed roster and extracts catalogs using those same pins. The existing bot
+PR includes `version.json`, the manifest, catalogs, and status outputs together.
+Compatibility or generation failures stop the run before publication. Releases
+still require review and merge; the workflow does not update production pins
+directly. Scheduled and manual runs check out the repository's default branch,
+so this automation takes effect after the workflow change merges there.
+The workflow uses strict extraction: a failed component or missing props
+interface aborts the run instead of keeping that component's previous catalog.
+Without `--strict`, local extraction retains its warning-and-continue behavior.
 
 ### Additive playground runtime manifest
 
 `generate-playground-runtime-manifest.js` prepares
-`playground/runtime-manifest.json` for the future shared preview runtime.
+`playground/runtime-manifest.json` for the shared preview runtime.
 `build-playground-runtime-manifest.js` walks published module imports to collect
 each export's styles and AI's S2 support imports. The fixed S2/AI package settings
 live in `playground-runtime-sources.js`.
 
-[`version.json`](version.json) owns the phase 2 runtime pins: S2 `1.8.2`,
+[`version.json`](version.json) owns the package pins: S2 `1.8.2`,
 AI `0.5.2`, and React/ReactDOM `19.3.1`. The manifest derives its version metadata
-from these same pins and remains self-contained. Neither file selects versions
-for production consumers yet.
+from these same pins and remains self-contained. Discovery, extraction, and
+fresh RSP previews use these versions.
 
-This tooling is pinned to discovery and extraction for Phase 6 activation.
-The daily workflow verifies the manifest before regenerating affected catalogs
-and export data. Adding or regenerating the artifact still requires its exact
-S2, AI, and React compatibility checks to pass.
+Adding or regenerating the artifact requires its exact S2, AI, and React
+compatibility checks to pass.
 
 ```sh
 node deps/rsp/generate-playground-runtime-manifest.js --locked
@@ -157,7 +169,15 @@ Both modes reject missing, floating, or malformed pins, metadata that disagrees
 with a requested pin, an AI S2 dependency that differs from the selected S2 pin,
 and React/ReactDOM versions incompatible with either package's peer ranges.
 
-Without either flag, the generator resolves AI once, selects its exact S2
+`--update-pins` resolves and validates a compatible release using package metadata
+only, then writes `version.json`. It does not read the component roster or build
+the manifest. Run discovery next, followed by `--locked` generation, so newly
+discovered exports appear in the manifest. Do not combine `--update-pins` with
+`--locked` or `--check`. This mode is for the coordinated pipeline: until the
+remaining commands succeed, the local generated files can be out of sync.
+Do not publish those intermediate files.
+
+Without a flag, the generator resolves AI once, selects its exact S2
 dependency, and resolves a concrete React release from AI's peer range. It
 validates compatibility and builds the full graph before staging both generated
 artifacts. A build or staging failure leaves existing artifacts unchanged; a
@@ -165,8 +185,8 @@ publication failure rolls back any replaced artifact. If filesystem errors
 also prevent rollback, the error reports the retained backup for recovery.
 This is not a crash-safe, multi-file transaction.
 
-Use locked generation for this rollout slice rather than updating upstream
-versions. Missing modules or required stylesheet canaries fail generation.
+Use locked generation when rebuilding the current release without upgrading
+packages. Missing modules or required stylesheet canaries fail generation.
 
 The manifest records support imports; it does not itself establish shared S2
 contexts. The unused adapter below externalizes AI's S2 imports and maps them
