@@ -116,7 +116,7 @@
     },
     {
       "property": "getTargetRect",
-      "type": "(target: Element) => DOMRect",
+      "type": "(target: Element) => DOMRectReadOnly",
       "kind": "unknown",
       "values": [],
       "default": "target.getBoundingClientRect()",

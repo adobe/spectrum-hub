@@ -65,6 +65,14 @@
       "inheritedFrom": "ModalOverlayProps"
     },
     {
+      "property": "restoreFocus",
+      "type": "RefObject<FocusableElement> | (details: { modality: Modality; defaultTarget: FocusableElement; }) => FocusableElement",
+      "kind": "unknown",
+      "values": [],
+      "description": "Where focus goes when the modal closes. By default, focus returns to the element that was\nfocused when the modal opened. Pass a ref or a function to choose another element, for\nexample when that element was removed while the modal was open. A function receives the\ncurrent interaction modality and the element focus is about to return to by default, or\n`null` if there is none.",
+      "inheritedFrom": "ModalOverlayProps"
+    },
+    {
       "property": "UNSTABLE_deferUntilEntered",
       "type": "boolean",
       "kind": "boolean",

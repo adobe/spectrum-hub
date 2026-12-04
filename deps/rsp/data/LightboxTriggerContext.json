@@ -1,0 +1,35 @@
+{
+  "props": [
+    {
+      "property": "onAction",
+      "type": "(key: Key) => void",
+      "kind": "unknown",
+      "values": []
+    },
+    {
+      "property": "isOpen",
+      "type": "boolean",
+      "kind": "boolean",
+      "values": []
+    },
+    {
+      "property": "setIsOpen",
+      "type": "(isOpen: boolean) => void",
+      "kind": "unknown",
+      "values": []
+    },
+    {
+      "property": "activeKey",
+      "type": "string | number",
+      "kind": "unknown",
+      "values": []
+    },
+    {
+      "property": "setActiveKey",
+      "type": "(key: Key) => void",
+      "kind": "unknown",
+      "values": []
+    }
+  ],
+  "status": "alpha"
+}

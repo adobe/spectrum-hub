@@ -183,6 +183,30 @@
       "inheritedFrom": "PressEvents"
     },
     {
+      "property": "onFocus",
+      "type": "(e: FocusEvent<HTMLDivElement, Element>) => void",
+      "kind": "unknown",
+      "values": [],
+      "description": "Handler that is called when the element receives focus.",
+      "inheritedFrom": "FocusEvents"
+    },
+    {
+      "property": "onBlur",
+      "type": "(e: FocusEvent<HTMLDivElement, Element>) => void",
+      "kind": "unknown",
+      "values": [],
+      "description": "Handler that is called when the element loses focus.",
+      "inheritedFrom": "FocusEvents"
+    },
+    {
+      "property": "onFocusChange",
+      "type": "(isFocused: boolean) => void",
+      "kind": "unknown",
+      "values": [],
+      "description": "Handler that is called when the element's focus status changes.",
+      "inheritedFrom": "FocusEvents"
+    },
+    {
       "property": "size",
       "type": "\"XS\" | \"S\" | \"M\" | \"L\" | \"XL\"",
       "kind": "enum",

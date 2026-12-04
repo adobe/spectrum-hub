@@ -86,6 +86,15 @@
       "inheritedFrom": "AriaTabListProps"
     },
     {
+      "property": "shouldFocusWrap",
+      "type": "boolean",
+      "kind": "boolean",
+      "values": [],
+      "default": "true",
+      "description": "Whether focus should wrap around when the end/start is reached.",
+      "inheritedFrom": "AriaTabListProps"
+    },
+    {
       "property": "isDisabled",
       "type": "boolean",
       "kind": "boolean",
