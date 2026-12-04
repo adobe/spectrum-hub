@@ -1,0 +1,175 @@
+/*
+ * The player's own surface and control live in styles/video-player.css, which
+ * the shared builder loads. This file owns what the block decides: how wide
+ * the player is, its ratio, the caption, and the provider facade that stands
+ * in for an embedded player until a reader asks for it.
+ */
+
+.video {
+  /* Follows the `columns` width scale; small is already 316px there. */
+  &.small {
+    max-inline-size: 316px;
+  }
+
+  &.medium {
+    max-inline-size: 799px;
+  }
+
+  &.large {
+    max-inline-size: 1500px;
+  }
+
+  /* The control sits further in as the player grows. */
+  &.medium .video-stage {
+    --video-control-inset: 24px;
+  }
+
+  &.large .video-stage {
+    --video-control-inset: 32px;
+  }
+
+  &.aspect-16-9 .video-stage {
+    aspect-ratio: 16 / 9;
+  }
+
+  &.aspect-4-3 .video-stage {
+    aspect-ratio: 4 / 3;
+  }
+
+  &.aspect-1-1 .video-stage {
+    aspect-ratio: 1 / 1;
+  }
+
+  &.aspect-9-16 .video-stage {
+    aspect-ratio: 9 / 16;
+  }
+
+  /*
+   * Repeated from the shared stylesheet, which only loads for a self-hosted
+   * video. A page with nothing but embeds never requests it, so the facade
+   * needs the same surface on its own.
+   */
+  .video-stage {
+    position: relative;
+    inline-size: 100%;
+    overflow: hidden;
+    border-radius: var(--video-stage-radius, 32px);
+    background-color: light-dark(var(--s2-gray-1000), var(--s2-gray-25));
+  }
+
+  .video-figure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2-spacing-100);
+    margin: 0;
+  }
+
+  /* Matches the image caption in `columns`. */
+  .video-caption {
+    margin: 0;
+    max-inline-size: 80ch;
+    color: var(--se-body-color);
+    font-size: var(--s2-body-size-s);
+    line-height: var(--s2-body-line-height);
+    text-align: start;
+    text-wrap: balance;
+  }
+
+  .video-caption :is(p, li) {
+    margin: 0;
+  }
+
+  /* --- Provider facade: poster until the reader asks for the player --- */
+
+  .video-poster,
+  .video-player {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  /* Clip the image, not the button, so the focus ring is never cropped. */
+  .video-media {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  .video-poster {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  .video-poster :is(img, picture) {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .video-poster img {
+    object-fit: cover;
+  }
+
+  .video-poster:focus-visible {
+    outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
+    outline-offset: -4px;
+  }
+
+  .video-play-icon {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--s2-corner-radius-300);
+    background: rgb(0 0 0 / 25%);
+    backdrop-filter: blur(4px);
+    color: light-dark(var(--s2-gray-25), var(--s2-gray-1000));
+    pointer-events: none;
+
+    svg {
+      inline-size: 0.75rem;
+      block-size: 0.75rem;
+
+      /* The play triangle's visual mass sits left of its bounding box. */
+      margin-inline-start: 2px;
+    }
+  }
+
+  @media (width >= 768px) {
+    .video-play-icon {
+      inline-size: 5rem;
+      block-size: 5rem;
+      border-radius: var(--s2-corner-radius-800);
+      backdrop-filter: blur(8px);
+
+      svg {
+        inline-size: 1.875rem;
+        block-size: 1.875rem;
+      }
+    }
+  }
+
+  .video-player iframe {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+
+  .video-player iframe:focus-visible {
+    outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
+
+    /* Inset, so the stage's clipping does not eat the ring. */
+    outline-offset: -3px;
+  }
+}

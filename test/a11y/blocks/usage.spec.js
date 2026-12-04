@@ -6,6 +6,8 @@ const block = {
   name: 'usage',
   path: '/test/a11y/fixtures/usage.html',
   readySelector: '.usage-panel',
+  // The fixture holds a second block whose panels are videos.
+  ariaRoot: '.usage:not(.motion)',
 };
 
 test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
@@ -32,6 +34,21 @@ test(`${block.name} block matches its expected accessibility tree`, async ({ pag
       - img "Example of correct usage"
       - text: Recommended Keep the primary action visually distinct.
   `);
+});
+
+test(`${block.name} block renders a video in each comparison panel`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Player wiring is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  const motion = page.locator('.usage.motion');
+  await expect(motion.locator('.usage-panel .video-stage')).toHaveCount(2);
+  expect(await motion.locator('.video-control').evaluateAll(
+    (nodes) => nodes.map((n) => n.getAttribute('aria-label')),
+  )).toEqual(['Play Panel settles softly', 'Play Panel snaps shut']);
+  // The indicators still tell a reader which panel is which.
+  await expect(motion.locator('.usage-panel-do')).toHaveCount(1);
+  await expect(motion.locator('.usage-panel-dont')).toHaveCount(1);
 });
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {

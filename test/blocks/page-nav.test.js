@@ -99,6 +99,16 @@ function waitFor(check, timeout = 2000) {
   });
 }
 
+/*
+ * Lets pending microtasks and MutationObserver callbacks run before a test
+ * asserts that nothing further changed. Not requestAnimationFrame: the full
+ * concurrent suite runs pages hidden, where rAF never fires, so awaiting it
+ * hangs the whole file until the runner's timeout rather than failing.
+ */
+function settle() {
+  return new Promise((resolve) => { setTimeout(resolve, 0); });
+}
+
 // matches=true simulates the >=1200px desktop viewport where the nav renders;
 // false simulates the small screens where it is removed. The captured change
 // listener lets tests drive a viewport crossing.
@@ -1149,7 +1159,7 @@ describe('page-nav block', () => {
       await waitFor(() => nav.querySelector('a[href$="/legacy"]'));
 
       respond({ ok: true, json: async () => ({ web: {} }) });
-      await new Promise(requestAnimationFrame);
+      await settle();
 
       expect(nav.querySelectorAll('.page-nav-widgets')).to.have.lengthOf(1);
       expect([...nav.querySelectorAll('.page-nav-widgets a')].map((link) => link.href))
@@ -1180,7 +1190,7 @@ describe('page-nav block', () => {
       const unrelated = document.createElement('p');
       unrelated.textContent = 'Unrelated content';
       document.querySelector('main').append(unrelated);
-      await new Promise(requestAnimationFrame);
+      await settle();
       expect(group.querySelector('a')).to.equal(firstLink);
       expect(fetchStub.called).to.be.false;
     });

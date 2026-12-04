@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" class="spectrum-edge">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video player fixture</title>
+  <link rel="stylesheet" href="/styles/styles.css">
+  <style>
+    /* Sizing belongs to whatever hosts the player, so the fixture supplies it. */
+    .harness { display: flex; flex-direction: column; gap: 32px; padding: 32px; align-items: start; }
+    .harness > div { aspect-ratio: 16 / 9; }
+    .size-small { inline-size: 316px; --video-control-inset: 16px; }
+    .size-medium { inline-size: 799px; max-inline-size: 100%; --video-control-inset: 24px; }
+    .size-large { inline-size: 1500px; max-inline-size: 100%; --video-control-inset: 32px; }
+  </style>
+</head>
+<body>
+  <main id="main-content">
+    <div class="section">
+      <a href="#after" id="before">Link before the players</a>
+      <div class="harness" id="harness"></div>
+      <a href="#before" id="after">Link after the players</a>
+    </div>
+  </main>
+  <script type="module">
+    import { setConfig } from '/scripts/ak.js';
+    import buildVideoPlayer from '/scripts/utils/video-player.js';
+
+    setConfig({ codeBase: '' });
+
+    /*
+     * A canvas stream stands in for a video file: the element is a real
+     * media element that genuinely plays and pauses, so the control's
+     * behaviour is exercised rather than simulated, and the fixture needs
+     * no binary asset.
+     */
+    function attachLiveSource(video) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 90;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#3b3b3b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      setInterval(() => ctx.fillRect(0, 0, canvas.width, canvas.height), 100);
+      video.removeAttribute('src');
+      video.srcObject = canvas.captureStream(10);
+    }
+
+    const harness = document.getElementById('harness');
+    [
+      ['size-small', 'Button opens with a bounce'],
+      ['size-medium', 'Panel slides in from the trailing edge'],
+      ['size-large', 'Tray expands on open'],
+    ].forEach(([size, title]) => {
+      const player = buildVideoPlayer({ src: 'about:blank', title });
+      player.classList.add(size);
+      attachLiveSource(player.querySelector('video'));
+      harness.append(player);
+    });
+
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

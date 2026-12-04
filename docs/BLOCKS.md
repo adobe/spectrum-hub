@@ -121,7 +121,9 @@ This project has a central block registry spreadsheet in DA at `docs/library/blo
 | `/tools/widgets/profile` | `profile` |
 | `/fragments/` | `fragment` |
 | `/schedules/` | Reserved `schedule` block name; no local block implementation is currently present |
-| YouTube URLs | `youtube` |
+| Links ending in `.mp4` | `video` |
+| YouTube URLs | `video` |
+| Adobe Video Publishing Cloud URLs | `video` |
 
 Use this mechanism only when the content contract is naturally a link.
 
@@ -142,6 +144,10 @@ module evaluation time.
 global surface.
 - Reuse helpers from `scripts/ak.js` and `scripts/utils/` rather than copying
 loading, metadata, icon, or focus behavior.
+- Put UI that two blocks both render in `scripts/utils/` and let each block
+call it. No block imports another. `scripts/utils/video-player.js` is the
+worked example: `video` and `usage` both render the same player, and the
+module loads its own stylesheet so a page without video never requests it.
 - Await required asynchronous work so `loadBlock()` reflects the block's real
 readiness.
 - Surface invalid required input rather than manufacturing success-shaped
@@ -203,8 +209,8 @@ Block styles are unlayered, so [they override the global styles](https://develop
 | `status-table` | Tabular component status presentation |
 | `table` | General authored table decoration |
 | `tabs` | SWC tab groups built from labels and the following page or fragment sections |
-| `usage` | Recommended/not-recommended media guidance panels |
-| `youtube` | Link-triggered embedded YouTube player |
+| `usage` | Recommended/not-recommended guidance panels, holding images or videos |
+| `video` | Uploaded MP4 with its own play/pause control, or a YouTube or Adobe Video Publishing Cloud poster that loads the provider's player on activation |
 
 Read the implementation before changing an authored contract. Some blocks
 support multiple shapes or infer behavior from row counts, icons, and variant

@@ -1,3 +1,5 @@
+import { buildPlayerFromLink } from '../../scripts/utils/video-player.js';
+
 const INDICATOR_TYPES = {
   docheck: 'do',
   dontcross: 'dont',
@@ -31,7 +33,13 @@ function buildPanel(mediaCell, captionCell, indicatorCell) {
 
   const figure = document.createElement('figure');
   figure.className = `usage-panel usage-panel-${type}`;
-  if (mediaCell) { figure.append(...mediaCell.childNodes); }
+  // A link to a video file becomes a player; everything else is passed through.
+  const player = buildPlayerFromLink(mediaCell?.querySelector('a[href]'));
+  if (player) {
+    figure.append(player);
+  } else if (mediaCell) {
+    figure.append(...mediaCell.childNodes);
+  }
   watchImageError(figure);
 
   const badge = document.createElement('span');

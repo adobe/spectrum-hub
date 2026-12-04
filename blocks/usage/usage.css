@@ -108,6 +108,17 @@
       }
     }
 
+    /* The shared player leaves sizing to whatever hosts it, and a panel
+       frames its media 16:9. The video fills the stage, so the rules above
+       for a panel image must not also apply to it. */
+    .video-stage {
+      aspect-ratio: 16 / 9;
+
+      img {
+        block-size: 100%;
+      }
+    }
+
     @container usage (width >= 800px) {
       grid-column: 2;
     }
