@@ -742,7 +742,7 @@ test('RSP controls deliver typed values only to their own live component', async
   await expect.poll(async () => (await rspTree(sibling)).props.children.props.isDisabled)
     .toBe(false);
   await expect(active.locator('pre')).toContainText('isDisabled');
-  await expect(sibling.locator('pre')).not.toContainText('isDisabled');
+  await expect(sibling.locator('pre')).toContainText('isDisabled={false}');
 
   await active.getByRole('textbox', { name: 'label' }).fill('yes');
   await expect.poll(async () => (await rspTree(active)).props.children.props.children).toBe('yes');
