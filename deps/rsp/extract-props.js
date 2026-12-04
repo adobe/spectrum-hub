@@ -174,6 +174,10 @@ export async function main({
     let props;
     try {
       props = await extractComponentProps(component, config, sharedFileCache);
+      if (strict) {
+        const failed = [...sharedFileCache].find(([, source]) => source === null);
+        if (failed) { throw new Error(`Failed to fetch declaration: ${failed[0]}`); }
+      }
     } catch (err) {
       if (strict) {
         throw new Error(`Failed to extract ${component}: ${err.message}`, { cause: err });

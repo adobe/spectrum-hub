@@ -783,6 +783,34 @@ describe('buildRspSnippet — composite components', () => {
     expect(root.children[0].hasAttribute('status')).to.be.false;
     expect(root.children[1].textContent).to.equal('Details');
   });
+
+  it('replaces nested RSP composite content with explicit text controls, including empty text', () => {
+    const markup = '<ResponseStatus status="success"><ResponseStatusTitle>Done</ResponseStatusTitle><ResponseStatusPanel><ExecutionTrace>Original details</ExecutionTrace></ResponseStatusPanel></ResponseStatus>';
+    for (const property of ['children', 'text', 'label']) {
+      for (const value of ['Updated panel', '']) {
+        const snippet = buildRspSnippet('ResponseStatusPanel', {
+          [property]: { value },
+        }, markup);
+        const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+        const panel = root.querySelector('ResponseStatusPanel');
+        expect(root.tagName).to.equal('ResponseStatus');
+        expect(root.getAttribute('status')).to.equal('success');
+        expect(root.querySelector('ResponseStatusTitle').textContent).to.equal('Done');
+        expect(panel.textContent).to.equal(value);
+        expect(panel.children).to.have.length(0);
+      }
+    }
+  });
+
+  it('keeps composite children when the content control is undefined and label is a real prop', () => {
+    const snippet = buildRspSnippet('MessageSource', {
+      label: { value: 'Updated sources' },
+      children: { value: undefined },
+    }, '<MessageSource><SourceList><SourceListItem>Documentation</SourceListItem></SourceList></MessageSource>', true);
+    const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+    expect(root.getAttribute('label')).to.equal('Updated sources');
+    expect(root.querySelector('SourceListItem').textContent).to.equal('Documentation');
+  });
 });
 
 // --- buildRspSnippet — self-closing / no-children components ----------------

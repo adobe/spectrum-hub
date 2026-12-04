@@ -137,8 +137,9 @@ Compatibility or generation failures stop the run before publication. Releases
 still require review and merge; the workflow does not update production pins
 directly. Scheduled and manual runs check out the repository's default branch,
 so this automation takes effect after the workflow change merges there.
-The workflow uses strict extraction: a failed component or missing props
-interface aborts the run instead of keeping that component's previous catalog.
+The workflow uses strict extraction: a failed component, missing props interface,
+or failed declaration dependency fetch aborts the run before writing that
+component's catalog.
 Without `--strict`, local extraction retains its warning-and-continue behavior.
 
 ### Additive playground runtime manifest

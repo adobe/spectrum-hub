@@ -156,9 +156,13 @@ describe('extractComponentProps', () => {
     };
   }
 
-  for (const [label, source] of [
+  for (const [label, source, error = /Example/] of [
     ['unavailable component types', null],
     ['a missing props interface', 'export interface OtherProps {}'],
+    ['unavailable inherited types', `
+      import { SharedProps } from './Shared';
+      export interface ExampleProps extends SharedProps { own?: boolean; }
+    `, /Shared\.d\.ts/],
   ]) {
     it(`strict extraction rejects ${label} without publishing or pruning catalogs`, async (t) => {
       const outputDir = mkdtempSync(join(tmpdir(), 'rsp-strict-'));
@@ -174,7 +178,7 @@ describe('extractComponentProps', () => {
           strict: true,
           components: { Example: { interface: 'ExampleProps' } },
           outputDir,
-        }), /Example/);
+        }), error);
         assert.equal(readFileSync(join(outputDir, 'Example.json'), 'utf8'), 'existing catalog');
         assert.deepEqual(readdirSync(outputDir).sort(), ['Example.json', 'Removed.json']);
       } finally {

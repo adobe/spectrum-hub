@@ -8,7 +8,7 @@ import {
   FREEFORM_CONTROLS,
   TEXT_KEYS,
 } from './playground-data.js';
-import { hasLabelProp } from '../../deps/rsp/playground/apply-rsp-prop.js';
+import { hasLabelProp, resolveRspPropKey } from '../../deps/rsp/playground/apply-rsp-prop.js';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 import { getPlaygroundConfig } from '../../scripts/utils/implementations.js';
 import { isUnsetOption, optionLabel } from '../../deps/shared/playground/unset-control-options.js';
@@ -299,6 +299,11 @@ export function buildRspSnippet(
     trigger && propsOwner(routeName) ? trigger : el,
     (value) => (typeof value === 'number' || typeof value === 'boolean' ? `{${value}}` : value),
   );
+  Object.entries(currentProps).forEach(([property, { value }]) => {
+    if (value !== undefined && resolveRspPropKey(property, hasRealLabelProp) === 'children') {
+      el.textContent = value;
+    }
+  });
 
   const withImports = (snippet) => {
     if (!fragmentRoot) { return snippet; }
