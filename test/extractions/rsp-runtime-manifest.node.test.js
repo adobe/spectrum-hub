@@ -238,6 +238,23 @@ describe('generateRuntimeManifest', () => {
     assert.ok(fixture.requests.includes('https://esm.sh/react@19.3.1/package.json'));
   });
 
+  it('reports omitted exports during locked generation and check mode', async (t) => {
+    const fixture = generationFixture(t);
+    const components = JSON.parse(readFileSync(fixture.componentsPath, 'utf8'));
+    components.MissingWidget = { interface: 'MissingWidgetProps' };
+    writeFileSync(fixture.componentsPath, JSON.stringify(components));
+    const warn = t.mock.method(console, 'warn', () => {});
+
+    await generateRuntimeManifest({ ...fixture, locked: true });
+    await generateRuntimeManifest({ ...fixture, check: true });
+
+    assert.equal(warn.mock.callCount(), 2);
+    for (const { arguments: [message] } of warn.mock.calls) {
+      assert.match(message, /@react-spectrum\/s2@1\.8\.2/);
+      assert.match(message, /MissingWidget/);
+    }
+  });
+
   it('check mode reports stale bytes without overwriting them', async (t) => {
     const fixture = generationFixture(t);
     await generateRuntimeManifest(fixture);
@@ -585,7 +602,8 @@ describe('buildRuntimeManifest', () => {
       );
     });
 
-    it('omits an internal declaration that is not a published runtime export', () => {
+    it('warns with the package version and names of omitted runtime exports', (t) => {
+      const warn = t.mock.method(console, 'warn', () => {});
       const source = createRspRuntimeSource({
         packageMetadata: { version: '1.7.1', peerDependencies: { react: '^19' } },
         packageFiles: [
@@ -594,14 +612,23 @@ describe('buildRuntimeManifest', () => {
           '/dist/private/ClearButton.mjs',
           '/illustrations/gradient/generic1/Image.mjs',
         ],
-        components: { ClearButton: { interface: 'ClearButtonProps' } },
+        components: {
+          ClearButton: { interface: 'ClearButtonProps' },
+          MissingButton: { interface: 'MissingButtonProps' },
+          AiButton: { interface: 'AiButtonProps', package: 'ai' },
+        },
         publicRootSource: 'export { Button } from "./Button.mjs";',
       });
 
       assert.deepEqual(source.entries, {});
+      assert.equal(warn.mock.callCount(), 1);
+      assert.match(warn.mock.calls[0].arguments[0], /@react-spectrum\/s2@1\.7\.1/);
+      assert.match(warn.mock.calls[0].arguments[0], /ClearButton, MissingButton/);
+      assert.doesNotMatch(warn.mock.calls[0].arguments[0], /AiButton/);
     });
 
-    it('maps a root-only public export to its private runtime origin for CSS crawling', () => {
+    it('maps a root-only public export without an omission warning', (t) => {
+      const warn = t.mock.method(console, 'warn', () => {});
       const source = createRspRuntimeSource({
         packageMetadata: { version: '1.7.1', peerDependencies: { react: '^19' } },
         packageFiles: [
@@ -610,7 +637,7 @@ describe('buildRuntimeManifest', () => {
           '/dist/private/DialogTrigger.mjs',
           '/illustrations/gradient/generic1/Image.mjs',
         ],
-        components: { DialogTrigger: { interface: 'DialogTriggerProps' } },
+        components: { DialogTrigger: { interface: 'DialogTriggerProps', file: 'Dialog' } },
         publicRootSource: `
           import {DialogTrigger as $dialog} from "../private/DialogTrigger.mjs";
           export {$dialog as DialogTrigger};
@@ -618,6 +645,7 @@ describe('buildRuntimeManifest', () => {
       });
 
       assert.equal(source.entries.DialogTrigger, '/dist/private/DialogTrigger.mjs');
+      assert.equal(warn.mock.callCount(), 0);
     });
   });
 

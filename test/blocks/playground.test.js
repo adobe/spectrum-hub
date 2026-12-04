@@ -1019,6 +1019,9 @@ async function connectSwcPreview(iframe, sandbox) {
 //  - "variant" only exists in the RSP data, so it's absent from the SWC data used here.
 //  - "size" exists in the SWC data but its type ("ElementSize") can't be resolved to options.
 //  - "isDisabled" resolves to a working boolean control via SWC name normalization.
+let rspRuntimeManifest;
+let rspComponentRoster;
+
 function stubPlaygroundFetch(sandbox, overrides = {}) {
   const componentsSheet = overrides.components
     ?? [{ Component: 'Button', Properties: 'variant, size, isDisabled' }];
@@ -1056,6 +1059,10 @@ function stubPlaygroundFetch(sandbox, overrides = {}) {
     if (url.includes('sheet=controls')) { return jsonResponse({ data: controlsSheet }); }
     if (url.includes('/deps/rsp/data/')) { return jsonResponse(rspBody); }
     if (url.includes('/deps/swc/data/')) { return jsonResponse(swcBody); }
+    if (url.includes('/deps/rsp/playground/runtime-manifest.json')) {
+      return jsonResponse(rspRuntimeManifest);
+    }
+    if (url.includes('/deps/rsp/components.json')) { return jsonResponse(rspComponentRoster); }
     // 404 unless a test opts in — the default fixtures have no snippet fragment.
     if (url.includes('/snippets/') && overrides.markup) {
       return new Response(overrides.markup, { status: 200 });
@@ -1069,6 +1076,13 @@ describe('playground block — init()', () => {
   let el;
   let logStub;
   let warnStub;
+
+  before(async () => {
+    [rspRuntimeManifest, rspComponentRoster] = await Promise.all([
+      fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+      fetch('/deps/rsp/components.json').then((response) => response.json()),
+    ]);
+  });
 
   beforeEach(() => {
     sandbox = sinon.createSandbox();
@@ -1191,19 +1205,25 @@ describe('playground block — init()', () => {
       const originalState = window.history.state;
       const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status' });
       document.body.append(rspEl);
+      const runtimeFailure = new Promise((resolve) => {
+        logStub.withArgs('playground: preview failed').callsFake(() => resolve());
+      });
       let preview;
       try {
         window.history.replaceState(originalState, '', path);
         await init(rspEl);
-        preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
-        expect(preview.initial.model.componentTitle).to.equal('ResponseStatus');
         if (usesAi) {
+          preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
+          expect(preview.initial.model.componentTitle).to.equal('ResponseStatus');
           expect(preview.initial.model.runtimeSource).to.equal('ai');
-          expect(preview.initial.runtime.modules.some(({ url }) => url.includes('/ai@0.5.2')))
+          expect(preview.initial.runtime.modules
+            .some(({ url }) => url.includes(`/ai@${manifest.sources.ai.packageVersion}`)))
             .to.be.true;
         } else {
-          expect(preview.initial.model.runtimeSource).to.be.undefined;
-          expect(preview.initial.runtime).to.be.null;
+          await runtimeFailure;
+          expect(rspEl.querySelector('[role="alert"]').textContent)
+            .to.include('Unknown pinned RSP export: ResponseStatus.');
+          expect(rspEl.querySelector('iframe')).to.be.null;
         }
       } finally {
         preview?.close();
@@ -1421,21 +1441,25 @@ describe('playground block — init()', () => {
     expect(status.textContent).to.equal('Component preview updated: isDisabled is now no.');
   });
 
-  // The iframe's own document does an async fetch (per-component markup) before
-  // it registers its prop-update listener, so the outer iframe's `load` event
-  // fires well before that listener exists. Sending on `load` alone silently
-  // drops the very first batch of prop values (including e.g. a textfield's
-  // default label) — the iframe must explicitly signal readiness instead.
-  it('does not send prop updates to the iframe on load alone', async () => {
-    stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+  it('waits for legacy preview-ready before sending initial props to a native frame', async () => {
+    stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'Button', Properties: 'variant' }],
+      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
+    });
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     iframe.dispatchEvent(new Event('load'));
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'preview-ready' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
+      '*',
+    )).to.be.true;
   });
 
   it('initializes SWC over the authenticated channel with resolved property values', async () => {
@@ -1450,11 +1474,12 @@ describe('playground block — init()', () => {
     connection.close();
   });
 
-  it('ignores a preview-ready message from an unrelated frame', async () => {
-    stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+  it('accepts legacy preview-ready only from its own native frame', async () => {
+    stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'Button', Properties: 'variant' }],
+      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
+    });
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1466,32 +1491,20 @@ describe('playground block — init()', () => {
     }));
     otherFrame.remove();
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'preview-ready' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
+      '*',
+    )).to.be.true;
   });
 
-  // The shell used to re-fetch snippets/<component>.html itself; it now asks the
-  // block for the copy already fetched by fetchPlaygroundInputs, over the same
-  // postMessage channel as preview-ready, so the file is only ever fetched once.
-  it('answers the iframe\'s markup-request with the already-fetched snippet markup', async () => {
+  it('ignores legacy markup-request and initializes RSP markup over the shared channel', async () => {
+    const markup = '<Button>Authored label</Button>';
+    stubPlaygroundFetch(sandbox, { markup });
     el.children[0].children[1].textContent = 'rsp';
-    sandbox.stub(window, 'fetch').callsFake(async (input) => {
-      const url = String(input);
-      if (url.includes('sheet=components')) {
-        return jsonResponse({ data: [{ Component: 'Button', Properties: 'isDisabled' }] });
-      }
-      if (url.includes('sheet=controls')) {
-        return jsonResponse({ data: [{ Property: 'isDisabled', control: 'picker' }] });
-      }
-      if (url.includes('/deps/rsp/data/')) { return jsonResponse([]); }
-      if (url.includes('/deps/swc/data/')) {
-        return jsonResponse([{
-          property: 'disabled', attribute: 'disabled', type: 'boolean', kind: 'boolean', values: [],
-        }]);
-      }
-      if (url.includes('/deps/rsp/playground/snippets/button.jsx')) {
-        return new Response('<swc-button>Label</swc-button>', { status: 200 });
-      }
-      return new Response('', { status: 404 });
-    });
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1503,13 +1516,15 @@ describe('playground block — init()', () => {
       sinon.match({ type: 'markup-response' }),
       '*',
     )).to.be.false;
+    postMessageSpy.restore();
+    const connection = await connectSwcPreview(iframe, sandbox);
+    expect(connection.initial.model.snippetMarkup).to.equal(markup);
+    connection.close();
   });
 
-  it('ignores a markup-request from an unrelated frame', async () => {
+  it('answers a legacy markup-request only from its own native frame', async () => {
     stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1521,6 +1536,14 @@ describe('playground block — init()', () => {
     }));
     otherFrame.remove();
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'markup-response')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'markup-request' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'markup-response', markup: '' }),
+      '*',
+    )).to.be.true;
   });
 
   it('posts an updated prop value to the iframe when a control changes', async () => {

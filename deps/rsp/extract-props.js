@@ -25,8 +25,6 @@ import { typeToDisplayString, typeToValues, declaredValueOrder, propKind } from 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = join(__dirname, 'data');
 const COMPONENTS_FILE = join(__dirname, 'components.json');
-const PACKAGE_PINS = JSON.parse(readFileSync(join(__dirname, 'version.json'), 'utf8'));
-
 const ALLOW_LIST = JSON.parse(readFileSync(COMPONENTS_FILE, 'utf8'));
 
 // S2 omits these from public component APIs (Omit<..., 'className' | 'style' | ...>) in

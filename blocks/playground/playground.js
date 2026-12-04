@@ -797,21 +797,15 @@ export default async function init(el) {
   }));
   const runtimePromise = implementation === 'rsp'
     ? modelPromise.then(async (model) => {
-      try {
-        const [manifest, roster] = await Promise.all([
-          resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
-          resources.json(`${base}/deps/rsp/components.json`),
-        ]);
-        const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
-        if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
-          model.runtimeSource = 'ai';
-        }
-        model.runtime = buildRspRuntime(model, manifest);
-      } catch (error) {
-        model.runtime = null;
-        getConfig().log('playground: pinned RSP runtime unavailable', error);
+      const [manifest, roster] = await Promise.all([
+        resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
+        resources.json(`${base}/deps/rsp/components.json`),
+      ]);
+      const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
+      if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
+        model.runtimeSource = 'ai';
       }
-      return model.runtime ?? null;
+      return buildRspRuntime(model, manifest);
     })
     : Promise.resolve(null);
   const snippetStatePromise = implementation === 'swc'

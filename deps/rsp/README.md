@@ -79,10 +79,11 @@ They do not simulate an AI service, submit prompts to a backend, or add applicat
 callbacks to suggestions. Attachment selection uses the package's default attachment
 renderer. The pixel loader starts paused.
 
-These XML-compatible JSX files prepare content for Phase 6 of the
+These XML-compatible JSX files provide content for Phase 6 of the
 [playground rollout](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
-They do not activate AI previews or change the legacy renderer. The shared RSP
-adapter consumes the compositions using the committed S2, AI, and React pins.
+Fresh RSP parents use the shared shell, with AI previews enabled only on exact
+`patterns` path segments for AI-owned roster entries. The shared RSP adapter
+consumes the compositions using the committed S2, AI, and React pins.
 There is no runtime JSX evaluation or additional build step.
 
 Parent contexts are included for threads, attachment grids, status panels, source
@@ -148,8 +149,8 @@ Without `--strict`, local extraction retains its warning-and-continue behavior.
 each export's styles and AI's S2 support imports. The fixed S2/AI package settings
 live in `playground-runtime-sources.js`.
 
-[`version.json`](version.json) owns the package pins: S2 `1.8.2`,
-AI `0.5.2`, and React/ReactDOM `19.3.1`. The manifest derives its version metadata
+[`version.json`](version.json) owns the current S2, AI, and React/ReactDOM
+package pins. The manifest derives its version metadata
 from these same pins and remains self-contained. Discovery, extraction, and
 fresh RSP previews use these versions.
 
@@ -187,14 +188,19 @@ This is not a crash-safe, multi-file transaction.
 
 Use locked generation when rebuilding the current release without upgrading
 packages. Missing modules or required stylesheet canaries fail generation.
+Generation and check mode warn with the package version and component names
+when roster entries have no published runtime entry. These warnings do not
+fail the run: some declarations are not runtime exports. An omitted export
+remains unavailable to pinned previews. Status-table exclusions in
+`deps/roster-excludes.json` do not define runtime availability.
 
 The manifest records support imports; it does not itself establish shared S2
-contexts. The unused adapter below externalizes AI's S2 imports and maps them
-to the same S2 instance. Connecting extraction and production preview consumers
-to these pins is a separate activation step. See the
+contexts. The shared adapter below externalizes AI's S2 imports and maps them
+to the same S2 instance. Discovery, extraction, and fresh production preview
+consumers use the coordinated pins. See the
 [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
-### Unused shared-shell adapter
+### Shared-shell adapter
 
 [`build-preview-runtime.js`](./playground/build-preview-runtime.js) prepares
 module, stylesheet, and import-map descriptors from a resolved model and the
@@ -206,9 +212,12 @@ bundle their SVG dependencies and externalize only their S2 context module.
 [`rsp-preview.js`](./playground/rsp-preview.js) installs the import map before
 loading that runtime, preserves nested target and overlay ownership, applies
 typed controls/themes, reports React and stylesheet errors, and owns teardown.
-Its additive tree builder leaves the legacy composition helper unchanged.
-Only the test harness uses this path; the active parent and legacy document
-retain their existing behavior. See the
+Its tree builder leaves the legacy composition helper unchanged.
+Fresh RSP parents prepare the runtime and initialize this adapter through the
+authenticated shared-shell channel. Runtime-preparation failures reach the
+parent alert with their original cause, rather than a missing-runtime fallback.
+Cached legacy parents retain the legacy document and message protocol until
+the rollout's cache, open-tab, and rollback retirement gates pass. See the
 [adapter contract](../docs/PLAYGROUND-CONTRACT.md#rsp-s2ai) for model fields and
 the remaining activation gates.
 

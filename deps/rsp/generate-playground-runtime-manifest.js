@@ -51,10 +51,11 @@ export function createRspRuntimeSource({
 }) {
   const packageVersion = requireExactVersion(packageMetadata?.version, 'RSP package');
   const files = [...new Set(packageFiles)].sort((a, b) => a.localeCompare(b));
-  const entries = Object.fromEntries(Object.entries(components)
+  const sourceComponents = Object.entries(components)
     .filter(([, config]) => (config.package ?? 's2')
       === (sourceConfig.packageName === '@react-spectrum/ai' ? 'ai' : 's2'))
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a.localeCompare(b));
+  const entries = Object.fromEntries(sourceComponents
     .map(([component, config]) => [
       component,
       entryPath(component, config, files, publicRootSource),
@@ -82,6 +83,15 @@ export function createRspRuntimeSource({
     if (!files.includes(external.entryPath)) {
       throw new Error(`${tagName} has no runtime entry in the concrete package listing.`);
     }
+  }
+  const missing = sourceComponents
+    .map(([name]) => name)
+    .filter((name) => !Object.hasOwn(entries, name));
+  if (missing.length) {
+    console.warn(
+      `Warning: ${sourceConfig.packageName}@${packageVersion} has no published runtime entry for: `
+      + `${missing.join(', ')}. These exports are unavailable to pinned previews.`,
+    );
   }
   return {
     packageName: sourceConfig.packageName,
