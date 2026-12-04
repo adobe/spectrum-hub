@@ -28,17 +28,8 @@ const require = createRequire(import.meta.url);
 const TS_LIB_DIR = join(dirname(require.resolve('typescript/package.json')), 'lib');
 const PACKAGE_PINS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'version.json'), 'utf8'));
 
-// Matches a bare/relative module specifier in an import or export-from statement.
-// Cheap and deliberately not a real parse - only used to discover *which* files exist,
-// real type information comes from the ts.Program built in phase 2.
-const IMPORT_SPECIFIER_RE = /(?:import|export)(?:\s+type)?(?:[^'";]*?\bfrom\b)?\s*['"]([^'"]+)['"]/g;
-
 export function extractImportSpecifiers(source) {
-  const specifiers = new Set();
-  for (const m of source.matchAll(IMPORT_SPECIFIER_RE)) {
-    specifiers.add(m[1]);
-  }
-  return [...specifiers];
+  return [...new Set(ts.preProcessFile(source).importedFiles.map(({ fileName }) => fileName))];
 }
 
 async function fetchWithFallback(canonicalPath, fetchImpl) {
