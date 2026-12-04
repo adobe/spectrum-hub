@@ -25,6 +25,7 @@ function frame(sandbox) {
     isConnected: true,
     src: `${window.location.origin}/blocks/playground/preview/index.html?frame=${frameId}`,
     contentWindow: { postMessage: sinon.spy() },
+    style: {},
     hasAttribute: (name) => element.hasAttribute(name),
     sandbox: element.sandbox,
   });
@@ -302,6 +303,33 @@ describe('unused playground coordinator', () => {
     port.postMessage({ type: 'preview-mounted', frameId });
     await mounted;
     expect(onMounted.calledOnce).to.be.true;
+  });
+
+  it('applies valid content heights only to their registered iframe', async () => {
+    const first = frame();
+    const second = frame();
+    coordinator.register(first, { frameId: 'first', init, onError });
+    coordinator.register(second, { frameId: 'second', init, onError });
+    ready(first, 'first');
+    ready(second, 'second');
+    const firstPort = channels[0].port2;
+    const secondPort = channels[1].port2;
+    await Promise.all([
+      message(firstPort, 'preview-init'),
+      message(secondPort, 'preview-init'),
+    ]);
+
+    firstPort.postMessage({ type: 'preview-size', frameId: 'first', height: 432 });
+    secondPort.postMessage({ type: 'preview-size', frameId: 'second', height: 520 });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(first.style.blockSize).to.equal('432px');
+    expect(second.style.blockSize).to.equal('520px');
+
+    firstPort.postMessage({ type: 'preview-size', frameId: 'first', height: -1 });
+    firstPort.postMessage({ type: 'preview-size', frameId: 'first', height: 0 });
+    firstPort.postMessage({ type: 'preview-size', frameId: 'first', height: '600' });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(first.style.blockSize).to.equal('432px');
   });
 
   it('surfaces adapter errors and unregisters the failed frame', async () => {

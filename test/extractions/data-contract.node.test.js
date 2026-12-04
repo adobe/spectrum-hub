@@ -149,25 +149,13 @@ describe('values are in declaration order', () => {
 // component going missing fails, and fixing a known gap also fails, which is the prompt
 // to delete its entry here.
 describe('every rostered RSP component has a data file', () => {
-  const KNOWN_MISSING = [
-    // discover-components.js captures the props type with `[^&>]+`, which truncates at
-    // the first `>` inside a generic argument. LabeledValue is declared
-    //   ForwardRefExoticComponent<LabeledValueProps<LabeledValueTypes> & RefAttributes<…>>
-    // so the roster records the malformed `LabeledValueProps<LabeledValueTypes`, which
-    // resolves to nothing. Fixing it needs the capture to stop at the generic's own
-    // closing bracket AND extract-props to resolve a generic *type alias* — its
-    // LabeledValueProps<T> is `type`, not `interface`, so the type argument has to be
-    // instantiated before the checker will yield properties.
-    'LabeledValue',
-  ];
-
   it('writes one data file per roster entry', () => {
     const roster = Object.keys(JSON.parse(readFileSync(join(DEPS, 'rsp/components.json'), 'utf8')));
     const extracted = new Set(readdirSync(join(DEPS, 'rsp/data'))
       .filter((file) => file.endsWith('.json'))
       .map((file) => file.replace(/\.json$/, '')));
     const missing = roster.filter((component) => !extracted.has(component));
-    assert.deepEqual(missing.sort(), [...KNOWN_MISSING].sort());
+    assert.deepEqual(missing, []);
   });
 
   it('writes no data file without a roster entry', () => {

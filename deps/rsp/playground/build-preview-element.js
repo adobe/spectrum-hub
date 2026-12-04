@@ -23,18 +23,18 @@ export function findPreviewTarget(root, name) {
   return null;
 }
 
+export function parsePreviewAttributeValue(value) {
+  if (value === '{true}' || value === '{false}') { return value === '{true}'; }
+  if ((value.startsWith('{{') || value.startsWith('{[')) && value.endsWith('}')) {
+    return JSON.parse(value.slice(1, -1));
+  }
+  return parseRspAttributeValue(value);
+}
+
 export function previewProps(node) {
-  return Object.fromEntries([...node.attributes].map(({ name, value }) => {
-    let parsed;
-    if (value === '{true}' || value === '{false}') {
-      parsed = value === '{true}';
-    } else if ((value.startsWith('{{') || value.startsWith('{[')) && value.endsWith('}')) {
-      parsed = JSON.parse(value.slice(1, -1));
-    } else {
-      parsed = parseRspAttributeValue(value);
-    }
-    return [name, parsed];
-  }));
+  return Object.fromEntries([...node.attributes].map(({ name, value }) => (
+    [name, parsePreviewAttributeValue(value)]
+  )));
 }
 
 export function buildPreviewChildren(node, renderElement) {

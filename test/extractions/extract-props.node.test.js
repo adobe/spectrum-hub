@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import {
+  mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   pruneStaleData,
@@ -7,9 +12,12 @@ import {
   findInterfaceDeclaration,
   extractPropsFromType,
   extractComponentProps,
+  main,
 } from '../../deps/rsp/extract-props.js';
 import { buildProgram } from '../../deps/rsp/build-ts-checker.js';
 import { componentFileNames, discoverComponents } from '../../deps/rsp/discover-components.js';
+
+const packagePins = JSON.parse(readFileSync(new URL('../../deps/rsp/version.json', import.meta.url), 'utf8'));
 
 describe('buildComponentData', () => {
   const props = [{ property: 'size', type: "'M'" }];
@@ -134,12 +142,90 @@ describe('extractPropsFromType', () => {
 
 describe('extractComponentProps', () => {
   function makeMockFetch(sourcesByCanonicalPath) {
+    const sourcesByUrl = Object.fromEntries(Object.entries(sourcesByCanonicalPath)
+      .map(([path, source]) => {
+        const pinnedPath = path.replace(
+          /^@react-spectrum\/(s2|ai)\//,
+          (_, pkg) => `@react-spectrum/${pkg}@${packagePins[pkg]}/`,
+        );
+        return [`https://unpkg.com/${pinnedPath}`, source];
+      }));
     return async (url) => {
-      const canonicalPath = url.replace(/^https:\/\/unpkg\.com\//, '');
-      const text = sourcesByCanonicalPath[canonicalPath];
+      const text = sourcesByUrl[url];
       return { ok: text !== undefined, status: text !== undefined ? 200 : 404, text: async () => text ?? '' };
     };
   }
+
+  for (const [label, source, error = /Example/] of [
+    ['unavailable component types', null],
+    ['a missing props interface', 'export interface OtherProps {}'],
+    ['unavailable inherited types', `
+      import { SharedProps } from './Shared';
+      export interface ExampleProps extends SharedProps { own?: boolean; }
+    `, /Shared\.d\.ts/],
+  ]) {
+    it(`strict extraction rejects ${label} without publishing or pruning catalogs`, async (t) => {
+      const outputDir = mkdtempSync(join(tmpdir(), 'rsp-strict-'));
+      t.after(() => rmSync(outputDir, { recursive: true, force: true }));
+      writeFileSync(join(outputDir, 'Example.json'), 'existing catalog');
+      writeFileSync(join(outputDir, 'Removed.json'), 'existing stale catalog');
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = makeMockFetch(source === null ? {} : {
+        '@react-spectrum/s2/dist/types/src/Example.d.ts': source,
+      });
+      try {
+        await assert.rejects(main({
+          strict: true,
+          components: { Example: { interface: 'ExampleProps' } },
+          outputDir,
+        }), error);
+        assert.equal(readFileSync(join(outputDir, 'Example.json'), 'utf8'), 'existing catalog');
+        assert.deepEqual(readdirSync(outputDir).sort(), ['Example.json', 'Removed.json']);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  }
+
+  it('strictly extracts discovered generic aliases with their concrete type arguments', async (t) => {
+    const source = `
+      type ValueProps<T> = T extends number
+        ? { value: T; formatOptions?: 'decimal' | 'percent' }
+        : { value: T; formatOptions?: never };
+      type LabeledValueTypes = number | string;
+      export interface LabeledValueBaseProps {
+        label: string;
+        size?: 'S' | 'M';
+      }
+      export type LabeledValueProps<T> = ValueProps<T> & LabeledValueBaseProps;
+      export declare const LabeledValue: import("react").ForwardRefExoticComponent<LabeledValueProps<LabeledValueTypes> & import("react").RefAttributes<unknown>>;
+    `;
+    const components = await discoverComponents(['LabeledValue'], async () => source, 's2');
+    const outputDir = mkdtempSync(join(tmpdir(), 'rsp-generic-'));
+    t.after(() => rmSync(outputDir, { recursive: true, force: true }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = makeMockFetch({
+      '@react-spectrum/s2/dist/types/src/LabeledValue.d.ts': source,
+      '@types/react/index.d.ts': `
+        export interface ForwardRefExoticComponent<P> { (props: P): unknown; }
+        export interface RefAttributes<T> { ref?: T; }
+      `,
+    });
+    try {
+      await main({ strict: true, components, outputDir });
+      const { props } = JSON.parse(readFileSync(join(outputDir, 'LabeledValue.json'), 'utf8'));
+      const by = Object.fromEntries(props.map((prop) => [prop.property, prop]));
+      assert.deepEqual(Object.keys(by).sort(), ['formatOptions', 'label', 'size', 'value']);
+      assert.match(by.value.type, /number/);
+      assert.match(by.value.type, /string/);
+      assert.equal(by.value.required, true);
+      assert.deepEqual(by.formatOptions.values, ['decimal', 'percent']);
+      assert.deepEqual(by.size.values, ['S', 'M']);
+      assert.equal(by.label.inheritedFrom, 'LabeledValueBaseProps');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 
   it('extracts discovered AI declarations with nested paths and inherited S2 props', async () => {
     const sources = {

@@ -50,6 +50,17 @@ describe('findComponentInterface', () => {
     assert.equal(findComponentInterface(source, 'ToggleButton'), 'ToggleButtonProps');
   });
 
+  for (const wrapper of ['React.ForwardRefExoticComponent', 'import("react").ForwardRefExoticComponent']) {
+    it(`preserves nested generic props in ${wrapper}`, () => {
+      const source = `export declare const LabeledValue: ${wrapper}<LabeledValueProps<RangeValue<number | string>> & React.RefAttributes<HTMLDivElement>>;`;
+
+      assert.equal(
+        findComponentInterface(source, 'LabeledValue'),
+        'LabeledValueProps<RangeValue<number | string>>',
+      );
+    });
+  }
+
   it('falls back to a "<Component>Props" interface when there is no ForwardRefExoticComponent', () => {
     const source = `
       export interface ToastContainerProps { placement?: string; }

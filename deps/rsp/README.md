@@ -79,10 +79,11 @@ They do not simulate an AI service, submit prompts to a backend, or add applicat
 callbacks to suggestions. Attachment selection uses the package's default attachment
 renderer. The pixel loader starts paused.
 
-These XML-compatible JSX files prepare content for Phase 6 of the
+These XML-compatible JSX files provide content for Phase 6 of the
 [playground rollout](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
-They do not activate AI previews or change the legacy renderer. The shared RSP
-adapter consumes the compositions using the committed S2, AI, and React pins.
+Fresh RSP parents use the shared shell, with AI previews enabled only on exact
+`patterns` path segments for AI-owned roster entries. The shared RSP adapter
+consumes the compositions using the committed S2, AI, and React pins.
 There is no runtime JSX evaluation or additional build step.
 
 Parent contexts are included for threads, attachment grids, status panels, source
@@ -117,31 +118,45 @@ unit and accessibility suites remain independent of CDN availability.
 ## Running the extraction
 
 ```sh
+node deps/rsp/generate-playground-runtime-manifest.js --update-pins
 node deps/rsp/discover-components.js   # regenerates components.json, both packages
-node deps/rsp/extract-props.js         # regenerates data/*.json (several minutes)
+node deps/rsp/generate-playground-runtime-manifest.js --locked
+node deps/rsp/extract-props.js --strict # regenerates data/*.json (several minutes)
 node deps/build-status-index.js        # rebuilds the combined index
 ```
 
 `extract-props.js` shares one file cache across the whole run, so the ~250 base files common to every component are fetched once rather than per component. It also removes `data/*.json` for components no longer in `components.json`, and **fails closed** if the roster is less than half the size of the data directory — a broken discovery run must not be able to delete the catalog.
 
-Both scripts run daily via [`.github/workflows/extract-rsp-properties.yml`](../../.github/workflows/extract-rsp-properties.yml), which needs `npm ci` because the pipeline imports the real `typescript` package.
+The pipeline runs daily via [`.github/workflows/extract-rsp-properties.yml`](../../.github/workflows/extract-rsp-properties.yml), which needs `npm ci` because it imports the real `typescript` package.
+
+Each run resolves the latest AI release, its exact S2 dependency, and a compatible
+concrete React release before discovery. It then builds the manifest from the
+refreshed roster and extracts catalogs using those same pins. The existing bot
+PR includes `version.json`, the manifest, catalogs, and status outputs together.
+Compatibility or generation failures stop the run before publication. Releases
+still require review and merge; the workflow does not update production pins
+directly. Scheduled and manual runs check out the repository's default branch,
+so this automation takes effect after the workflow change merges there.
+The workflow uses strict extraction: a failed component, missing props interface,
+or failed declaration dependency fetch aborts the run before writing that
+component's catalog.
+Without `--strict`, local extraction retains its warning-and-continue behavior.
 
 ### Additive playground runtime manifest
 
 `generate-playground-runtime-manifest.js` prepares
-`playground/runtime-manifest.json` for the future shared preview runtime.
+`playground/runtime-manifest.json` for the shared preview runtime.
 `build-playground-runtime-manifest.js` walks published module imports to collect
 each export's styles and AI's S2 support imports. The fixed S2/AI package settings
 live in `playground-runtime-sources.js`.
 
-[`version.json`](version.json) owns the phase 2 runtime pins: S2 `1.8.2`,
-AI `0.5.2`, and React/ReactDOM `19.3.1`. The manifest derives its version metadata
-from these same pins and remains self-contained. Neither file selects versions
-for production consumers yet.
+[`version.json`](version.json) owns the current S2, AI, and React/ReactDOM
+package pins. The manifest derives its version metadata
+from these same pins and remains self-contained. Discovery, extraction, and
+fresh RSP previews use these versions.
 
-This tooling is not connected to discovery, extraction, the daily workflow, or
-the current previews. Adding or regenerating this artifact does not change
-production package selection, catalogs, or control behavior.
+Adding or regenerating the artifact requires its exact S2, AI, and React
+compatibility checks to pass.
 
 ```sh
 node deps/rsp/generate-playground-runtime-manifest.js --locked
@@ -156,7 +171,15 @@ Both modes reject missing, floating, or malformed pins, metadata that disagrees
 with a requested pin, an AI S2 dependency that differs from the selected S2 pin,
 and React/ReactDOM versions incompatible with either package's peer ranges.
 
-Without either flag, the generator resolves AI once, selects its exact S2
+`--update-pins` resolves and validates a compatible release using package metadata
+only, then writes `version.json`. It does not read the component roster or build
+the manifest. Run discovery next, followed by `--locked` generation, so newly
+discovered exports appear in the manifest. Do not combine `--update-pins` with
+`--locked` or `--check`. This mode is for the coordinated pipeline: until the
+remaining commands succeed, the local generated files can be out of sync.
+Do not publish those intermediate files.
+
+Without a flag, the generator resolves AI once, selects its exact S2
 dependency, and resolves a concrete React release from AI's peer range. It
 validates compatibility and builds the full graph before staging both generated
 artifacts. A build or staging failure leaves existing artifacts unchanged; a
@@ -164,16 +187,21 @@ publication failure rolls back any replaced artifact. If filesystem errors
 also prevent rollback, the error reports the retained backup for recovery.
 This is not a crash-safe, multi-file transaction.
 
-Use locked generation for this rollout slice rather than updating upstream
-versions. Missing modules or required stylesheet canaries fail generation.
+Use locked generation when rebuilding the current release without upgrading
+packages. Missing modules or required stylesheet canaries fail generation.
+Generation and check mode warn with the package version and component names
+when roster entries have no published runtime entry. These warnings do not
+fail the run: some declarations are not runtime exports. An omitted export
+remains unavailable to pinned previews. Status-table exclusions in
+`deps/roster-excludes.json` do not define runtime availability.
 
 The manifest records support imports; it does not itself establish shared S2
-contexts. The unused adapter below externalizes AI's S2 imports and maps them
-to the same S2 instance. Connecting extraction and production preview consumers
-to these pins is a separate activation step. See the
+contexts. The shared adapter below externalizes AI's S2 imports and maps them
+to the same S2 instance. Discovery, extraction, and fresh production preview
+consumers use the coordinated pins. See the
 [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
-### Unused shared-shell adapter
+### Shared-shell adapter
 
 [`build-preview-runtime.js`](./playground/build-preview-runtime.js) prepares
 module, stylesheet, and import-map descriptors from a resolved model and the
@@ -185,9 +213,12 @@ bundle their SVG dependencies and externalize only their S2 context module.
 [`rsp-preview.js`](./playground/rsp-preview.js) installs the import map before
 loading that runtime, preserves nested target and overlay ownership, applies
 typed controls/themes, reports React and stylesheet errors, and owns teardown.
-Its additive tree builder leaves the legacy composition helper unchanged.
-Only the test harness uses this path; the active parent and legacy document
-retain their existing behavior. See the
+Its tree builder leaves the legacy composition helper unchanged.
+Fresh RSP parents prepare the runtime and initialize this adapter through the
+authenticated shared-shell channel. Runtime-preparation failures reach the
+parent alert with their original cause, rather than a missing-runtime fallback.
+Cached legacy parents retain the legacy document and message protocol until
+the rollout's cache, open-tab, and rollback retirement gates pass. See the
 [adapter contract](../docs/PLAYGROUND-CONTRACT.md#rsp-s2ai) for model fields and
 the remaining activation gates.
 
@@ -197,7 +228,7 @@ Generated — do not edit by hand; the daily workflow overwrites it.
 
 | Field | Required | Meaning |
 | ----- | -------- | ------- |
-| **`interface`** | yes | The primary props interface to resolve, e.g. `ButtonProps`. |
+| **`interface`** | yes | The primary props interface or instantiated forward-ref props type, e.g. `ButtonProps` or `LabeledValueProps<LabeledValueTypes>`. |
 | **`file`** | no | The declaration path relative to `dist/types/src`, without `.d.ts`, when it differs from the component name. Supports nested paths such as `loader/react`. |
 | **`package`** | no | The publishing package, when it is not S2. Only `ai` today. |
 
@@ -230,7 +261,7 @@ This is distinct from the same table's `docs` field, which answers "which RSP **
 
 Most components need nothing — discovery finds them and the checker resolves them. When a component is missing or its props look wrong:
 
-1. Confirm it is in `components.json` with the right `interface`. Discovery supports `export declare const` and `export declare function`, including generic functions. When interface names differ, it can read a function's first parameter type if that references an exported interface in the same file.
+1. Confirm it is in `components.json` with the right `interface`. Discovery supports `export declare const` and `export declare function`, including generic functions. Forward-ref declarations retain complete generic arguments, and extraction resolves their instantiated props through the TypeScript checker. When interface names differ, discovery can read a function's first parameter type if that references an exported interface in the same file.
 2. Re-run `extract-props.js` and read the warnings. `"<Interface> not found in <file>.d.ts"` means `interface`/`file` is wrong.
 3. If a component resolves to **zero** props, check for an unresolved package or an intentionally empty upstream interface. `PromptFieldSubmitButtonProps` is intentionally empty. The catalog canary allows only that API to be empty and requires removing the exception if it gains props.
 
@@ -239,8 +270,6 @@ Most components need nothing — discovery finds them and the checker resolves t
 **`Omit<>` collapses on an unresolved heritage member.** If any interface in a chain references a package `locate-published-files.js` does not crawl, TypeScript collapses `Omit<T, K>` over that chain to zero properties — not just the unresolved part, the entire result, with no error. A component that suddenly reports no props almost always means a package needs adding to the crawl set. `react-aria`, `@types/react`, `react-stately`, and `@internationalized/date` are all in the set for exactly this reason.
 
 **`typescript` must stay on the 5.x line.** npm's `latest` tag points at the native/Go-ported compiler, whose default export is version metadata only — `ts.createProgram` and the rest of the classic API are absent. `package.json` pins `^5.9.3`; the caret keeps it off the 6.x/7.x line.
-
-**`LabeledValue` does not extract.** It is in the roster but produces no data file: `findComponentInterface`'s regex mismatches its declaration.
 
 **`PromptFieldContainer` does not register.** Its props interface is published as `PropFieldContainerProps` — an upstream typo, missing the `mt` — so neither the `<Component>Props` nor the `S2Spectrum<Component>Props` fallback finds it, and `buildEntry` drops it. It has no section on the AI docs page either. Adding a name exception here would go stale the moment the typo is fixed upstream, so it is left unregistered.
 

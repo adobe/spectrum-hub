@@ -18,9 +18,9 @@ function sizeMount(mount, component, orientation) {
       display: vertical ? 'flex' : 'block',
       alignItems: vertical ? 'stretch' : '',
       width: vertical ? '' : 'min(90vw, 400px)',
-      height: vertical ? '10rem' : '',
+      height: vertical && component === 'divider' ? '10rem' : '',
     });
-    mount.toggleAttribute('data-vertical-divider', vertical);
+    mount.toggleAttribute('data-vertical-divider', vertical && component === 'divider');
   }
 }
 

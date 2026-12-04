@@ -7,6 +7,7 @@ import init, {
   parseDefault,
   buildSwcSnippet,
   buildRspSnippet,
+  buildPlaygroundModel,
   debounce,
   resolveComponentMeta,
 } from '../../blocks/playground/playground.js';
@@ -231,6 +232,46 @@ describe('buildSwcSnippet', () => {
     const snippet = buildSwcSnippet('swc-action-button', props);
     expect(snippet.includes('disabled')).to.be.false;
     expect(snippet.includes('variant="primary"')).to.be.true;
+  });
+
+  it('removes an authored boolean attribute when its control turns off', () => {
+    const markup = '<swc-button disabled variant="primary">Save</swc-button>';
+    for (const value of ['no', false]) {
+      const snippet = buildSwcSnippet('swc-button', {
+        isDisabled: { attribute: 'disabled', value },
+      }, markup);
+      expect(snippet).not.to.include('disabled');
+      expect(snippet).to.include('variant="primary"');
+      expect(snippet).to.include('Save');
+    }
+    expect(buildSwcSnippet('swc-button', {
+      isDisabled: { attribute: 'disabled', value: 'yes' },
+    }, markup)).to.include('  disabled');
+  });
+
+  it('keeps an authored attribute when its control has no value to contribute', () => {
+    const snippet = buildSwcSnippet('swc-button', {
+      isDisabled: { attribute: 'disabled', value: undefined },
+    }, '<swc-button disabled>Save</swc-button>');
+    expect(snippet).to.include('  disabled');
+  });
+
+  it('removes an authored attribute when its control is explicitly cleared', () => {
+    for (const value of ['', NONE_OPTION]) {
+      const snippet = buildSwcSnippet('swc-button', {
+        variant: { attribute: 'variant', value },
+      }, '<swc-button variant="primary">Save</swc-button>');
+      expect(snippet).not.to.include('variant');
+    }
+  });
+
+  it('serializes freeform yes/no values as text rather than booleans', () => {
+    for (const value of ['yes', 'no']) {
+      const snippet = buildSwcSnippet('swc-textfield', {
+        placeholder: { attribute: 'placeholder', value, controlType: 'textfield' },
+      }, '<swc-textfield placeholder="Authored" />');
+      expect(snippet).to.include(`placeholder="${value}"`);
+    }
   });
 });
 
@@ -521,13 +562,45 @@ describe('buildRspSnippet', () => {
     expect(snippet).to.equal('<ActionButton\n  isDisabled\n  variant="primary">\n  Action\n</ActionButton>');
   });
 
-  it('omits a boolean-false prop entirely', () => {
+  it('serializes a boolean-false prop explicitly', () => {
     const props = {
       isQuiet: { value: 'no' },
       children: { value: 'Action' },
     };
     const snippet = buildRspSnippet('ActionButton', props);
-    expect(snippet.includes('isQuiet')).to.be.false;
+    expect(snippet).to.include('isQuiet={false}');
+  });
+
+  it('overrides an authored boolean prop with explicit false inside a composition', () => {
+    const markup = '<span role="status"><PixelLoader isPlaying="" size="{28}" /></span>';
+    for (const value of ['no', false]) {
+      const snippet = buildRspSnippet('PixelLoader', { isPlaying: { value } }, markup);
+      const root = new DOMParser().parseFromString(
+        snippet.replace('isPlaying={false}', 'isPlaying="{false}"')
+          .replace('size={28}', 'size="{28}"'),
+        'application/xml',
+      ).documentElement;
+      expect(root.tagName).to.equal('span');
+      expect(root.getAttribute('role')).to.equal('status');
+      expect(root.firstElementChild.getAttribute('isPlaying')).to.equal('{false}');
+      expect(root.firstElementChild.getAttribute('size')).to.equal('{28}');
+    }
+    expect(buildRspSnippet('PixelLoader', { isPlaying: { value: 'yes' } }, markup))
+      .to.include('  isPlaying\n');
+  });
+
+  it('serializes freeform yes/no RSP props as text', () => {
+    for (const value of ['yes', 'no']) {
+      expect(buildRspSnippet('TextField', {
+        placeholder: { value, controlType: 'textfield' },
+      }, '<TextField placeholder="Authored" />')).to.include(`placeholder="${value}"`);
+    }
+  });
+
+  it('removes an authored RSP prop when its control selects an unset option', () => {
+    expect(buildRspSnippet('ActionButton', {
+      staticColor: { value: NONE_OPTION },
+    }, '<ActionButton staticColor="white">Save</ActionButton>')).not.to.include('staticColor');
   });
 
   it('uses the property name as-authored, not a translated attribute', () => {
@@ -545,6 +618,50 @@ describe('buildRspSnippet', () => {
     const snippet = buildRspSnippet('Badge', {});
     expect(snippet.startsWith('<Badge')).to.be.true;
     expect(snippet.endsWith('</Badge>')).to.be.true;
+  });
+});
+
+describe('buildPlaygroundModel — typed nested RSP defaults', () => {
+  let propRows;
+  let snippetMarkup;
+
+  before(async () => {
+    [propRows, snippetMarkup] = await Promise.all([
+      fetch('/deps/rsp/data/PixelLoader.json').then((response) => response.json())
+        .then((catalog) => catalog.props),
+      fetch('/deps/rsp/playground/snippets/pixel-loader.jsx').then((response) => response.text()),
+    ]);
+  });
+
+  [false, true].forEach((value) => {
+    it(`seeds the switch and preview model with authored ${value}`, () => {
+      const model = buildPlaygroundModel({
+        component: 'pixel-loader',
+        implementation: 'rsp',
+        componentMeta: { componentTitle: 'PixelLoader', propsTitle: 'PixelLoader' },
+        componentsSheet: [{ component: 'pixel-loader', properties: 'isPlaying' }],
+        controlsSheet: [{ property: 'isPlaying', control: 'switch' }],
+        propRows,
+        snippetMarkup: snippetMarkup.replace('isPlaying="{false}"', `isPlaying="{${value}}"`),
+      });
+      expect(model.descriptors).to.have.length(1);
+      expect(model.descriptors[0].defaultValue).to.equal(value ? 'yes' : 'no');
+      expect(model.values).to.deep.equal({ isPlaying: value });
+    });
+  });
+
+  it('keeps non-scalar authored expressions as text in freeform control values', () => {
+    const expression = '{{"width":240}}';
+    const model = buildPlaygroundModel({
+      component: 'text-field',
+      implementation: 'rsp',
+      componentMeta: { componentTitle: 'TextField', propsTitle: 'TextField' },
+      componentsSheet: [{ component: 'text-field', properties: 'styles' }],
+      controlsSheet: [{ property: 'styles', control: 'textfield' }],
+      propRows: [{ property: 'styles', kind: 'unknown', values: [], type: 'StylesProp' }],
+      snippetMarkup: `<TextField styles='${expression}' />`,
+    });
+    expect(model.values).to.deep.equal({ styles: expression });
   });
 });
 
@@ -651,6 +768,48 @@ describe('buildRspSnippet — composite components', () => {
     `;
     const snippet = buildRspSnippet('Tabs', { density: { value: 'compact' } }, markupWithAriaLabel);
     expect(snippet.includes('aria-label="Example tabs"')).to.be.true;
+  });
+
+  it('keeps AI parents and siblings while editing a nested route target', () => {
+    const snippet = buildRspSnippet('ResponseStatusTitle', {
+      label: { value: 'Response complete' },
+    }, '<ResponseStatus status="success"><ResponseStatusTitle>Analyzing</ResponseStatusTitle><ResponseStatusPanel>Details</ResponseStatusPanel></ResponseStatus>');
+    const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+    expect(root.tagName).to.equal('ResponseStatus');
+    expect(root.getAttribute('status')).to.equal('success');
+    expect([...root.children].map((child) => child.tagName))
+      .to.deep.equal(['ResponseStatusTitle', 'ResponseStatusPanel']);
+    expect(root.children[0].textContent).to.equal('Response complete');
+    expect(root.children[0].hasAttribute('status')).to.be.false;
+    expect(root.children[1].textContent).to.equal('Details');
+  });
+
+  it('replaces nested RSP composite content with explicit text controls, including empty text', () => {
+    const markup = '<ResponseStatus status="success"><ResponseStatusTitle>Done</ResponseStatusTitle><ResponseStatusPanel><ExecutionTrace>Original details</ExecutionTrace></ResponseStatusPanel></ResponseStatus>';
+    for (const property of ['children', 'text', 'label']) {
+      for (const value of ['Updated panel', '']) {
+        const snippet = buildRspSnippet('ResponseStatusPanel', {
+          [property]: { value },
+        }, markup);
+        const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+        const panel = root.querySelector('ResponseStatusPanel');
+        expect(root.tagName).to.equal('ResponseStatus');
+        expect(root.getAttribute('status')).to.equal('success');
+        expect(root.querySelector('ResponseStatusTitle').textContent).to.equal('Done');
+        expect(panel.textContent).to.equal(value);
+        expect(panel.children).to.have.length(0);
+      }
+    }
+  });
+
+  it('keeps composite children when the content control is undefined and label is a real prop', () => {
+    const snippet = buildRspSnippet('MessageSource', {
+      label: { value: 'Updated sources' },
+      children: { value: undefined },
+    }, '<MessageSource><SourceList><SourceListItem>Documentation</SourceListItem></SourceList></MessageSource>', true);
+    const root = new DOMParser().parseFromString(snippet, 'application/xml').documentElement;
+    expect(root.getAttribute('label')).to.equal('Updated sources');
+    expect(root.querySelector('SourceListItem').textContent).to.equal('Documentation');
   });
 });
 
@@ -888,6 +1047,9 @@ async function connectSwcPreview(iframe, sandbox) {
 //  - "variant" only exists in the RSP data, so it's absent from the SWC data used here.
 //  - "size" exists in the SWC data but its type ("ElementSize") can't be resolved to options.
 //  - "isDisabled" resolves to a working boolean control via SWC name normalization.
+let rspRuntimeManifest;
+let rspComponentRoster;
+
 function stubPlaygroundFetch(sandbox, overrides = {}) {
   const componentsSheet = overrides.components
     ?? [{ Component: 'Button', Properties: 'variant, size, isDisabled' }];
@@ -925,6 +1087,10 @@ function stubPlaygroundFetch(sandbox, overrides = {}) {
     if (url.includes('sheet=controls')) { return jsonResponse({ data: controlsSheet }); }
     if (url.includes('/deps/rsp/data/')) { return jsonResponse(rspBody); }
     if (url.includes('/deps/swc/data/')) { return jsonResponse(swcBody); }
+    if (url.includes('/deps/rsp/playground/runtime-manifest.json')) {
+      return jsonResponse(rspRuntimeManifest);
+    }
+    if (url.includes('/deps/rsp/components.json')) { return jsonResponse(rspComponentRoster); }
     // 404 unless a test opts in — the default fixtures have no snippet fragment.
     if (url.includes('/snippets/') && overrides.markup) {
       return new Response(overrides.markup, { status: 200 });
@@ -938,6 +1104,13 @@ describe('playground block — init()', () => {
   let el;
   let logStub;
   let warnStub;
+
+  before(async () => {
+    [rspRuntimeManifest, rspComponentRoster] = await Promise.all([
+      fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+      fetch('/deps/rsp/components.json').then((response) => response.json()),
+    ]);
+  });
 
   beforeEach(() => {
     sandbox = sinon.createSandbox();
@@ -961,12 +1134,14 @@ describe('playground block — init()', () => {
     expect(document.body.contains(bareEl)).to.be.false;
   });
 
-  it('retains the legacy RSP behavior when data fetching fails', async () => {
+  it('shows a visible initialization error instead of removing an RSP playground', async () => {
     sandbox.stub(window, 'fetch').resolves(new Response('', { status: 500 }));
     el.children[0].children[1].textContent = 'rsp';
     await init(el);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(logStub.called).to.be.true;
-    expect(document.body.contains(el)).to.be.false;
+    expect(document.body.contains(el)).to.be.true;
+    expect(el.querySelector('[role="alert"]').hidden).to.be.false;
   });
 
   it('registers a uniquely identified shared SWC shell without changing legacy routing', async () => {
@@ -1017,7 +1192,7 @@ describe('playground block — init()', () => {
     expect(own[0].attributeName).to.equal('hidden');
   });
 
-  it('shares workbook reads across SWC and legacy RSP parents', async () => {
+  it('shares workbook reads across SWC and RSP parents', async () => {
     const fetchStub = stubPlaygroundFetch(sandbox);
     const rsp = makeMetaEl({ implementation: 'rsp', component: 'button' });
     document.body.append(rsp);
@@ -1026,18 +1201,112 @@ describe('playground block — init()', () => {
       expect(fetchStub.getCalls().filter(({ args }) => String(args[0]).includes(`sheet=${sheet}`)))
         .to.have.length(1);
     }
-    expect(rsp.querySelector('iframe').src).to.include('/deps/rsp/playground/index.html');
+    expect(new URL(rsp.querySelector('iframe').src).pathname)
+      .to.equal('/blocks/playground/preview/index.html');
   });
 
-  it('builds the iframe src pointing at the RSP shell with query params for rsp', async () => {
+  it('builds the shared shell src for an RSP playground', async () => {
     stubPlaygroundFetch(sandbox);
     const rspEl = makeMetaEl({ implementation: 'rsp', component: 'button' });
     document.body.append(rspEl);
     await init(rspEl);
     const iframe = rspEl.querySelector('iframe');
-    expect(iframe.src).to.include('/deps/rsp/playground/index.html');
-    expect(iframe.src).to.include('component=button');
-    expect(iframe.src).to.include('implementation=rsp');
+    expect(new URL(iframe.src).pathname).to.equal('/blocks/playground/preview/index.html');
+    expect(new URL(iframe.src).searchParams.get('frame')).to.be.a('string');
+  });
+
+  [
+    { path: '/web/rsp/patterns/ai/response-status', usesAi: true },
+    { path: '/web/rsp/patterns-extra/ai/response-status', usesAi: false },
+  ].forEach(({ path, usesAi }) => {
+    it(`selects the RSP runtime from the export-keyed roster at ${path}`, async () => {
+      const [manifest, roster] = await Promise.all([
+        fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+        fetch('/deps/rsp/components.json').then((response) => response.json()),
+      ]);
+      const fetchStub = stubPlaygroundFetch(sandbox, { components: [], controls: [] });
+      fetchStub.withArgs(sinon.match(/\/deps\/rsp\/playground\/runtime-manifest\.json$/))
+        .callsFake(async () => jsonResponse(manifest));
+      fetchStub.withArgs(sinon.match(/\/deps\/rsp\/components\.json$/))
+        .callsFake(async () => jsonResponse(roster));
+      const originalUrl = window.location.href;
+      const originalState = window.history.state;
+      const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status' });
+      document.body.append(rspEl);
+      const runtimeFailure = new Promise((resolve) => {
+        logStub.withArgs('playground: preview failed').callsFake(() => resolve());
+      });
+      let preview;
+      try {
+        window.history.replaceState(originalState, '', path);
+        await init(rspEl);
+        if (usesAi) {
+          preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
+          expect(preview.initial.model.componentTitle).to.equal('ResponseStatus');
+          expect(preview.initial.model.runtimeSource).to.equal('ai');
+          expect(preview.initial.runtime.modules
+            .some(({ url }) => url.includes(`/ai@${manifest.sources.ai.packageVersion}`)))
+            .to.be.true;
+        } else {
+          await runtimeFailure;
+          expect(rspEl.querySelector('[role="alert"]').textContent)
+            .to.include('Unknown pinned RSP export: ResponseStatus.');
+          expect(rspEl.querySelector('iframe')).to.be.null;
+        }
+      } finally {
+        preview?.close();
+        window.history.replaceState(originalState, '', originalUrl);
+      }
+    });
+  });
+
+  it('seeds controls from the nested RSP target and keeps its copied composition aligned', async () => {
+    const [manifest, roster] = await Promise.all([
+      fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
+      fetch('/deps/rsp/components.json').then((response) => response.json()),
+    ]);
+    const fetchStub = stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'response-status-title', Properties: 'label' }],
+      controls: [{ Property: 'label', control: 'textfield' }],
+      rsp: { props: [] },
+      markup: '<ResponseStatus status="success"><ResponseStatusTitle>Analyzing</ResponseStatusTitle><ResponseStatusPanel>Details</ResponseStatusPanel></ResponseStatus>',
+    });
+    fetchStub.withArgs(sinon.match(/\/deps\/rsp\/playground\/runtime-manifest\.json$/))
+      .callsFake(async () => jsonResponse(manifest));
+    fetchStub.withArgs(sinon.match(/\/deps\/rsp\/components\.json$/))
+      .callsFake(async () => jsonResponse(roster));
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status-title' });
+    document.body.append(rspEl);
+    let preview;
+    try {
+      window.history.replaceState(originalState, '', '/web/rsp/patterns/ai/response-status-title');
+      await init(rspEl);
+      const input = rspEl.querySelector('.playground-control se-input');
+      expect(input.value).to.equal('Analyzing');
+      preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
+      expect(preview.initial.model.runtimeSource).to.equal('ai');
+      expect(preview.initial.model.values.label).to.equal('Analyzing');
+      const update = preview.next('prop-update');
+      await input.updateComplete;
+      const native = input.shadowRoot.querySelector('input');
+      native.value = 'Response complete';
+      native.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(await update).to.include({ property: 'label', value: 'Response complete' });
+      await waitPastDisclosureDebounce();
+      const root = new DOMParser()
+        .parseFromString(rspEl.querySelector('pre').textContent, 'application/xml').documentElement;
+      expect(root.tagName).to.equal('ResponseStatus');
+      expect(root.getAttribute('status')).to.equal('success');
+      expect(root.children[0].tagName).to.equal('ResponseStatusTitle');
+      expect(root.children[0].textContent).to.equal('Response complete');
+      expect(root.children[1].tagName).to.equal('ResponseStatusPanel');
+      expect(root.children[1].textContent).to.equal('Details');
+    } finally {
+      preview?.close();
+      window.history.replaceState(originalState, '', originalUrl);
+    }
   });
 
   it('falls back to the generic shell for an implementation that is neither rsp nor swc', async () => {
@@ -1200,21 +1469,25 @@ describe('playground block — init()', () => {
     expect(status.textContent).to.equal('Component preview updated: isDisabled is now no.');
   });
 
-  // The iframe's own document does an async fetch (per-component markup) before
-  // it registers its prop-update listener, so the outer iframe's `load` event
-  // fires well before that listener exists. Sending on `load` alone silently
-  // drops the very first batch of prop values (including e.g. a textfield's
-  // default label) — the iframe must explicitly signal readiness instead.
-  it('does not send prop updates to the iframe on load alone', async () => {
-    stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+  it('waits for legacy preview-ready before sending initial props to a native frame', async () => {
+    stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'Button', Properties: 'variant' }],
+      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
+    });
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     iframe.dispatchEvent(new Event('load'));
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'preview-ready' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
+      '*',
+    )).to.be.true;
   });
 
   it('initializes SWC over the authenticated channel with resolved property values', async () => {
@@ -1229,11 +1502,12 @@ describe('playground block — init()', () => {
     connection.close();
   });
 
-  it('ignores a preview-ready message from an unrelated frame', async () => {
-    stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+  it('accepts legacy preview-ready only from its own native frame', async () => {
+    stubPlaygroundFetch(sandbox, {
+      components: [{ Component: 'Button', Properties: 'variant' }],
+      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
+    });
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1245,32 +1519,20 @@ describe('playground block — init()', () => {
     }));
     otherFrame.remove();
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'preview-ready' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
+      '*',
+    )).to.be.true;
   });
 
-  // The shell used to re-fetch snippets/<component>.html itself; it now asks the
-  // block for the copy already fetched by fetchPlaygroundInputs, over the same
-  // postMessage channel as preview-ready, so the file is only ever fetched once.
-  it('answers the iframe\'s markup-request with the already-fetched snippet markup', async () => {
+  it('ignores legacy markup-request and initializes RSP markup over the shared channel', async () => {
+    const markup = '<Button>Authored label</Button>';
+    stubPlaygroundFetch(sandbox, { markup });
     el.children[0].children[1].textContent = 'rsp';
-    sandbox.stub(window, 'fetch').callsFake(async (input) => {
-      const url = String(input);
-      if (url.includes('sheet=components')) {
-        return jsonResponse({ data: [{ Component: 'Button', Properties: 'isDisabled' }] });
-      }
-      if (url.includes('sheet=controls')) {
-        return jsonResponse({ data: [{ Property: 'isDisabled', control: 'picker' }] });
-      }
-      if (url.includes('/deps/rsp/data/')) { return jsonResponse([]); }
-      if (url.includes('/deps/swc/data/')) {
-        return jsonResponse([{
-          property: 'disabled', attribute: 'disabled', type: 'boolean', kind: 'boolean', values: [],
-        }]);
-      }
-      if (url.includes('/deps/rsp/playground/snippets/button.jsx')) {
-        return new Response('<swc-button>Label</swc-button>', { status: 200 });
-      }
-      return new Response('', { status: 404 });
-    });
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1279,16 +1541,18 @@ describe('playground block — init()', () => {
       source: iframe.contentWindow,
     }));
     expect(postMessageSpy.calledWith(
-      { type: 'markup-response', markup: '<swc-button>Label</swc-button>' },
+      sinon.match({ type: 'markup-response' }),
       '*',
-    )).to.be.true;
+    )).to.be.false;
+    postMessageSpy.restore();
+    const connection = await connectSwcPreview(iframe, sandbox);
+    expect(connection.initial.model.snippetMarkup).to.equal(markup);
+    connection.close();
   });
 
-  it('ignores a markup-request from an unrelated frame', async () => {
+  it('answers a legacy markup-request only from its own native frame', async () => {
     stubPlaygroundFetch(sandbox);
-    // Legacy path only: SWC routes through the coordinator channel, which never
-    // posts to contentWindow, so on the SWC fixture this assertion cannot fail.
-    el.children[0].children[1].textContent = 'rsp';
+    el.children[0].children[1].textContent = 'ios';
     await init(el);
     const iframe = el.querySelector('iframe');
     const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
@@ -1300,6 +1564,14 @@ describe('playground block — init()', () => {
     }));
     otherFrame.remove();
     expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'markup-response')).to.be.false;
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'markup-request' },
+      source: iframe.contentWindow,
+    }));
+    expect(postMessageSpy.calledWith(
+      sinon.match({ type: 'markup-response', markup: '' }),
+      '*',
+    )).to.be.true;
   });
 
   it('posts an updated prop value to the iframe when a control changes', async () => {
@@ -1333,20 +1605,6 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 24,
-      }),
-      '*',
-    )).to.be.true;
-    postMessageSpy.resetHistory();
-
     const picker = rspEl.querySelector('.playground-control se-select');
     await picker.updateComplete;
     const native = picker.shadowRoot.querySelector('select');
@@ -1354,12 +1612,6 @@ describe('playground block — init()', () => {
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 40,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('size={40}');
   });
 
@@ -1382,8 +1634,6 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     const picker = rspEl.querySelector('.playground-control se-select');
     expect(picker).to.exist;
     await picker.updateComplete;
@@ -1392,12 +1642,6 @@ describe('playground block — init()', () => {
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update', property: 'size', attribute: null, value: 40,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('size={40}');
   });
 
@@ -1539,21 +1783,11 @@ describe('playground block — init()', () => {
     document.body.append(rspEl);
     await init(rspEl);
 
-    const iframe = rspEl.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     const input = rspEl.querySelector('.playground-control se-input');
     input.value = '75';
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
 
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update',
-        property: 'value',
-        value: 75,
-      }),
-      '*',
-    )).to.be.true;
     expect(rspEl.querySelector('pre').textContent).to.include('value={75}');
   });
 
@@ -1623,7 +1857,7 @@ describe('playground block — init()', () => {
     expect(sw.textContent.trim()).to.equal('isDisabled');
   });
 
-  it('updates the code disclosure when a switch is toggled', async () => {
+  it('updates authored boolean markup in the disclosure when a switch is toggled off and on', async () => {
     stubPlaygroundFetch(sandbox, {
       components: [{ Component: 'Button', Properties: 'isDisabled' }],
       controls: [{ Property: 'isDisabled', control: 'switch' }],
@@ -1631,6 +1865,7 @@ describe('playground block — init()', () => {
         property: 'disabled', attribute: 'disabled', type: 'boolean', kind: 'boolean', values: [], default: 'false',
       }],
       rsp: { props: [] },
+      markup: '<swc-button disabled>Save</swc-button>',
     });
     await init(el);
     const sw = el.querySelector('.playground-control se-switch');
@@ -1641,8 +1876,18 @@ describe('playground block — init()', () => {
     native.checked = true;
     native.dispatchEvent(new Event('change', { bubbles: true }));
     await waitPastDisclosureDebounce();
-    expect(pre.textContent).to.not.equal(before);
-    expect(pre.textContent.includes('disabled')).to.be.true;
+    expect(pre.textContent).to.include('  disabled');
+    const disabledSnippet = pre.textContent;
+    native.checked = false;
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitPastDisclosureDebounce();
+    expect(pre.textContent).to.not.equal(disabledSnippet);
+    expect(pre.textContent).not.to.include('disabled');
+    expect(pre.textContent).to.equal(before);
+    native.checked = true;
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitPastDisclosureDebounce();
+    expect(pre.textContent).to.equal(disabledSnippet);
   });
 
   // "icon" has no real prop for resolvePickerOptions to introspect (no "icon"
@@ -1892,6 +2137,19 @@ describe('playground block — a route whose props live on its trigger', () => {
     expect(snippet.includes('<Tooltip placement')).to.be.false;
     // The route's own element is still the wrapped child.
     expect(snippet.includes('<Tooltip>')).to.be.true;
+  });
+
+  it('serializes controlled false on the trigger without retaining the authored target prop', () => {
+    const snippet = buildRspSnippet(
+      'Tooltip',
+      { isDisabled: { value: 'no' } },
+      '<Tooltip isDisabled="">Helpful tip</Tooltip>',
+      false,
+      'tooltip',
+    );
+    expect(snippet).to.include('<TooltipTrigger\n  isDisabled={false}>');
+    expect(snippet).to.include('<Tooltip>Helpful tip</Tooltip>');
+    expect(snippet.match(/isDisabled/g)).to.have.length(1);
   });
 
   it('leaves a self-owned overlay route applying props to its own element', () => {
@@ -2153,22 +2411,43 @@ describe('playground block — a snippet fragment seeds its text controls', () =
       markup: '<ProgressCircle aria-label="Loading" isIndeterminate="" />',
     }, { implementation: 'rsp', component: 'progress-circle' });
 
-    const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
     expect(el.querySelector('.playground-control se-select').value).to.equal('yes');
+  });
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({
-        type: 'prop-update',
-        property: 'isIndeterminate',
-        value: true,
-      }),
-      '*',
-    )).to.be.true;
+  it('keeps explicit RSP false aligned across the control, preview updates, and disclosure', async () => {
+    const el = await renderWith({
+      components: [{ Component: 'progress-circle', Properties: 'isIndeterminate' }],
+      controls: [{ Property: 'isIndeterminate', control: 'picker' }],
+      rsp: {
+        props: [{
+          property: 'isIndeterminate', type: 'boolean', kind: 'boolean', values: [],
+        }],
+      },
+      markup: '<ProgressCircle aria-label="Loading" isIndeterminate="{false}" />',
+    }, { implementation: 'rsp', component: 'progress-circle' });
+    const select = el.querySelector('.playground-control se-select');
+    const pre = el.querySelector('pre');
+    const preview = await connectSwcPreview(el.querySelector('iframe'), sandbox);
+    try {
+      expect(select.value).to.equal('no');
+      expect(preview.initial.model.values).to.deep.equal({ isIndeterminate: false });
+      expect(pre.textContent).to.include('isIndeterminate={false}');
+      await select.updateComplete;
+      const native = select.shadowRoot.querySelector('select');
+      for (const value of ['yes', 'no']) {
+        const update = preview.next('prop-update');
+        native.value = value;
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(await update).to.include({ property: 'isIndeterminate', value: value === 'yes' });
+        await waitPastDisclosureDebounce();
+        expect(pre.textContent).to.include(
+          value === 'yes' ? '  isIndeterminate\n' : '  isIndeterminate={false}\n',
+        );
+        expect(pre.textContent).to.include('aria-label="Loading"');
+      }
+    } finally {
+      preview.close();
+    }
   });
 });
 

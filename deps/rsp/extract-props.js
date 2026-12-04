@@ -7,7 +7,7 @@
  * truth because S2 inherits through several hops and subtracts with `Omit<>` as often as
  * it adds — reading interface headers can do neither reliably.
  *
- * Usage: node deps/rsp/extract-props.js
+ * Usage: node deps/rsp/extract-props.js [--strict]
  */
 
 import {
@@ -19,12 +19,12 @@ import ts from 'typescript';
 import { fetchComponentDocStatus } from './extract-doc-status.js';
 import { crawl, buildProgram } from './build-ts-checker.js';
 import { componentEntryPath } from './locate-published-files.js';
+import { findForwardRefProps } from './discover-components.js';
 import { typeToDisplayString, typeToValues, declaredValueOrder, propKind } from '../shared/prop-contract.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = join(__dirname, 'data');
 const COMPONENTS_FILE = join(__dirname, 'components.json');
-
 const ALLOW_LIST = JSON.parse(readFileSync(COMPONENTS_FILE, 'utf8'));
 
 // S2 omits these from public component APIs (Omit<..., 'className' | 'style' | ...>) in
@@ -116,7 +116,8 @@ export function extractPropsFromType(checker, type, primaryInterfaceName) {
 
 /**
  * Crawls a component's `.d.ts` import graph and resolves its named props interface to a
- * fully-inherited property list. Returns null when the interface itself can't be found (a
+ * fully-inherited property list, including instantiated forward-ref props aliases.
+ * Returns null when the props declaration can't be found (a
  * removed/renamed export), matching the previous pipeline's "not found" signal.
  *
  * @param {{ interface: string, file?: string }} config
@@ -130,6 +131,14 @@ export async function extractComponentProps(component, config, sharedFileCache) 
   const { program, checker } = buildProgram(fileCache, [entryPath]);
   const sourceFile = program.getSourceFile(entryPath);
   if (!sourceFile) return null;
+
+  const props = findForwardRefProps(sourceFile, component);
+  if (props?.getText(sourceFile) === config.interface) {
+    const type = checker.getTypeFromTypeNode(props);
+    const propsName = ts.isTypeReferenceNode(props)
+      ? props.typeName.getText(sourceFile) : config.interface;
+    return extractPropsFromType(checker, type, propsName);
+  }
 
   const interfaceDecl = findInterfaceDeclaration(sourceFile, config.interface);
   if (!interfaceDecl) return null;
@@ -150,23 +159,37 @@ export function buildComponentData(props, status) {
   return componentData;
 }
 
-async function main() {
-  mkdirSync(OUTPUT_DIR, { recursive: true });
+export async function main({
+  strict = false,
+  components = ALLOW_LIST,
+  outputDir = OUTPUT_DIR,
+} = {}) {
+  mkdirSync(outputDir, { recursive: true });
 
   const sharedFileCache = new Map();
   let count = 0;
-  for (const [component, config] of Object.entries(ALLOW_LIST)) {
+  for (const [component, config] of Object.entries(components)) {
     console.log(`Extracting ${component} (${componentEntryPath(component, config)})...`);
 
     let props;
     try {
       props = await extractComponentProps(component, config, sharedFileCache);
+      if (strict) {
+        const failed = [...sharedFileCache].find(([, source]) => source === null);
+        if (failed) { throw new Error(`Failed to fetch declaration: ${failed[0]}`); }
+      }
     } catch (err) {
+      if (strict) {
+        throw new Error(`Failed to extract ${component}: ${err.message}`, { cause: err });
+      }
       console.warn(`  Warning: failed to extract ${component}: ${err.message}`);
       continue;
     }
 
     if (!props) {
+      if (strict) {
+        throw new Error(`${component}: ${config.interface} not found in ${config.file ?? component}.d.ts`);
+      }
       console.warn(`  Warning: ${config.interface} not found in ${config.file ?? component}.d.ts`);
       continue;
     }
@@ -177,7 +200,7 @@ async function main() {
     const status = await fetchComponentDocStatus(component, config.package);
     const componentData = buildComponentData(props, status);
 
-    const outFile = join(OUTPUT_DIR, `${component}.json`);
+    const outFile = join(outputDir, `${component}.json`);
     writeFileSync(outFile, JSON.stringify(componentData, null, 2) + '\n');
     const statusNote = status ? `Status=${status}` : 'No doc page.';
     console.log(
@@ -186,17 +209,17 @@ async function main() {
     count++;
   }
 
-  const stale = pruneStaleData(readdirSync(OUTPUT_DIR), Object.keys(ALLOW_LIST));
+  const stale = pruneStaleData(readdirSync(outputDir), Object.keys(components));
   stale.forEach((file) => {
-    unlinkSync(join(OUTPUT_DIR, file));
+    unlinkSync(join(outputDir, file));
     console.log(`  Removed ${file} — not in components.json.`);
   });
 
-  console.log(`Done. Wrote ${count} component file(s) to ${OUTPUT_DIR}`);
+  console.log(`Done. Wrote ${count} component file(s) to ${outputDir}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main().catch((err) => {
+  main({ strict: process.argv.includes('--strict') }).catch((err) => {
     console.error(err);
     process.exit(1);
   });

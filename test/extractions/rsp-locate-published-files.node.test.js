@@ -202,6 +202,24 @@ describe('cdnUrlsForCanonicalPath', () => {
       ],
     );
   });
+
+  it('pins S2 and AI package paths to the committed runtime versions', () => {
+    const pins = { s2: '1.8.2', ai: '0.5.2' };
+    assert.deepEqual(
+      cdnUrlsForCanonicalPath('@react-spectrum/s2/dist/types/src/Button.d.ts', pins),
+      [
+        'https://unpkg.com/@react-spectrum/s2@1.8.2/dist/types/src/Button.d.ts',
+        'https://cdn.jsdelivr.net/npm/@react-spectrum/s2@1.8.2/dist/types/src/Button.d.ts',
+      ],
+    );
+    assert.deepEqual(
+      cdnUrlsForCanonicalPath('@react-spectrum/ai/dist/types/src/Thread.d.ts', pins),
+      [
+        'https://unpkg.com/@react-spectrum/ai@0.5.2/dist/types/src/Thread.d.ts',
+        'https://cdn.jsdelivr.net/npm/@react-spectrum/ai@0.5.2/dist/types/src/Thread.d.ts',
+      ],
+    );
+  });
 });
 
 describe('componentEntryPath', () => {

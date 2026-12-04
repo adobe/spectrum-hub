@@ -304,7 +304,7 @@ async function rspTree(block) {
   return value ? JSON.parse(value) : null;
 }
 
-test('fresh SWC parents use the shared shell while RSP and native frames remain legacy', async ({ page }) => {
+test('fresh SWC and RSP parents use the shared shell while native frames remain legacy', async ({ page }) => {
   const requests = [];
   page.on('request', (request) => requests.push(request.url()));
   await gotoFixture(page);
@@ -314,11 +314,32 @@ test('fresh SWC parents use the shared shell while RSP and native frames remain 
     await expect(frame).not.toHaveAttribute('sandbox');
   }
   await expect(page.locator('#rsp-button iframe'))
-    .toHaveAttribute('src', /\/deps\/rsp\/playground\/index.html\?component=button&implementation=rsp/);
+    .toHaveAttribute('src', /\/blocks\/playground\/preview\/index.html\?frame=/);
   await expect(page.locator('#ios-button iframe'))
     .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
-  expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(false);
-  expect(requests.some((url) => url.includes('/rsp-preview.js'))).toBe(false);
+  expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(true);
+});
+
+test('shared-shell SWC and RSP iframes grow to fit taller preview content', async ({ page }) => {
+  await page.goto(`${FIXTURE}?playgrounds=swc-button,rsp-button`, { waitUntil: 'domcontentloaded' });
+  for (const id of ['swc-button', 'rsp-button']) {
+    const iframe = page.locator(`#${id} iframe`);
+    const mount = page.locator(`#${id}`).frameLocator('iframe').locator('#mount');
+    await expect(iframe).toHaveAttribute('src', /preview\/index.html/);
+    await expect(mount).toHaveAttribute('aria-busy', 'false');
+    await iframe.evaluate((frame) => {
+      const content = frame.contentDocument.createElement('div');
+      content.style.blockSize = '640px';
+      content.style.inlineSize = '200px';
+      frame.contentDocument.querySelector('#mount').append(content);
+    });
+    await expect.poll(() => iframe.evaluate((frame) => Number.parseFloat(frame.style.blockSize)))
+      .toBeGreaterThan(600);
+    await expect.poll(() => iframe.evaluate((frame) => frame.getBoundingClientRect().height))
+      .toBeGreaterThan(600);
+    await expect.poll(() => page.locator(`#${id} .playground-preview`)
+      .evaluate((preview) => preview.getBoundingClientRect().height)).toBeGreaterThan(600);
+  }
 });
 
 test('SWC shell starts while inputs load and receives early freeform updates', async ({ page }) => {
@@ -457,6 +478,33 @@ test('SWC parent reports frame failure visibly and keeps controls and copied cod
   await expect(block.locator('pre')).toContainText('disabled');
 });
 
+for (const failure of ['fetch', 'export']) {
+  test(`RSP parent preserves the original runtime ${failure} failure`, async ({ page }) => {
+    await page.route('**/deps/rsp/playground/runtime-manifest.json', (route) => {
+      if (failure === 'fetch') {
+        return route.fulfill({ status: 503, body: 'Unavailable' });
+      }
+      const manifest = JSON.parse(readFileSync('deps/rsp/playground/runtime-manifest.json', 'utf8'));
+      delete manifest.sources.s2.exports.Button;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(manifest),
+      });
+    });
+    await page.goto(`${FIXTURE}?playgrounds=rsp-button`);
+    const block = page.locator('#rsp-button');
+    const alert = block.getByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText(failure === 'fetch'
+      ? 'runtime-manifest.json: 503'
+      : 'Unknown pinned RSP export: Button.');
+    await expect(block.locator('iframe')).toHaveCount(0);
+    await expect(block.getByRole('button', { name: 'Copy code' })).toBeEnabled();
+    await block.getByRole('switch', { name: 'isDisabled' }).click();
+    await expect(block.locator('pre')).toContainText('isDisabled');
+  });
+}
+
 test('Copy code stays disabled when workbook loading fails', async ({ page }) => {
   await page.route('**/playground-data.json?sheet=components', (route) => route.fulfill({
     status: 503,
@@ -518,6 +566,49 @@ test('removed SWC blocks do not remount after pending input requests resolve', a
   expect(adapters).toEqual([]);
 });
 
+test('fresh parents work with the cached RSP helper', async ({ page }) => {
+  // Frozen from 89b01262a13ef73e88fc299f28931e8ec4795c4d before the decoder export existed.
+  const cachedHelper = readFileSync(new URL('../fixtures/playground-cached-rsp-helper.js.txt', import.meta.url), 'utf8');
+  await page.route('**/deps/rsp/playground/build-preview-element.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: cachedHelper,
+  }));
+  await page.route('**/deps/rsp/playground/snippets/button.jsx', (route) => route.fulfill({
+    contentType: 'text/plain',
+    body: '<Button isDisabled="{false}">Button</Button>',
+  }));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${FIXTURE}?playgrounds=swc-button,rsp-button,rsp-avatar,ios-button`);
+  expect(errors).toEqual([]);
+
+  const button = page.locator('#rsp-button');
+  const avatar = page.locator('#rsp-avatar');
+  await expect(button.locator('iframe')).toHaveAttribute('src', /\/preview\/index.html\?frame=/);
+  await expect.poll(async () => (await rspTree(button))?.props.children.props.isDisabled)
+    .toBe(false);
+  await expect(button.locator('pre')).toContainText('isDisabled={false}');
+  await button.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect.poll(async () => (await rspTree(button)).props.children.props.isDisabled)
+    .toBe(true);
+  await button.getByRole('textbox', { name: 'label' }).fill('Fresh parent');
+  await expect.poll(async () => (await rspTree(button)).props.children.props.children)
+    .toBe('Fresh parent');
+  await expect.poll(async () => (await rspTree(avatar))?.props.children.props.size).toBe(24);
+  await avatar.getByRole('combobox', { name: 'size' }).selectOption('40');
+  await expect.poll(async () => (await rspTree(avatar)).props.children.props.size).toBe(40);
+  await expect(avatar.locator('pre')).toContainText('size={40}');
+
+  const swc = page.locator('#swc-button');
+  const liveButton = swc.frameLocator('iframe').locator('swc-button');
+  await expect(liveButton).toHaveText('Button');
+  await swc.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect(liveButton).toHaveAttribute('disabled', '');
+  await expect(page.locator('#ios-button iframe'))
+    .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
+  expect(errors).toEqual([]);
+});
+
 test('cached legacy parent works with fresh helpers', async ({ page }) => {
   // Frozen from 35ff280b5bcb9339ce65d8978b4145b5b88a6b8b so shallow CI checkouts
   // exercise the real old parent without requiring historical Git objects.
@@ -540,6 +631,37 @@ test('cached legacy parent works with fresh helpers', async ({ page }) => {
   await block.getByRole('switch', { name: 'isDisabled' }).click();
   await expect(button).toHaveAttribute('disabled', '');
   await expect(block.locator('pre')).toContainText('disabled');
+});
+
+test('cached RSP parent works with fresh helpers and the real legacy frame', async ({ page }) => {
+  const legacyParent = readFileSync(new URL('../fixtures/playground-legacy-parent.js.txt', import.meta.url), 'utf8');
+  await page.route('**/blocks/playground/playground.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: legacyParent,
+  }));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${FIXTURE}?playgrounds=rsp-button,rsp-avatar`);
+  const button = page.locator('#rsp-button');
+  const avatar = page.locator('#rsp-avatar');
+  await expect(button.locator('iframe'))
+    .toHaveAttribute('src', /\/deps\/rsp\/playground\/index.html\?component=button&implementation=rsp/);
+  await expect.poll(async () => (await rspTree(button))?.props.children.props.isDisabled)
+    .toBe(false);
+  await button.getByRole('switch', { name: 'isDisabled' }).click();
+  await expect.poll(async () => (await rspTree(button)).props.children.props.isDisabled)
+    .toBe(true);
+  await button.getByRole('textbox', { name: 'label' }).fill('Cached parent');
+  await expect.poll(async () => (await rspTree(button)).props.children.props.children)
+    .toBe('Cached parent');
+  await expect.poll(async () => (await rspTree(avatar))?.props.children.props.size).toBe(24);
+  await avatar.getByRole('combobox', { name: 'size' }).selectOption('40');
+  await expect.poll(async () => (await rspTree(avatar)).props.children.props.size).toBe(40);
+  await expect(avatar.locator('pre')).toContainText('size={40}');
+  await page.evaluate(() => document.body.classList.add('dark-scheme'));
+  await expect.poll(async () => (await rspTree(button)).props.colorScheme).toBe('dark');
+  await expect.poll(async () => (await rspTree(avatar)).props.colorScheme).toBe('dark');
+  expect(errors).toEqual([]);
 });
 
 test('cached SWC parent routing still initializes the real legacy frame', async ({ page }) => {
@@ -663,7 +785,7 @@ test('RSP controls deliver typed values only to their own live component', async
   await expect.poll(async () => (await rspTree(sibling)).props.children.props.isDisabled)
     .toBe(false);
   await expect(active.locator('pre')).toContainText('isDisabled');
-  await expect(sibling.locator('pre')).not.toContainText('isDisabled');
+  await expect(sibling.locator('pre')).toContainText('isDisabled={false}');
 
   await active.getByRole('textbox', { name: 'label' }).fill('yes');
   await expect.poll(async () => (await rspTree(active)).props.children.props.children).toBe('yes');
@@ -845,13 +967,13 @@ test('theme changes reach every preview without changing controlled RSP props', 
 test('controls changed before runtime readiness reach the component after initialization', async ({ page }) => {
   const gate = Promise.withResolvers();
   const requested = Promise.withResolvers();
-  await page.route('https://esm.sh/@react-spectrum/s2/package.json', async (route) => {
+  await page.route('**/deps/rsp/playground/runtime-manifest.json', async (route) => {
     requested.resolve();
     await gate.promise;
     await route.fulfill({
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify(rspMetadata),
+      body: readFileSync('deps/rsp/playground/runtime-manifest.json', 'utf8'),
     });
   });
   await gotoFixture(page);

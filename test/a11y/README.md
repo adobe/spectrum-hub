@@ -212,8 +212,14 @@ Its real-package and nested-target checks belong to the adapter/activation
 stages of the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
 The activation checks also cover early shell loading, visible parent errors
-with usable controls/copied code, removal/navigation cleanup, and a cached
-legacy SWC document using the unchanged implementation registry.
+with usable controls/copied code, removal/navigation cleanup, and cached
+legacy SWC and RSP parents using fresh helpers and their real legacy documents.
+The reverse cache combination loads a fresh parent with the frozen pre-activation
+RSP helper, checking initialization and typed controls without requiring new exports
+at the helper's existing URL.
+The RSP compatibility canary checks boolean, text, and numeric controls plus
+theme updates. Runtime-preparation failures are checked against the original
+fetch or missing-export message in the parent alert.
 `playground.spec.js` uses the real shared shell and adapter with package
 stand-ins, including a dark-mode contrast check while snippet inputs are pending.
 

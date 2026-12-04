@@ -27,6 +27,8 @@ describe('unused shared preview shell', () => {
   let listeners;
   let adapter;
   let importAdapter;
+  let resize;
+  let resizeObserver;
   let shell;
   let channels;
 
@@ -36,6 +38,7 @@ describe('unused shared preview shell', () => {
 
   beforeEach(() => {
     channels = [];
+    resizeObserver = { observe: sinon.spy(), disconnect: sinon.spy() };
     listeners = new Map();
     ownerDocument = document.implementation.createHTMLDocument('Preview');
     ownerDocument.body.innerHTML = `
@@ -48,6 +51,7 @@ describe('unused shared preview shell', () => {
         href: `${window.location.origin}/blocks/playground/preview/index.html?frame=${frameId}`,
       },
       parent: { postMessage: sinon.spy() },
+      getComputedStyle: sinon.stub().returns({ paddingTop: '16px', paddingBottom: '16px' }),
       addEventListener: (type, callback) => listeners.set(type, callback),
       removeEventListener: sinon.spy((type) => listeners.delete(type)),
     };
@@ -66,7 +70,15 @@ describe('unused shared preview shell', () => {
   });
 
   function start() {
-    shell = startPreviewShell({ hostWindow, ownerDocument, importAdapter });
+    shell = startPreviewShell({
+      hostWindow,
+      ownerDocument,
+      importAdapter,
+      createResizeObserver: (callback) => {
+        resize = callback;
+        return resizeObserver;
+      },
+    });
   }
 
   function connect(overrides = {}) {
@@ -152,6 +164,36 @@ describe('unused shared preview shell', () => {
     expect(adapter.update.firstCall.args[0]).to.include({ property: 'label', value: 'yes' });
     expect(adapter.updateTheme.calledWith('dark')).to.be.true;
     expect(ownerDocument.getElementById('mount').getAttribute('aria-busy')).to.equal('false');
+  });
+
+  it('reports the content height after mount and when the preview content resizes', async () => {
+    const mount = ownerDocument.getElementById('mount');
+    let contentHeight = 248;
+    sinon.stub(mount, 'getBoundingClientRect').callsFake(() => ({ height: contentHeight }));
+    sinon.stub(mount, 'scrollHeight').get(() => contentHeight);
+    start();
+    const port = connect();
+    const mounted = receive(port, 'preview-mounted');
+    const initialSize = receive(port, 'preview-size');
+    port.postMessage(init);
+    await mounted;
+    expect((await initialSize).height).to.equal(280);
+    expect(resizeObserver.observe.calledOnceWith(mount)).to.be.true;
+
+    contentHeight = 400;
+    const resized = receive(port, 'preview-size');
+    resize([{ target: mount }]);
+    expect((await resized).height).to.equal(432);
+  });
+
+  it('disconnects the content observer when the shell is destroyed', async () => {
+    start();
+    const port = connect();
+    const mounted = receive(port, 'preview-mounted');
+    port.postMessage(init);
+    await mounted;
+    shell.destroy();
+    expect(resizeObserver.disconnect.calledOnce).to.be.true;
   });
 
   it('ignores a second bootstrap and a duplicate initialization', async () => {

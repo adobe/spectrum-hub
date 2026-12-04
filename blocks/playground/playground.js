@@ -8,7 +8,7 @@ import {
   FREEFORM_CONTROLS,
   TEXT_KEYS,
 } from './playground-data.js';
-import { hasLabelProp } from '../../deps/rsp/playground/apply-rsp-prop.js';
+import { hasLabelProp, resolveRspPropKey } from '../../deps/rsp/playground/apply-rsp-prop.js';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 import { getPlaygroundConfig } from '../../scripts/utils/implementations.js';
 import { isUnsetOption, optionLabel } from '../../deps/shared/playground/unset-control-options.js';
@@ -16,9 +16,10 @@ import { STATEFUL_COMPONENTS } from '../../deps/shared/playground/stateful-compo
 import { OVERLAY_TRIGGERS, overlayShape, propsOwner } from '../../deps/rsp/playground/overlay-triggers.js';
 import {
   collectFragmentTagNames,
-  parseRspAttributeValue,
   resolveExternalComponent,
 } from '../../deps/rsp/playground/build-composite-element.js';
+import { buildRspRuntime } from '../../deps/rsp/playground/build-preview-runtime.js';
+import { findPreviewTarget, previewProps } from '../../deps/rsp/playground/build-preview-element.js';
 import '../../deps/se/se.js';
 import { createPlaygroundCoordinator } from './playground-coordinator.js';
 
@@ -182,11 +183,15 @@ function applySnippetChildren(el, currentProps, fragmentRoot, hasRealLabelTarget
 // The snippet fragment is dev-authored for one exact component, so its own value is a
 // better starting point for a control than the generic 'Label' placeholder — and without
 // it the control's placeholder overwrote the very text the fragment authored.
-function snippetDefault(property, attribute, fragmentRoot, parseValue = (value) => value) {
+function snippetDefault(property, attribute, fragmentRoot, parsedProps) {
   if (!fragmentRoot) { return undefined; }
   // `attribute` is the SWC name for this prop; RSP has none and uses the prop as-authored.
   const authored = fragmentRoot.getAttribute(attribute ?? property);
-  if (authored !== null) { return parseValue(authored); }
+  if (authored !== null) {
+    const parsed = parsedProps ? parsedProps[attribute ?? property] : authored;
+    // The coordinator accepts scalar control values, not parsed objects or arrays.
+    return typeof parsed === 'object' ? authored : parsed;
+  }
   // Flat text only: a fragment with element children is a composite whose text belongs to
   // its subcomponents, the same distinction applySnippetChildren makes above.
   if (!TEXT_KEYS.has(property) || fragmentRoot.children.length) { return undefined; }
@@ -204,7 +209,7 @@ function buildSnippetElement(
   hasRealLabelTarget,
   resolveAttribute,
   attributeTarget = el,
-  formatAttributeValue = (value) => value,
+  formatAttributeValue = (value) => (value === false ? null : value),
 ) {
   if (fragmentRoot) {
     [...fragmentRoot.attributes].forEach((attr) => el.setAttribute(attr.name, attr.value));
@@ -213,15 +218,24 @@ function buildSnippetElement(
     const { value } = entry;
     const isRealLabelProp = prop === 'label' && hasRealLabelTarget;
     const attribute = resolveAttribute(prop, entry);
+    if ((TEXT_KEYS.has(prop) && !isRealLabelProp) || attribute === null || value === undefined) {
+      return;
+    }
+    if (attributeTarget !== el) { el.removeAttribute(attribute); }
     // An unset sentinel ("None"/"default") is the control's label for an absent prop,
     // never real markup — the same reason the apply path removes it rather than
     // reflecting it. Compared via isUnsetOption so a new sentinel can't slip through.
-    const isUnset = value === undefined || value === '' || value === 'no' || isUnsetOption(value);
-    if ((TEXT_KEYS.has(prop) && !isRealLabelProp) || attribute === null || isUnset) { return; }
-    attributeTarget.setAttribute(
-      attribute,
-      value === 'yes' ? '' : formatAttributeValue(value),
-    );
+    if (value === '' || isUnsetOption(value)) {
+      attributeTarget.removeAttribute(attribute);
+      return;
+    }
+    const typedValue = FREEFORM_CONTROLS.has(entry.controlType) ? value : yesNoToBoolean(value);
+    const formattedValue = typedValue === true ? '' : formatAttributeValue(typedValue);
+    if (formattedValue === null) {
+      attributeTarget.removeAttribute(attribute);
+    } else {
+      attributeTarget.setAttribute(attribute, formattedValue);
+    }
   });
 
   applySnippetChildren(el, currentProps, fragmentRoot, hasRealLabelTarget);
@@ -263,7 +277,8 @@ export function buildRspSnippet(
   // needed for RSP's PascalCase component names.
   const xmlDoc = document.implementation.createDocument(null, null, null);
   const el = xmlDoc.createElement(componentName);
-  const fragmentRoot = parseXmlFragmentRoot(markup);
+  const compositionRoot = parseXmlFragmentRoot(markup);
+  const fragmentRoot = findPreviewTarget(compositionRoot, componentName) ?? compositionRoot;
 
   // Some routes need a real Trigger wrapper to be usable; a route with no
   // `trigger` of its own (e.g. toast) fires imperatively instead,
@@ -282,19 +297,30 @@ export function buildRspSnippet(
     hasRealLabelProp,
     (prop) => prop,
     trigger && propsOwner(routeName) ? trigger : el,
-    (value) => (typeof value === 'number' ? `{${value}}` : value),
+    (value) => (typeof value === 'number' || typeof value === 'boolean' ? `{${value}}` : value),
   );
+  Object.entries(currentProps).forEach(([property, { value }]) => {
+    if (value !== undefined && resolveRspPropKey(property, hasRealLabelProp) === 'children') {
+      el.textContent = value;
+    }
+  });
 
   const withImports = (snippet) => {
     if (!fragmentRoot) { return snippet; }
-    const imports = collectFragmentTagNames(fragmentRoot)
+    const imports = collectFragmentTagNames(compositionRoot)
       .map((tagName) => [tagName, resolveExternalComponent(tagName)])
       .filter(([, external]) => external)
       .map(([tagName, external]) => `import ${tagName} from '${external.specifier}';`);
     return imports.length ? `${imports.join('\n')}\n\n${snippet}` : snippet;
   };
 
-  if (shape === 'none') { return withImports(serializeElement(el, 0, true)); }
+  if (shape === 'none') {
+    if (fragmentRoot && fragmentRoot !== compositionRoot) {
+      fragmentRoot.replaceWith(el);
+      return withImports(serializeElement(compositionRoot, 0, true));
+    }
+    return withImports(serializeElement(el, 0, true));
+  }
 
   const triggerButton = xmlDoc.createElement('Button');
   triggerButton.textContent = overlayTrigger.triggerLabel;
@@ -533,6 +559,7 @@ function buildControlDescriptors(
   currentProps,
   fragmentRoot,
 ) {
+  const parsedProps = implementation === 'rsp' && fragmentRoot ? previewProps(fragmentRoot) : null;
   return authoredProps.reduce((acc, property) => {
     const descriptor = resolveControl(
       property,
@@ -552,7 +579,7 @@ function buildControlDescriptors(
         property,
         descriptor.attribute,
         fragmentRoot,
-        implementation === 'rsp' ? parseRspAttributeValue : undefined,
+        parsedProps,
       )
       ?? parseDefault(findProp(property, propRows)?.default)
       ?? descriptor.options[0];
@@ -579,9 +606,12 @@ export function buildPlaygroundModel({
   component, implementation, componentMeta, componentsSheet, controlsSheet, propRows, snippetMarkup,
 }) {
   const hasRealLabelProp = implementation === 'rsp' && hasLabelProp(propRows);
-  const fragmentRoot = implementation === 'rsp'
+  const compositionRoot = implementation === 'rsp'
     ? parseXmlFragmentRoot(snippetMarkup)
     : parseHtmlFragmentRoot(snippetMarkup, componentMeta.previewName).fragmentRoot;
+  const fragmentRoot = implementation === 'rsp'
+    ? findPreviewTarget(compositionRoot, componentMeta.componentTitle) ?? compositionRoot
+    : compositionRoot;
   const controlsMap = buildControlsMap(controlsSheet);
   const authoredProps = getComponentProperties(
     component,
@@ -760,7 +790,7 @@ export default async function init(el) {
   const componentMeta = resolveComponentMeta(component, implementation, base);
   const { componentTitle, previewName, previewShellPath } = componentMeta;
   const resources = getPageCoordinator();
-  const coordinator = implementation === 'swc' ? resources : null;
+  const coordinator = ['swc', 'rsp'].includes(implementation) ? resources : null;
   const modelPromise = fetchPlaygroundInputs(
     base,
     componentMeta,
@@ -771,6 +801,19 @@ export default async function init(el) {
   ).then((inputs) => buildPlaygroundModel({
     component, implementation, componentMeta, ...inputs,
   }));
+  const runtimePromise = implementation === 'rsp'
+    ? modelPromise.then(async (model) => {
+      const [manifest, roster] = await Promise.all([
+        resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
+        resources.json(`${base}/deps/rsp/components.json`),
+      ]);
+      const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
+      if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
+        model.runtimeSource = 'ai';
+      }
+      return buildRspRuntime(model, manifest);
+    })
+    : Promise.resolve(null);
   const snippetStatePromise = implementation === 'swc'
     && STATEFUL_COMPONENTS.includes(component)
     ? import('../../deps/swc/playground/snippet-state.js')
@@ -812,7 +855,10 @@ export default async function init(el) {
     errorStatus.hidden = true;
     unregister = coordinator.register(iframe, {
       frameId,
-      initPromise: inputsPromise.then(([model]) => ({ model })),
+      initPromise: Promise.all([inputsPromise, runtimePromise]).then(([[model], runtime]) => ({
+        model,
+        runtime,
+      })),
       onError(error) {
         config.log('playground: preview failed', error);
         loadingStatus.remove();

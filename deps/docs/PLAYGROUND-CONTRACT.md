@@ -52,13 +52,13 @@ pins, validate metadata and compatibility, and derive the manifest's
 self-contained version metadata from them. Check mode writes neither artifact.
 Unlocked generation builds successfully before publishing both artifacts, with
 rollback on publication errors. Existing catalogs and previews retain their
-current version selection.
+current version selection until Phase 6 activation.
 
 The unused adapter shares S2 contexts across S2 and AI; pinned URLs alone
-do not establish that identity. Only its test harness currently consumes the
-manifest. Runtime activation and mixed-cache compatibility checks remain
-separate rollout stages. Phase 6 owns aligning RSP discovery, extraction, and
-the daily workflow with the manifest's package pins before RSP activation.
+do not establish that identity. Phase 6 connects discovery and extraction to
+the manifest's package pins and activates fresh RSP parents through the shared
+shell. Runtime activation and mixed-cache compatibility checks remain separate
+from sandbox activation in Phase 7.
 Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 
@@ -170,6 +170,7 @@ message carries its registered `frameId`:
 | Parent to shell | `prop-update` | A nonempty `property` and/or `attribute`, plus scalar `value` or `null`. |
 | Parent to shell | `theme-update` | `scheme`: `"light"`, `"dark"`, or `null`. |
 | Shell to parent | `preview-mounted` | Initialization and queued updates completed without failure. |
+| Shell to parent | `preview-size` | Shared-shell SWC/RSP only. Positive safe-integer `height` in CSS pixels, measured from mounted content and shell padding. The parent applies it only to that registered iframe; existing CSS keeps its 300px minimum. |
 | Shell to parent | `preview-error` | `phase` and `message` strings. The parent retires the failed registration. |
 | Shell to parent | `preview-diagnostic` | A `message` string and optional diagnostic fields. |
 
@@ -296,6 +297,17 @@ The additive tree builder preserves PascalCase, nested update targets,
 ancestors/siblings, mixed native/text children, and authored composite children
 when no content override is supplied. Explicit label/children controls replace
 target content; toggling an icon alone retains its authored children.
+The parent reads initial control defaults from that same nested target using
+the adapter's typed attribute decoder, including quoted `"{true}"` and `"{false}"`.
+It imports the existing `findPreviewTarget` and `previewProps` exports so a
+cached pre-activation `build-preview-element.js` remains compatible.
+Copied RSP snippets retain its required parents and siblings while applying controls
+to the selected component.
+Explicit control values override authored attributes in copied code. Turning a
+boolean off removes the SWC attribute but emits an explicit RSP `prop={false}`,
+so omission cannot restore a component's true default. Clearing a control or
+selecting an unset option removes its authored attribute; an undefined value
+leaves it unchanged. Freeform `"yes"` and `"no"` remain strings.
 Quoted numeric, boolean, and JSON expressions become typed props. Unset
 sentinels are omitted, and icon/label aliases are resolved before initial render.
 The adapter unmounts React and releases styles, the import map, sizing hooks,

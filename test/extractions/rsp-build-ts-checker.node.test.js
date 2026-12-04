@@ -45,6 +45,19 @@ describe('extractImportSpecifiers', () => {
     assert.deepEqual(extractImportSpecifiers(source), []);
   });
 
+  it('ignores import and export examples in comments while keeping real imports', () => {
+    const source = `
+      import { BaseProps } from './Base';
+      /**
+       * @example
+       * import { UserContext } from './user-context';
+       */
+      // export { Example } from './example';
+      export interface ExampleProps extends BaseProps {}
+    `;
+    assert.deepEqual(extractImportSpecifiers(source), ['./Base']);
+  });
+
   it('dedupes repeated specifiers', () => {
     const source = `
       import { A } from './shared';

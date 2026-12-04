@@ -238,6 +238,13 @@ package versions. Verify that the runtime's S2, AI, and React pins remain
 compatible. A mismatch blocks RSP activation; do not fall back to floating or
 latest package versions.
 
+Phase 6 implementation is based on the preserved `refactor-playground` source
+at `26ea9c7821026e54ba611008684b40dc8be70cfa`, following the phase-specific
+source boundaries in this document. Fresh RSP parents use the shared preview
+shell and receive the pinned runtime descriptor. Native frames remain legacy.
+AI runtime source is selected only for exact `patterns` path segments whose
+authenticated RSP roster identifies the component as AI-owned.
+
 Phase 4's unused adapters do not satisfy this gate. Phase 5 retains legacy RSP
 frames and does not activate the RSP manifest. Preserve legacy consumer
 compatibility while preparing the phase 6 pipeline.
