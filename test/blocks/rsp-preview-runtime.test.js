@@ -24,8 +24,8 @@ describe('unused pinned RSP preview runtime', () => {
     const runtime = buildRspRuntime(button, manifest);
     expect(runtime.imports).to.deep.equal(manifest.sources.s2.imports);
     expect(runtime.modules).to.have.length(1);
-    expect(runtime.modules[0].url).to.contain('@react-spectrum/s2@1.8.2');
-    expect(runtime.modules[0].url).to.contain('react@19.3.1');
+    expect(runtime.modules[0].url).to.contain(`@react-spectrum/s2@${manifest.sources.s2.packageVersion}`);
+    expect(runtime.modules[0].url).to.contain(`react@${manifest.sources.s2.reactVersion}`);
     expect(runtime.modules[0].exports.map(({ name }) => name)).to.include.members(['Button', 'Provider', 'Text']);
     expect(runtime.styles.some((url) => url.endsWith('/Button.css'))).to.be.true;
     expect(runtime.styles.some((url) => url.endsWith('/Provider.css'))).to.be.true;
@@ -40,7 +40,7 @@ describe('unused pinned RSP preview runtime', () => {
     }, manifest);
     const s2 = runtime.modules.find(({ url }) => url.includes('/s2@'));
     const ai = runtime.modules.find(({ url }) => url.includes('/ai@'));
-    expect(ai.url).to.contain('ai@0.5.2');
+    expect(ai.url).to.contain(`ai@${manifest.sources.ai.packageVersion}`);
     expect(ai.url).to.contain('external=@react-spectrum/s2');
     expect(runtime.importMap['@react-spectrum/s2']).to.equal(s2.url);
     expect(runtime.importMap['@react-spectrum/s2/Icon']).to.equal(s2.url);
@@ -56,7 +56,7 @@ describe('unused pinned RSP preview runtime', () => {
       runtimeSource: 'ai',
       snippetMarkup: '<PixelLoader />',
     }, manifest);
-    expect(runtime.modules.some(({ url }) => url.includes('/ai@0.5.2/loader?'))).to.be.true;
+    expect(runtime.modules.some(({ url }) => url.includes(`/ai@${manifest.sources.ai.packageVersion}/loader?`))).to.be.true;
   });
 
   it('includes required trigger exports and excludes native tags from imports', () => {
