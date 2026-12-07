@@ -116,3 +116,18 @@ test('the control is operable with a mouse, and the video starts paused', async 
     expect(hovered).not.toBe(resting);
   }).toPass();
 });
+
+test('a video block keeps the same vertical rhythm as a usage block', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Layout is engine-agnostic; only the chromium project needs to run it');
+
+  await page.goto('/test/a11y/fixtures/video-sizes.html');
+  await page.waitForSelector('body[data-ready="true"]');
+
+  const margins = await page.locator('#medium-16-9').evaluate((block) => {
+    const cs = getComputedStyle(block);
+    return { start: cs.marginBlockStart, end: cs.marginBlockEnd };
+  });
+
+  // var(--s2-spacing-500) and var(--s2-spacing-600), as usage.css uses.
+  expect(margins).toEqual({ start: '32px', end: '40px' });
+});

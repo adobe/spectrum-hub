@@ -7,21 +7,6 @@
 
 .video {
   /*
-   * Size and ratio are one scale, not two: the size sets the width and the
-   * ratio derives the height from it, which reproduces the design's full
-   * table exactly. No height is written here, and none should be.
-   *
-   *          16:9        1:1          4:3         9:16
-   *   large  1500x844   1500x1500   1500x1125   1500x2667
-   *   medium  799x449    799x799     799x599     799x1420
-   *   small   316x178    316x316     316x237     316x562
-   *
-   * A block authored without a size is given `large`, so the ratio always
-   * has a width to work from. test/a11y/video-dimensions.spec.js measures
-   * every pair.
-   */
-
-  /*
    * Everything inside the player is sized in percentages, so a parent that
    * sizes to content — a centred column, an inline-block, a flex item that
    * is not stretched — would leave those percentages nothing to resolve
@@ -29,6 +14,16 @@
    * of inheriting it; the size cap below still applies.
    */
   inline-size: 100%;
+
+  /*
+   * Only where the video is a block
+   * in its own right: dropped into another block by the auto-block, it takes
+   * that block's spacing rather than adding its own on top.
+   */
+  .block-content > &,
+  .default-content > & {
+    margin-block: var(--s2-spacing-500) var(--s2-spacing-600);
+  }
 
   /* Follows the `columns` width scale; small is already 316px there. */
   &.small {
@@ -102,7 +97,7 @@
     inline-size: 100%;
     overflow: hidden;
     border-radius: var(--video-stage-radius, 32px);
-    background-color: light-dark(var(--s2-gray-1000), var(--s2-gray-25));
+    background-color: var(--se-body-background-color);
   }
 
   .video-figure {

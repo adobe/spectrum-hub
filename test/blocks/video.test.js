@@ -236,7 +236,7 @@ describe('video block, link authored', () => {
  */
 function makeBlock(cellHtml, ...classes) {
   const wrapper = document.createElement('div');
-  wrapper.className = 'video-wrapper';
+  wrapper.className = 'block-content';
   const block = document.createElement('div');
   block.classList.add('video', ...classes);
   const row = document.createElement('div');

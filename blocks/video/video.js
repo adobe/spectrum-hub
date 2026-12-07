@@ -489,7 +489,7 @@ function discard(el, href) {
   const parent = el.parentElement;
   el.remove();
   if (!parent || parent.children.length || parent.textContent.trim()) { return; }
-  if (parent.tagName === 'P' || parent.classList.contains('video-wrapper')) { parent.remove(); }
+  if (parent.tagName === 'P' || parent.classList.contains('block-content')) { parent.remove(); }
 }
 
 /**

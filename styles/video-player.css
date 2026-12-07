@@ -21,7 +21,7 @@
   --video-control-background: var(--s2-transparent-static-black-750);
   --video-control-background-hover: var(--s2-transparent-static-black-800);
   --video-control-color: var(--s2-transparent-static-white-1000);
-  --video-stage-background: light-dark(var(--s2-gray-1000), var(--s2-gray-25));
+  --video-stage-background: var(--se-body-background-color);
 
   /* Placeholder for animation-duration-100. */
   --video-control-transition-duration: 130ms;
