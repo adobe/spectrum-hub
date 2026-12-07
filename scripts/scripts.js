@@ -24,7 +24,7 @@ const linkBlocks = [
   { video: 'https://video.tv.adobe.com' },
 ];
 
-// Blocks without styles, or whose initializer manages stylesheet loading.
+// Blocks that do not need their own styles, or whose initializer manages stylesheet loading.
 const components = ['fragment', 'profile', 'video'];
 
 // Setup state of the environment
