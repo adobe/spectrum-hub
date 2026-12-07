@@ -45,6 +45,44 @@ const block = {
   ],
 };
 
+for (const { provider, selector } of [
+  { provider: 'youtube.com', selector: '.section > .video' },
+  { provider: 'video.tv.adobe.com', selector: '.adobe-authored .video' },
+]) {
+  test(`${block.name} block requests ${provider} metadata only once it becomes visible`, async ({ page }) => {
+    const metadataRequests = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.hostname.endsWith(provider) && url.pathname === '/oembed') {
+        metadataRequests.push(request.url());
+      }
+    });
+    await gotoBlock(page, { ...block, path: `${block.path}?lazy-metadata` });
+    // Let intersection notifications run before checking for unwanted requests.
+    const nextPaint = () => page.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+    await nextPaint();
+    expect(metadataRequests).toHaveLength(0);
+
+    const poster = page.locator(`${selector} .video-poster`);
+    await poster.scrollIntoViewIfNeeded();
+    await expect.poll(() => metadataRequests.length).toBe(1);
+    if (provider === 'youtube.com') {
+      await expect(poster).toHaveAttribute('aria-label', 'Play video: Getting started with Author Kit');
+    } else {
+      await expect(poster.locator('.video-media img'))
+        .toHaveAttribute('src', 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg');
+    }
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await nextPaint();
+    await poster.scrollIntoViewIfNeeded();
+    await nextPaint();
+    expect(metadataRequests).toHaveLength(1);
+  });
+}
+
 test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
   await gotoBlock(page, block);
 
@@ -88,6 +126,7 @@ test(`${block.name} block plays an Adobe Video Publishing Cloud video`, async ({
   await gotoBlock(page, block);
 
   const adobe = page.locator('.adobe-authored');
+  await adobe.scrollIntoViewIfNeeded();
   // The oEmbed thumbnail replaces the small default frame.
   await expect(adobe.locator('.video-media img'))
     .toHaveAttribute('src', 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg');

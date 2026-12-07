@@ -420,56 +420,56 @@ describe('usage block, panels holding video', () => {
 
   const posterLink = `<p><a href="${MP4}"><picture><img src="${PIXEL}" alt="Panel settles softly"></picture></a></p>`;
 
-  it('renders a player instead of leaving the link in the panel', () => {
+  it('renders a player instead of leaving the link in the panel', async () => {
     el = makeVideoPanel(posterLink);
 
-    init(el);
+    await init(el);
 
     const panel = el.querySelector('.usage-panel');
     expect(panel.querySelector('.video-stage video') === null).to.equal(false);
     expect(panel.querySelector('a[href$=".mp4"]') === null).to.equal(true);
   });
 
-  it('names the control from the poster alt', () => {
+  it('names the control from the poster alt', async () => {
     el = makeVideoPanel(posterLink);
 
-    init(el);
+    await init(el);
 
     expect(el.querySelector('.video-control').getAttribute('aria-label'))
       .to.equal('Play Panel settles softly');
   });
 
-  it('names the control from link text when the link carries text', () => {
+  it('names the control from link text when the link carries text', async () => {
     el = makeVideoPanel(`<p><a href="${MP4}">Panel settles softly</a></p>`);
 
-    init(el);
+    await init(el);
 
     expect(el.querySelector('.video-control').getAttribute('aria-label'))
       .to.equal('Play Panel settles softly');
   });
 
-  it('uses a picture wrapped in the link as the poster', () => {
+  it('uses a picture wrapped in the link as the poster', async () => {
     el = makeVideoPanel(posterLink);
 
-    init(el);
+    await init(el);
 
     expect(el.querySelector('video').getAttribute('poster')).to.equal(PIXEL);
   });
 
-  it('keeps the indicator badge', () => {
+  it('keeps the indicator badge', async () => {
     el = makeVideoPanel(posterLink, 'dontcross');
 
-    init(el);
+    await init(el);
 
     const panel = el.querySelector('.usage-panel');
     expect(panel.classList.contains('usage-panel-dont')).to.equal(true);
     expect(panel.querySelector('.usage-indicator') === null).to.equal(false);
   });
 
-  it('keeps the panel caption', () => {
+  it('keeps the panel caption', async () => {
     el = makeVideoPanel(posterLink);
 
-    init(el);
+    await init(el);
 
     expect(el.querySelector('.usage-panel figcaption').textContent).to.equal('Let the panel settle.');
   });
@@ -494,7 +494,7 @@ describe('usage block, panels holding video', () => {
     expect(panel.querySelector('a[href="/guidelines/motion"]') === null).to.equal(false);
   });
 
-  it('builds a player per panel when panels sit side by side', () => {
+  it('builds a player per panel when panels sit side by side', async () => {
     el = makeEl(`
       <div>
         <div>${posterLink}</div>
@@ -510,7 +510,7 @@ describe('usage block, panels holding video', () => {
       </div>
     `);
 
-    init(el);
+    await init(el);
 
     expect(el.querySelectorAll('.usage-panel .video-stage').length).to.equal(2);
     expect([...el.querySelectorAll('.video-control')].map((b) => b.getAttribute('aria-label')))

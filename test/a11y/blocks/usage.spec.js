@@ -10,6 +10,19 @@ const block = {
   ariaRoot: '.usage:not(.motion)',
 };
 
+test(`${block.name} block does not download the player for linked images`, async ({ page }) => {
+  const playerRequests = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/scripts/utils/video-player.js')) {
+      playerRequests.push(request.url());
+    }
+  });
+  await gotoBlock(page, { ...block, path: `${block.path}?images-only` });
+
+  await expect(page.locator('.usage-panel a picture')).toBeVisible();
+  expect(playerRequests).toHaveLength(0);
+});
+
 test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
   await gotoBlock(page, block);
 

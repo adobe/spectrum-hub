@@ -11,7 +11,6 @@ const CONTROL_ICONS = {
   playing: 'pausefilled',
 };
 
-let stylesPromise;
 let iconsWarmed = false;
 
 /**
@@ -23,8 +22,7 @@ let iconsWarmed = false;
  * @returns {Promise<void>}
  */
 export function loadPlayerStyles() {
-  if (!stylesPromise) { stylesPromise = loadStyle(PLAYER_STYLES); }
-  return stylesPromise;
+  return loadStyle(PLAYER_STYLES);
 }
 
 /**

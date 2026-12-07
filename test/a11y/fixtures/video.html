@@ -98,6 +98,12 @@
   <script type="module">
     import init from '/blocks/video/video.js';
 
+    if (new URLSearchParams(location.search).has('lazy-metadata')) {
+      document.querySelector('main').style.paddingBlockStart = '200vh';
+      const link = document.querySelector('a.video');
+      link.textContent = link.href;
+    }
+
     /*
      * Mirrors the page lifecycle: decorateSections collects both lists before
      * anything loads, then link blocks load ahead of blocks. Collecting up

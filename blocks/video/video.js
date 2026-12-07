@@ -1,4 +1,5 @@
 import { getConfig } from '../../scripts/ak.js';
+import observe from '../../scripts/utils/observer.js';
 import buildVideoPlayer, {
   buildIcon,
   loadPlayerStyles,
@@ -448,15 +449,18 @@ function buildVideo(data, block) {
   const canUpgradePoster = Boolean(provider.upgradesPoster) && !posterMedia;
   if (hasCustomPlayLabel && !canUpgradePoster) { return; }
 
-  fetchOembed(provider.oembedUrl(source.id)).then(({ title, thumbnailUrl }) => {
-    // The player may already have replaced the poster this describes.
+  observe(block, () => {
     if (!block.contains(button)) { return; }
-    if (title && !hasCustomPlayLabel) {
-      playLabel = `${DEFAULT_PLAY_LABEL}: ${title}`;
-      button.setAttribute('aria-label', playLabel);
-    }
-    const hiResPoster = canUpgradePoster && getAdobeThumbnailUrl(thumbnailUrl);
-    if (hiResPoster) { poster.src = hiResPoster; }
+    fetchOembed(provider.oembedUrl(source.id)).then(({ title, thumbnailUrl }) => {
+      // The player may already have replaced the poster this describes.
+      if (!block.contains(button)) { return; }
+      if (title && !hasCustomPlayLabel) {
+        playLabel = `${DEFAULT_PLAY_LABEL}: ${title}`;
+        button.setAttribute('aria-label', playLabel);
+      }
+      const hiResPoster = canUpgradePoster && getAdobeThumbnailUrl(thumbnailUrl);
+      if (hiResPoster) { poster.src = hiResPoster; }
+    });
   });
 }
 

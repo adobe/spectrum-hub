@@ -18,6 +18,10 @@ beforeEach(() => {
   setConfig({ log: logStub });
   // Default: no oEmbed data, so the block keeps its fallback label and poster.
   sandbox.stub(window, 'fetch').resolves({ ok: false, json: async () => ({}) });
+  // Detached unit fixtures simulate visibility through the shared observer's callback.
+  sandbox.stub(IntersectionObserver.prototype, 'observe').callsFake((target) => {
+    target.callback(target);
+  });
 });
 
 afterEach(() => {

@@ -15,6 +15,45 @@ async function gotoPlayer(page) {
   await page.waitForSelector('.video-control');
 }
 
+test('automatic video CSS loading finishes before the block replaces authored content', async ({ page }) => {
+  let releaseStyles;
+  const stylesGate = new Promise((resolve) => { releaseStyles = resolve; });
+  await page.route('**/blocks/video/video.css', async (route) => {
+    await stylesGate;
+    await route.continue();
+  });
+  await page.route('**/video-css-readiness', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html lang="en"><head><title>Video CSS readiness</title></head>
+      <body><div class="video"><div><div>
+        <a href="/clip.mp4">Example clip</a>
+      </div></div></div><script type="module">
+        import { loadStyle, setConfig } from '/scripts/ak.js';
+        setConfig();
+        const styles = loadStyle('/blocks/video/video.css');
+        const { default: init } = await import('/blocks/video/video.js');
+        const decoration = init(document.querySelector('.video'));
+        window.decorationStarted = true;
+        await decoration;
+        window.decorationFinished = true;
+        await styles;
+      </script></body></html>`,
+  }));
+  await page.goto('/video-css-readiness', { waitUntil: 'commit' });
+  await page.waitForFunction(() => window.decorationStarted);
+
+  try {
+    expect(await page.evaluate(() => Boolean(window.decorationFinished))).toBe(false);
+    await expect(page.locator('.video > div > div > a')).toHaveText('Example clip');
+  } finally {
+    releaseStyles();
+  }
+
+  await expect(page.locator('.video-control')).toBeVisible();
+  await expect(page.locator('.video-control-face')).toHaveCSS('width', '50px');
+  await expect(page.locator('link[href$="/blocks/video/video.css"]')).toHaveCount(1);
+});
+
 test('a standalone player stays styled without the legacy global player stylesheet', async ({ page }) => {
   await page.route('**/styles/video-player.css', (route) => route.fulfill({
     contentType: 'text/css',

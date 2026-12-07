@@ -31,15 +31,15 @@ export default function init(el) {
 </div>
 ```
 
-`loadBlock()` imports the JavaScript and CSS in parallel, waits for both, then
-calls the default export. An initializer may be synchronous or return a promise.
+`loadBlock()` loads JavaScript and CSS in parallel and waits for both the
+stylesheet and initializer to finish. An initializer may be synchronous or return a promise.
 Initialization failures are logged as block errors rather than silently
 reported as success.
 
-`loadBlock()` requests matching CSS for every block except `fragment`, `profile`,
-and `video`, which are listed as CSS opt-outs in the `components` array in
-`scripts/scripts.js`. The video initializer loads its stylesheet through the
-shared player module.
+`loadBlock()` requests matching CSS for every block except `fragment` and `profile`,
+which are listed as CSS opt-outs in the `components` array in `scripts/scripts.js`.
+Concurrent `loadStyle()` calls share the pending request, so an initializer can
+wait for CSS before changing the DOM without requesting the stylesheet twice.
 
 ## Authored DOM shape
 

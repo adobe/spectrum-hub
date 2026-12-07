@@ -90,6 +90,14 @@
   </main>
   <script type="module">
     import init from '/blocks/usage/usage.js';
+    if (new URLSearchParams(location.search).has('images-only')) {
+      document.querySelector('.motion').remove();
+      const picture = document.querySelector('.usage picture');
+      const link = document.createElement('a');
+      link.href = '/guidelines/buttons';
+      picture.replaceWith(link);
+      link.append(picture);
+    }
     document.querySelectorAll('.usage').forEach(init);
   </script>
 </body>
