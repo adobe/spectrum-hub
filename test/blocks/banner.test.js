@@ -29,16 +29,17 @@ const WITH_ICON = `
 `;
 
 describe('banner block', () => {
+  // Stylesheets stay loaded for the page lifetime, like the loader's cache.
   afterEach(() => {
     document.body.innerHTML = '';
-    document.head.querySelectorAll('link[href$="/deps/se/buttons.css"]').forEach((link) => link.remove());
   });
 
   it('does nothing when there is no button link', async () => {
+    const stylesheet = document.head.querySelector('link[href$="/deps/se/buttons.css"]');
     const el = makeEl(TEXT_ONLY);
     await init(el);
     expect(el.querySelector('.se-button')).to.be.null;
-    expect(document.head.querySelector('link[href$="/deps/se/buttons.css"]')).to.be.null;
+    expect(document.head.querySelector('link[href$="/deps/se/buttons.css"]')).to.equal(stylesheet);
   });
 
   it('adds se-button and size-m to the button link\'s wrapping div', async () => {
@@ -56,10 +57,15 @@ describe('banner block', () => {
     expect(link.classList.contains('primary')).to.be.true;
   });
 
-  it('loads the shared button stylesheet when a button link is present', async () => {
-    const el = makeEl(WITH_BUTTON);
-    await init(el);
-    expect(document.head.querySelector('link[href$="/deps/se/buttons.css"]')).to.not.be.null;
+  it('loads one shared button stylesheet across banner instances', async () => {
+    await init(makeEl(WITH_BUTTON));
+    const stylesheet = document.head.querySelector('link[href$="/deps/se/buttons.css"]');
+    expect(stylesheet).to.not.be.null;
+
+    await init(makeEl(WITH_BUTTON));
+
+    expect(document.head.querySelectorAll('link[href$="/deps/se/buttons.css"]')).to.have.lengthOf(1);
+    expect(document.head.querySelector('link[href$="/deps/se/buttons.css"]')).to.equal(stylesheet);
   });
 
   it('hides decorative icons from assistive technology', async () => {
