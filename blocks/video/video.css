@@ -34,13 +34,37 @@
     max-inline-size: 1500px;
   }
 
-  /* The control sits further in as the player grows. */
-  &.medium .video-stage {
-    --video-control-inset: 24px;
+  /*
+   * The control sits further in as the player grows, measured against the
+   * player's own width rather than the viewport's: a large video in a narrow
+   * column needs the same inset a small one does.
+   *
+   * `small` is left out. It is capped at 316px, so it is always in the
+   * narrowest band anyway, and not naming it as a container keeps it on the
+   * 16px default without a query.
+   */
+  &:not(.small) {
+    container: video / inline-size;
   }
 
-  &.large .video-stage {
-    --video-control-inset: 32px;
+  /* Scoped through `.video` so these outrank the default in the shared
+     player stylesheet whichever of the two loads first. */
+  @container video (width < 450px) {
+    .video-stage {
+      --video-control-inset: 16px;
+    }
+  }
+
+  @container video (width >= 450px) and (width < 900px) {
+    .video-stage {
+      --video-control-inset: 24px;
+    }
+  }
+
+  @container video (width >= 900px) {
+    .video-stage {
+      --video-control-inset: 32px;
+    }
   }
 
   &.aspect-16-9 .video-stage {

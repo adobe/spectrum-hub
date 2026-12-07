@@ -41,3 +41,40 @@ test('every size and ratio pair matches the design table', async ({ page }, test
 
   expect(measured).toEqual(expected);
 });
+
+test('the control inset follows the video width, not the size class', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Layout is engine-agnostic; only the chromium project needs to run it');
+
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto('/test/a11y/fixtures/video-sizes.html');
+  await page.waitForSelector('body[data-ready="true"]');
+
+  const measured = await page.evaluate(async () => {
+    const settle = () => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+
+    const insetAt = async (id, width) => {
+      const block = document.getElementById(id);
+      if (width) { block.style.maxInlineSize = `${width}px`; }
+      await settle();
+      const stage = block.querySelector('.video-stage');
+      const stageBox = stage.getBoundingClientRect();
+      const controlBox = stage.querySelector('.video-control').getBoundingClientRect();
+      return Math.round(stageBox.x + stageBox.width - controlBox.x - controlBox.width);
+    };
+
+    const results = {};
+    for (const width of [320, 449, 450, 899, 900, 1400]) {
+      // eslint-disable-next-line no-await-in-loop
+      results[width] = await insetAt('large-16-9', width);
+    }
+    // Capped at 316px, so it never leaves the narrowest band.
+    results.small = await insetAt('small-16-9');
+    return results;
+  });
+
+  expect(measured).toEqual({
+    320: 16, 449: 16, 450: 24, 899: 24, 900: 32, 1400: 32, small: 16,
+  });
+});

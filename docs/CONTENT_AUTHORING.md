@@ -335,7 +335,9 @@ the shape works out the height from it.
 | `9-16` portrait | 1500 x 2667 | 799 x 1420 | 316 x 562 |
 
 Those are the sizes on a screen wide enough for them. The video shrinks to
-fit a narrower screen, keeping its shape.
+fit a narrower screen, keeping its shape, and the play button moves closer to
+the corner as it does: 16px in from the edges below 450px wide, 24px up to
+900px, and 32px above that. A `small` video is always in the first band.
 
 Export a video at the shape it will be shown in. The sizes above are display
 sizes, and an H.264 export needs even-numbered dimensions, so they will not

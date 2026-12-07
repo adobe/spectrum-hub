@@ -179,11 +179,12 @@ test(`${block.name} block gives an embedded video the same control as a self-hos
   expect(embedded.background).toBe(selfHosted.background);
   expect(embedded.glyphWidth).toBe(selfHosted.glyphWidth);
 
-  // Anchored bottom right, with the inset its size class asks for: the
-  // embedded block is `large`, the self-hosted one `medium`.
+  // Anchored bottom right, equally on both edges. Which of the three insets
+  // each one gets depends on its rendered width, and
+  // test/a11y/video-dimensions.spec.js owns that contract.
   expect(embedded.insetRight).toBe(embedded.insetBottom);
-  expect(embedded.insetRight).toBe(32);
-  expect(selfHosted.insetRight).toBe(24);
+  expect(selfHosted.insetRight).toBe(selfHosted.insetBottom);
+  expect([16, 24, 32]).toContain(embedded.insetRight);
 });
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
