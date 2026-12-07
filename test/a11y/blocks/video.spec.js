@@ -157,7 +157,9 @@ test(`${block.name} block gives an embedded video the same control as a self-hos
 
   // Read both so the embed facade cannot drift from the player it imitates.
   const measure = (selector) => page.locator(selector).evaluate((stage) => {
-    const control = stage.querySelector('.video-control');
+    // The visible circle. On a self-hosted video the button around it covers
+    // the whole stage, so measuring the button would measure the stage.
+    const control = stage.querySelector('.video-control-face');
     const glyph = control.querySelector('img');
     const stageBox = stage.getBoundingClientRect();
     const box = control.getBoundingClientRect();

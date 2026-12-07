@@ -92,7 +92,16 @@ export function buildIcon(name, className) {
 function setState(button, state, title) {
   button.dataset.state = state;
   button.setAttribute('aria-label', `${state === 'playing' ? 'Pause' : 'Play'} ${title}`);
-  button.replaceChildren(buildIcon(CONTROL_ICONS[state], 'video-control-icon'));
+
+  // The face persists across state changes, so its background transition is
+  // not restarted every time the glyph swaps.
+  let face = button.querySelector('.video-control-face');
+  if (!face) {
+    face = document.createElement('span');
+    face.className = 'video-control-face';
+    button.append(face);
+  }
+  face.replaceChildren(buildIcon(CONTROL_ICONS[state], 'video-control-icon'));
 }
 
 /**

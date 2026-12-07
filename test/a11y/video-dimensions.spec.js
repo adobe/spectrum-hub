@@ -60,7 +60,8 @@ test('the control inset follows the video width, not the size class', async ({ p
       await settle();
       const stage = block.querySelector('.video-stage');
       const stageBox = stage.getBoundingClientRect();
-      const controlBox = stage.querySelector('.video-control').getBoundingClientRect();
+      // The visible circle, not the full-bleed button that covers the stage.
+      const controlBox = stage.querySelector('.video-control-face').getBoundingClientRect();
       return Math.round(stageBox.x + stageBox.width - controlBox.x - controlBox.width);
     };
 
@@ -92,15 +93,26 @@ test('the control is operable with a mouse, and the video starts paused', async 
   await expect(video).toHaveJSProperty('paused', true);
   await expect(control).toHaveAttribute('data-state', 'paused');
 
-  // A real pointer press, not a dispatched event: the facade's decorative
-  // control is click-through, and that must not reach this one.
-  await control.click();
+  // Press the top-left of the video, far from the circle: the whole player
+  // is the target, not just the visible control.
+  const stage = await page.locator('#large-16-9 .video-stage').boundingBox();
+  await page.mouse.click(stage.x + 40, stage.y + 40);
 
   await expect(control).toHaveAttribute('data-state', 'playing');
   await expect(video).toHaveJSProperty('paused', false);
 
+  // And the circle itself still works.
   await control.click();
 
   await expect(control).toHaveAttribute('data-state', 'paused');
   await expect(video).toHaveJSProperty('paused', true);
+
+  // Hovering the player, not just the circle, is what darkens the circle.
+  const face = page.locator('#large-16-9 .video-control-face');
+  const resting = await face.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.mouse.move(stage.x + 40, stage.y + 40);
+  await expect(async () => {
+    const hovered = await face.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(hovered).not.toBe(resting);
+  }).toPass();
 });

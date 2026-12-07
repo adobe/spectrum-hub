@@ -42,7 +42,30 @@
     object-fit: cover;
   }
 
+  /*
+   * The target is the whole stage, not the small circle: a reader aiming at
+   * a video expects the video to respond. The circle is what they see, and
+   * `.video-control-face` carries it.
+   */
   .video-control {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  /* The ring belongs on the circle, not around the whole video. */
+  .video-control:focus-visible {
+    outline: none;
+  }
+
+  .video-control-face {
     position: absolute;
     inset-block-end: var(--video-control-inset);
     inset-inline-end: var(--video-control-inset);
@@ -50,8 +73,6 @@
     place-items: center;
     inline-size: var(--video-control-size);
     block-size: var(--video-control-size);
-    padding: 0;
-    border: 0;
     border-radius: calc(var(--video-control-size) / 2);
 
     /* Transparency belongs to the background, not the whole control, so the
@@ -59,22 +80,20 @@
     background-color: var(--video-control-background);
     backdrop-filter: blur(16px);
     color: var(--video-control-color);
-    cursor: pointer;
-    appearance: none;
   }
 
-  .video-control:hover {
+  .video-control:hover .video-control-face {
     background-color: var(--video-control-background-hover);
   }
 
   /* Same down-state transform as a Spectrum button. */
-  .video-control:active {
+  .video-control:active .video-control-face {
     transform: perspective(var(--video-control-size)) translateZ(-2px);
   }
 
   /* A 2px ring inset 4px reads against video in a way an outer ring cannot,
      and the stage's own clipping would crop an outer one. */
-  .video-control:focus-visible {
+  .video-control:focus-visible .video-control-face {
     outline: 2px solid var(--video-control-color);
     outline-offset: -6px;
   }
@@ -86,7 +105,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .video-control {
+    .video-control-face {
       transition: background-color var(--video-control-transition-duration) linear;
     }
   }

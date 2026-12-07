@@ -159,11 +159,6 @@
     object-fit: cover;
   }
 
-  .video-poster:focus-visible {
-    outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
-    outline-offset: -6px;
-  }
-
   /*
    * The affordance itself comes from styles/video-player.css, which the
    * facade loads: same circle, size, inset and colours as a self-hosted
@@ -174,19 +169,29 @@
    * have to follow the button rather than the element they decorate.
    */
 
-  /* Only the facade's decorative copy, so a press anywhere on the poster
-     reaches the button wrapping it. The self-hosted player's control is a
-     real button and must stay clickable. */
-  .video-poster .video-control {
+  /* Decorative: a press anywhere on the poster reaches the button wrapping
+     it, exactly as it reaches the full-bleed button on a self-hosted video. */
+  .video-poster .video-control-face {
     pointer-events: none;
   }
 
-  .video-poster:hover .video-control {
+  .video-poster:hover .video-control-face {
     background-color: var(--s2-transparent-static-black-800);
   }
 
-  .video-poster:active .video-control {
+  .video-poster:active .video-control-face {
     transform: perspective(var(--video-control-size)) translateZ(-2px);
+  }
+
+  /* The ring goes on the circle, matching a self-hosted video rather than
+     outlining the whole poster. */
+  .video-poster:focus-visible {
+    outline: none;
+  }
+
+  .video-poster:focus-visible .video-control-face {
+    outline: 2px solid var(--video-control-color);
+    outline-offset: -6px;
   }
 
   .video-player iframe {

@@ -64,8 +64,9 @@ test(`${block.name} block leaves the player's own control at its own size`, asyn
     expect(box.height).toBe(20);
   }
 
-  // The control itself keeps the size and inset the spec gives it.
-  const control = page.locator('.usage.motion .video-control').first();
+  // The visible circle keeps the size and inset the spec gives it. The
+  // button around it covers the whole player, so it measures the player.
+  const control = page.locator('.usage.motion .video-control-face').first();
   const stage = page.locator('.usage.motion .video-stage').first();
   const [controlBox, stageBox] = [await control.boundingBox(), await stage.boundingBox()];
   expect(controlBox.width).toBe(50);

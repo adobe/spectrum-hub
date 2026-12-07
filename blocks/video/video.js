@@ -410,7 +410,7 @@ function buildVideo(data, block) {
 
   // The same control a self-hosted video gets, from the shared stylesheet.
   const icon = document.createElement('span');
-  icon.className = 'video-control';
+  icon.className = 'video-control-face';
   icon.setAttribute('aria-hidden', 'true');
   icon.append(buildIcon('playfilled', 'video-control-icon'));
 
