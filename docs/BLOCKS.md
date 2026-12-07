@@ -36,9 +36,10 @@ calls the default export. An initializer may be synchronous or return a promise.
 Initialization failures are logged as block errors rather than silently
 reported as success.
 
-`loadBlock()` requests matching CSS for every block except `fragment` and
-`profile`, which are listed as CSS opt-outs in the `components` array in
-`scripts/scripts.js`.
+`loadBlock()` requests matching CSS for every block except `fragment`, `profile`,
+and `video`, which are listed as CSS opt-outs in the `components` array in
+`scripts/scripts.js`. The video initializer loads its stylesheet through the
+shared player module.
 
 ## Authored DOM shape
 
@@ -147,7 +148,8 @@ loading, metadata, icon, or focus behavior.
 - Put UI that two blocks both render in `scripts/utils/` and let each block
 call it. No block imports another. `scripts/utils/video-player.js` is the
 worked example: `video` and `usage` both render the same player, and the
-module loads its own stylesheet so a page without video never requests it.
+module loads `blocks/video/video.css` on demand. Player styles have one owner,
+and usage panels do not need a video block on the page to receive them.
 - Await required asynchronous work so `loadBlock()` reflects the block's real
 readiness.
 - Surface invalid required input rather than manufacturing success-shaped

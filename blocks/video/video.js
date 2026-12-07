@@ -1,8 +1,6 @@
 import { getConfig } from '../../scripts/ak.js';
-import { getCellMedia, getCellText, toSafeHttpUrl } from '../../scripts/utils/cells.js';
-import {
+import buildVideoPlayer, {
   buildIcon,
-  buildPlayerFromLink,
   loadPlayerStyles,
   getVideoTitle,
   isVideoFile,
@@ -32,6 +30,25 @@ const ASPECT_CLASSES = new Set(['aspect-16-9', 'aspect-4-3', 'aspect-1-1', 'aspe
 const DEFAULT_ASPECT_CLASS = 'aspect-16-9';
 /** An authored ratio token, with or without the prefix: `16-9`, `aspect-4-3`. */
 const ASPECT_TOKEN_RE = /^(?:aspect-)?\d+-\d+$/;
+
+/** Reads authored text without screen-reader-only link hints. */
+function textExcludingVisuallyHidden(node) {
+  if (node.nodeType === Node.TEXT_NODE) { return node.textContent; }
+  if (node.nodeType !== Node.ELEMENT_NODE) { return ''; }
+  if (node.classList.contains('visually-hidden')) { return ''; }
+  return [...node.childNodes].map(textExcludingVisuallyHidden).join('');
+}
+
+function toSafeHttpUrl(value) {
+  if (!value) { return ''; }
+  try {
+    const url = new URL(value, window.location.href);
+    if (url.protocol === 'http:' || url.protocol === 'https:') { return url.href; }
+  } catch {
+    /* not a URL */
+  }
+  return '';
+}
 
 /**
  * Extracts an 11-character YouTube video id from a URL.
@@ -183,6 +200,7 @@ const PROVIDERS = {
   youtube: {
     buildPoster: buildYoutubePoster,
     embedSrc(id) {
+      // TODO: Preserve supported authored YouTube parameters, such as start and end.
       const params = new URLSearchParams({ rel: '0', cc_load_policy: '1', autoplay: '1' });
       return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}`;
     },
@@ -293,7 +311,7 @@ function getLinkData(a) {
     isMp4: isVideoFile(href),
     playLabel: toPlayLabel(title, source?.id),
     hasCustomPlayLabel: Boolean(title),
-    link: a,
+    poster: a.querySelector('img')?.getAttribute('src'),
     posterMedia: null,
     captionNodes: [],
   };
@@ -310,7 +328,7 @@ function getLinkData(a) {
 function getBlockData(block) {
   const cell = block.querySelector(':scope > div > div') ?? block;
   const link = cell.querySelector('a[href]');
-  const href = link?.href || toSafeHttpUrl(getCellText(cell));
+  const href = link?.href || toSafeHttpUrl(textExcludingVisuallyHidden(cell).trim());
   const title = getVideoTitle(link, href);
   const source = getVideoSource(href);
 
@@ -328,8 +346,8 @@ function getBlockData(block) {
     isMp4: isVideoFile(href),
     playLabel: toPlayLabel(title, source?.id),
     hasCustomPlayLabel: Boolean(title),
-    link,
-    posterMedia: link ? getCellMedia(link) : null,
+    poster: link?.querySelector('img')?.getAttribute('src'),
+    posterMedia: link?.querySelector('picture') || link?.querySelector('img') || null,
     captionNodes,
   };
 }
@@ -570,10 +588,13 @@ function applyCaption(block, captionNodes) {
  */
 export default async function init(el) {
   const isLink = el.tagName === 'A';
+  // Hero decorates the last row as foreground and the preceding row as background.
+  const heroBackground = isLink ? el.closest('.hero > div:nth-last-of-type(2)') : null;
+  const heroVideo = heroBackground?.querySelector('picture')?.closest('a[href*=".mp4"]');
 
   // Step aside when a block already owns this link: it is that block's
   // content, and consuming it here would leave the block with nothing to read.
-  if (isLink && el.parentElement?.closest(VIDEO_OWNING_BLOCKS)) {
+  if (isLink && (el.parentElement?.closest(VIDEO_OWNING_BLOCKS) || el === heroVideo)) {
     el.classList.remove('video', 'auto-block');
     delete el.dataset.blockName;
     return;
@@ -594,7 +615,11 @@ export default async function init(el) {
   applyAspect(block);
 
   if (data.isMp4) {
-    block.replaceChildren(buildPlayerFromLink(data.link));
+    block.replaceChildren(buildVideoPlayer({
+      src: data.href,
+      poster: data.poster,
+      title: data.title,
+    }));
   } else {
     buildVideo(data, block);
   }

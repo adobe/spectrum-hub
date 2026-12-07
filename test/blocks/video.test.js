@@ -2,6 +2,7 @@ import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import { setConfig } from '../../scripts/ak.js';
 import init, { getAdobeVideoId, getVideoSource, getYoutubeId } from '../../blocks/video/video.js';
+import initHero from '../../blocks/hero/hero.js';
 
 const VIDEO_ID = 'dQw4w9WgXcQ';
 const WATCH_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
@@ -264,6 +265,23 @@ describe('video block, positional authoring', () => {
     await init(block);
 
     expect(block.querySelector('.video-poster') === null).to.equal(false);
+  });
+
+  it('ignores visually hidden hints after a plain-text URL', async () => {
+    const { block } = makeBlock(`<p>${WATCH_URL}<span class="visually-hidden"> (opens in a new tab)</span></p>`);
+
+    await init(block);
+
+    expect(block.querySelector('.video-poster') === null).to.equal(false);
+  });
+
+  it('rejects a plain-text provider URL with a non-HTTP protocol', async () => {
+    const { wrapper, block } = makeBlock(`<p>ftp://www.youtube.com/watch?v=${VIDEO_ID}</p>`);
+
+    await init(block);
+
+    expect(wrapper.contains(block)).to.equal(false);
+    expect(logStub.called).to.equal(true);
   });
 
   it('names the play button from custom link text', async () => {
@@ -722,6 +740,27 @@ const MP4 = '/media/motion/button-bounce.mp4';
 const CLIP_TITLE = 'Button opens with a bounce';
 
 describe('video block, self-hosted video', () => {
+  it('builds a native player from a plain-text MP4 URL', async () => {
+    const { block } = makeBlock(`<p>${MP4}</p>`);
+
+    await init(block);
+
+    const video = block.querySelector('video');
+    expect(video === null).to.equal(false);
+    expect(video.getAttribute('src')).to.equal(new URL(MP4, window.location.href).href);
+    expect(block.querySelector('.video-control').getAttribute('aria-label')).to.equal('Play video');
+  });
+
+  it('keeps the poster on an auto-blocked MP4 image link', async () => {
+    const { section, link } = makeLink(MP4, `<img src="${PIXEL}" alt="${CLIP_TITLE}">`);
+
+    await init(link);
+
+    expect(section.querySelector('video').getAttribute('poster')).to.equal(PIXEL);
+    expect(section.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal(`Play ${CLIP_TITLE}`);
+  });
+
   it('builds a native player rather than an embed facade', async () => {
     const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`);
 
@@ -874,6 +913,43 @@ describe('video block, a link a block already owns', () => {
     link.classList.add('video', 'auto-block');
     return link;
   }
+
+  it('leaves background video links for the hero to decorate', async () => {
+    const hero = document.createElement('div');
+    hero.className = 'hero';
+    hero.innerHTML = `
+      <div><div><p><a href="${MP4}"><picture><img src="${PIXEL}" alt=""></picture></a></p></div></div>
+      <div><div><h1>Motion guidelines</h1></div></div>
+    `;
+    const link = hero.querySelector('a');
+
+    await init(autoBlock(link));
+
+    expect(hero.contains(link)).to.equal(true);
+    expect(link.classList.contains('auto-block')).to.equal(false);
+    await initHero(hero);
+
+    const video = hero.querySelector('.hero-background video');
+    expect(video.loop).to.equal(true);
+    expect(video.muted).to.equal(true);
+    expect(video.inert).to.equal(true);
+    expect(hero.querySelector('.video-control') === null).to.equal(true);
+  });
+
+  it('still auto-blocks a video link in the hero foreground', async () => {
+    const hero = document.createElement('div');
+    hero.className = 'hero';
+    hero.innerHTML = `
+      <div><div><picture><img src="${PIXEL}" alt=""></picture></div></div>
+      <div><div><p><a href="${MP4}">${CLIP_TITLE}</a></p></div></div>
+    `;
+
+    await init(autoBlock(hero.querySelector('a')));
+
+    expect(hero.querySelector('video') === null).to.equal(false);
+    expect(hero.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal(`Play ${CLIP_TITLE}`);
+  });
 
   it('leaves a link inside an authored video block to that block', async () => {
     const { wrapper, block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, 'large');

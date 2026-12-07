@@ -1,9 +1,100 @@
 /*
- * The player's own surface and control live in styles/video-player.css, which
- * the shared builder loads. This file owns what the block decides: how wide
- * the player is, its ratio, the caption, and the provider facade that stands
- * in for an embedded player until a reader asks for it.
+ * The shared builder loads this stylesheet for usage panels as well as video
+ * blocks. The stage and control rules work without a .video wrapper; block
+ * sizing, captions, and provider facades are scoped to .video.
  */
+
+.video-stage {
+  /*
+   * Static Spectrum 2 tokens are not in the generated token set yet. Keep
+   * these local fallbacks until the generated definitions are available.
+   */
+  --s2-transparent-static-black-750: rgb(0 0 0 / 56%);
+  --s2-transparent-static-black-800: rgb(0 0 0 / 64%);
+  --s2-transparent-static-white-1000: rgb(255 255 255);
+  --video-control-background: var(--s2-transparent-static-black-750);
+  --video-control-background-hover: var(--s2-transparent-static-black-800);
+  --video-control-color: var(--s2-transparent-static-white-1000);
+  --video-stage-background: var(--se-body-background-color);
+
+  /* Placeholder for animation-duration-100. */
+  --video-control-transition-duration: 130ms;
+  --video-control-size: 50px;
+  --video-control-icon-size: 20px;
+  --video-control-inset: var(--s2-spacing-300);
+  --video-stage-radius: var(--s2-corner-radius-950);
+
+  position: relative;
+  inline-size: 100%;
+  overflow: hidden;
+  border-radius: var(--video-stage-radius);
+  background-color: var(--video-stage-background);
+
+  video {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* The whole video is the target; the circle is its visible affordance. */
+  .video-control {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  :is(.video-control, .video-poster):focus-visible {
+    outline: none;
+  }
+
+  .video-control-face {
+    position: absolute;
+    inset-block-end: var(--video-control-inset);
+    inset-inline-end: var(--video-control-inset);
+    display: grid;
+    place-items: center;
+    inline-size: var(--video-control-size);
+    block-size: var(--video-control-size);
+    border-radius: calc(var(--video-control-size) / 2);
+    background-color: var(--video-control-background);
+    backdrop-filter: blur(16px);
+    color: var(--video-control-color);
+  }
+
+  :is(.video-control, .video-poster):hover .video-control-face {
+    background-color: var(--video-control-background-hover);
+  }
+
+  :is(.video-control, .video-poster):active .video-control-face {
+    transform: perspective(var(--video-control-size)) translateZ(-2px);
+  }
+
+  /* Inset the ring so the stage's clipping does not crop it. */
+  :is(.video-control, .video-poster):focus-visible .video-control-face {
+    outline: var(--se-focus-indicator-width) solid var(--video-control-color);
+    outline-offset: -6px;
+  }
+
+  .video-control-icon {
+    inline-size: var(--video-control-icon-size);
+    block-size: var(--video-control-icon-size);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .video-control-face {
+      transition: background-color var(--video-control-transition-duration) linear;
+    }
+  }
+}
 
 .video {
   /*
@@ -51,23 +142,22 @@
     container: video / inline-size;
   }
 
-  /* Scoped through `.video` so these outrank the default in the shared
-     player stylesheet whichever of the two loads first. */
+  /* Scoped overrides of the shared stage's default inset. */
   @container video (width < 450px) {
     .video-stage {
-      --video-control-inset: 16px;
+      --video-control-inset: var(--s2-spacing-300);
     }
   }
 
   @container video (width >= 450px) and (width < 900px) {
     .video-stage {
-      --video-control-inset: 24px;
+      --video-control-inset: var(--s2-spacing-400);
     }
   }
 
   @container video (width >= 900px) {
     .video-stage {
-      --video-control-inset: 32px;
+      --video-control-inset: var(--s2-spacing-500);
     }
   }
 
@@ -85,19 +175,6 @@
 
   &.aspect-9-16 .video-stage {
     aspect-ratio: 9 / 16;
-  }
-
-  /*
-   * Repeated from the shared stylesheet, which only loads for a self-hosted
-   * video. A page with nothing but embeds never requests it, so the facade
-   * needs the same surface on its own.
-   */
-  .video-stage {
-    position: relative;
-    inline-size: 100%;
-    overflow: hidden;
-    border-radius: var(--video-stage-radius, 32px);
-    background-color: var(--se-body-background-color);
   }
 
   .video-figure {
@@ -163,39 +240,10 @@
     object-fit: cover;
   }
 
-  /*
-   * The affordance itself comes from styles/video-player.css, which the
-   * facade loads: same circle, size, inset and colours as a self-hosted
-   * video, so the two look identical until a reader presses play.
-   *
-   * Its hover and press states come from the poster, though. A reader
-   * presses the whole poster, not the small circle inside it, so the states
-   * have to follow the button rather than the element they decorate.
-   */
-
   /* Decorative: a press anywhere on the poster reaches the button wrapping
      it, exactly as it reaches the full-bleed button on a self-hosted video. */
   .video-poster .video-control-face {
     pointer-events: none;
-  }
-
-  .video-poster:hover .video-control-face {
-    background-color: var(--s2-transparent-static-black-800);
-  }
-
-  .video-poster:active .video-control-face {
-    transform: perspective(var(--video-control-size)) translateZ(-2px);
-  }
-
-  /* The ring goes on the circle, matching a self-hosted video rather than
-     outlining the whole poster. */
-  .video-poster:focus-visible {
-    outline: none;
-  }
-
-  .video-poster:focus-visible .video-control-face {
-    outline: 2px solid var(--video-control-color);
-    outline-offset: -6px;
   }
 
   .video-player iframe {

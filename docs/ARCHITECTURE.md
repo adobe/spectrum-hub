@@ -130,8 +130,9 @@ The example loads:
 - `blocks/card/card.css`
 
 The additional `vertical` class is a variant and does not affect module
-resolution. The `fragment` and `profile` blocks are CSS opt-outs in
-`scripts.js`; all other blocks load a matching stylesheet automatically.
+resolution. The `fragment`, `profile`, and `video` blocks are CSS opt-outs in
+`scripts.js`. Video loads its stylesheet through the shared player module;
+all other blocks load a matching stylesheet automatically.
 
 See [Blocks](./BLOCKS.md) for the complete contract.
 

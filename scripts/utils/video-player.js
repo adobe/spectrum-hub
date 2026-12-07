@@ -1,6 +1,6 @@
 import { loadStyle } from '../ak.js';
 
-const PLAYER_STYLES = '/styles/video-player.css';
+const PLAYER_STYLES = '/blocks/video/video.css';
 const DEFAULT_TITLE = 'video';
 
 const ICON_SIZE = 20;

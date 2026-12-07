@@ -15,6 +15,19 @@ async function gotoPlayer(page) {
   await page.waitForSelector('.video-control');
 }
 
+test('a standalone player stays styled without the legacy global player stylesheet', async ({ page }) => {
+  await page.route('**/styles/video-player.css', (route) => route.fulfill({
+    contentType: 'text/css',
+    body: '',
+  }));
+  await gotoPlayer(page);
+
+  const stage = page.locator('.size-small');
+  await expect(stage).toHaveCSS('border-radius', '32px');
+  await expect(stage.locator('.video-control-face')).toHaveCSS('width', '50px');
+  await expect(stage.locator('.video-control-icon')).toHaveCSS('width', '20px');
+});
+
 test('player has no WCAG 2.2 AA violations in light mode', async ({ page, makeAxeBuilder }) => {
   await gotoPlayer(page);
 
