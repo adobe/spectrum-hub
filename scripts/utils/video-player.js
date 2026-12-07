@@ -69,7 +69,7 @@ function warmIcons() {
  * @param {string} [className] Class for the element
  * @returns {HTMLImageElement}
  */
-export function buildIcon(name, className) {
+function buildIcon(name, className) {
   const img = document.createElement('img');
   img.src = iconSrc(name);
   img.alt = '';
@@ -85,7 +85,7 @@ export function buildIcon(name, className) {
  *
  * @param {HTMLButtonElement} button The native or provider play control
  */
-export function revealControlOnFocus(button) {
+function revealControlOnFocus(button) {
   button.addEventListener('focus', () => {
     if (!button.matches(':focus-visible')) { return; }
     // Let the browser finish scrolling the full-stage focus target first.
