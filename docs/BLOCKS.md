@@ -145,8 +145,7 @@ module evaluation time.
 global surface.
 - Reuse helpers from `scripts/ak.js` and `scripts/utils/` rather than copying
 loading, metadata, icon, or focus behavior.
-- Put UI that two blocks both render in `scripts/utils/` and let each block
-call it. No block imports another. Video links inside `columns` and `usage`
+- No block imports another. Video links inside `columns` and `usage`
 are auto-blocked before their containing block initializes. Those blocks preserve
 the decorated video rather than constructing their own players. The video block
 owns player behavior, sizing, and stylesheet loading.
