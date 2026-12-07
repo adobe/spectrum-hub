@@ -125,38 +125,25 @@
     outline-offset: -4px;
   }
 
-  .video-play-icon {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
-
-    /* Circular, like the control on a self-hosted video. */
-    border-radius: 50%;
-    background: rgb(0 0 0 / 25%);
-    backdrop-filter: blur(4px);
-    color: light-dark(var(--s2-gray-25), var(--s2-gray-1000));
+  /*
+   * The affordance itself comes from styles/video-player.css, which the
+   * facade loads: same circle, size, inset and colours as a self-hosted
+   * video, so the two look identical until a reader presses play.
+   *
+   * Its hover and press states come from the poster, though. A reader
+   * presses the whole poster, not the small circle inside it, so the states
+   * have to follow the button rather than the element they decorate.
+   */
+  .video-control {
     pointer-events: none;
-
-    img {
-      inline-size: 1rem;
-      block-size: 1rem;
-    }
   }
 
-  @media (width >= 768px) {
-    .video-play-icon {
-      inline-size: 5rem;
-      block-size: 5rem;
-      backdrop-filter: blur(8px);
+  .video-poster:hover .video-control {
+    background-color: var(--s2-transparent-static-black-800);
+  }
 
-      img {
-        inline-size: 2rem;
-        block-size: 2rem;
-      }
-    }
+  .video-poster:active .video-control {
+    transform: perspective(var(--video-control-size)) translateZ(-2px);
   }
 
   .video-player iframe {

@@ -11,14 +11,20 @@ const CONTROL_ICONS = {
   playing: 'pausefilled',
 };
 
-let stylesRequested = false;
+let stylesPromise;
 let iconsWarmed = false;
 
-/** Requests the shared stylesheet once per page. */
-function ensureStyles() {
-  if (stylesRequested) { return; }
-  stylesRequested = true;
-  loadStyle(PLAYER_STYLES);
+/**
+ * Requests the shared stylesheet once per page, and resolves when it has
+ * applied. Exported because the embed facade draws the same control without
+ * building a player, and because a caller that can wait should: the control
+ * animates its background, so arriving stylesheet rules fade it in.
+ *
+ * @returns {Promise<void>}
+ */
+export function loadPlayerStyles() {
+  if (!stylesPromise) { stylesPromise = loadStyle(PLAYER_STYLES); }
+  return stylesPromise;
 }
 
 /**
@@ -102,7 +108,7 @@ function setState(button, state, title) {
  * @returns {HTMLDivElement} The stage element
  */
 export default function buildVideoPlayer({ src, poster, title } = {}) {
-  ensureStyles();
+  loadPlayerStyles();
   warmIcons();
   const name = String(title ?? '').trim() || DEFAULT_TITLE;
 

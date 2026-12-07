@@ -3,6 +3,7 @@ import { getCellMedia, getCellText, toSafeHttpUrl } from '../../scripts/utils/ce
 import {
   buildIcon,
   buildPlayerFromLink,
+  loadPlayerStyles,
   getVideoTitle,
   isVideoFile,
 } from '../../scripts/utils/video-player.js';
@@ -403,10 +404,11 @@ function buildVideo(data, block) {
   media.setAttribute('aria-hidden', 'true');
   media.append(poster);
 
+  // The same control a self-hosted video gets, from the shared stylesheet.
   const icon = document.createElement('span');
-  icon.className = 'video-play-icon';
+  icon.className = 'video-control';
   icon.setAttribute('aria-hidden', 'true');
-  icon.append(buildIcon('playfilled'));
+  icon.append(buildIcon('playfilled', 'video-control-icon'));
 
   button.append(media, icon);
   button.addEventListener('click', () => loadEmbed(block, { source, playLabel }));
@@ -566,6 +568,10 @@ export default async function init(el) {
     discard(el, data.href);
     return;
   }
+
+  // Before building: the control's background transitions, so rules that
+  // arrive afterwards fade it in instead of showing it with the poster.
+  await loadPlayerStyles();
 
   const block = isLink ? replaceLink(el) : el;
   applyAspect(block);
