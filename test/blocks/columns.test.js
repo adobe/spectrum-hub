@@ -437,3 +437,64 @@ describe('columns block', () => {
     });
   });
 });
+
+describe('columns holding a video player', () => {
+  /*
+   * The auto-block turns an MP4 link into a player before columns runs, and
+   * the player's only image is the play button's glyph. It is the player's,
+   * not the column's media.
+   */
+  const PLAYER = `
+    <div class="video auto-block large aspect-16-9">
+      <div class="video-stage">
+        <video src="/media/clip.mp4" playsinline preload="none"></video>
+        <button type="button" class="video-control" data-state="paused" aria-label="Play a clip">
+          <span class="video-control-face">
+            <img src="/img/icons/s2-icon-playfilled-20-n.svg" alt="" width="20" height="20" aria-hidden="true" class="video-control-icon">
+          </span>
+        </button>
+      </div>
+    </div>`;
+
+  it('keeps a column whose only content is a player', () => {
+    const el = makeEl(`<div><div>${PLAYER}</div></div>`);
+
+    init(el);
+
+    expect(el.querySelector('.video-stage') === null).to.equal(false);
+    expect(el.querySelectorAll('.col').length).to.equal(1);
+  });
+
+  it('does not centre the block because of the play glyph', () => {
+    const el = makeEl(`<div><div>${PLAYER}<p>A caption</p></div></div>`);
+
+    init(el);
+
+    expect(el.classList.contains('centered')).to.equal(false);
+  });
+
+  it('does not wrap the play glyph in a column figure', () => {
+    const el = makeEl(`<div><div>${PLAYER}<p>A caption</p></div></div>`);
+
+    init(el);
+
+    expect(el.querySelector('.col-image') === null).to.equal(true);
+    expect(el.querySelector('.video-control-face img') === null).to.equal(false);
+  });
+
+  it('still centres a block whose column really does hold an image', () => {
+    const el = makeEl('<div><div><picture><img src="a.jpg" alt=""></picture></div></div>');
+
+    init(el);
+
+    expect(el.classList.contains('centered')).to.equal(true);
+  });
+
+  it('does not treat a player column as the image column', () => {
+    const el = makeEl(`<div><div>${PLAYER}</div><div><p>Text beside it</p></div></div>`);
+
+    init(el);
+
+    expect(el.classList.contains('image-right')).to.equal(false);
+  });
+});
