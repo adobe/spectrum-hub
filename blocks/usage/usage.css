@@ -55,7 +55,7 @@
         flex: 1;
       }
 
-      img {
+      img:not(.video-stage *) {
         block-size: 100%;
         object-fit: cover;
       }
@@ -97,7 +97,12 @@
       }
     }
 
-    img {
+    /*
+     * The panel's own media. Scoped away from a player dropped into the
+     * panel: the player's only image is its play/pause glyph, and stretching
+     * that to the panel's width blows it up to the size of the control.
+     */
+    img:not(.video-stage *) {
       display: block;
       inline-size: 100%;
       block-size: auto;
@@ -109,14 +114,11 @@
     }
 
     /* The shared player leaves sizing to whatever hosts it, and a panel
-       frames its media 16:9. The video fills the stage, so the rules above
-       for a panel image must not also apply to it. */
+       frames it 16:9. Everything inside the stage is the player's own: the
+       video carries its poster as an attribute, so the only image in there
+       is the control's glyph, which the player sizes itself. */
     .video-stage {
       aspect-ratio: 16 / 9;
-
-      img {
-        block-size: 100%;
-      }
     }
 
     @container usage (width >= 800px) {

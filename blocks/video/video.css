@@ -106,14 +106,17 @@
     appearance: none;
   }
 
-  .video-poster :is(img, picture) {
+  /* Scoped to the poster's own wrapper. The play glyph is an image inside
+     the same button, and stretching it over the poster puts it in the
+     corner instead of the middle of its circle. */
+  .video-media :is(img, picture) {
     position: absolute;
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
   }
 
-  .video-poster img {
+  .video-media img {
     object-fit: cover;
   }
 
@@ -129,15 +132,17 @@
     place-items: center;
     inline-size: 2.5rem;
     block-size: 2.5rem;
-    border-radius: var(--s2-corner-radius-300);
+
+    /* Circular, like the control on a self-hosted video. */
+    border-radius: 50%;
     background: rgb(0 0 0 / 25%);
     backdrop-filter: blur(4px);
     color: light-dark(var(--s2-gray-25), var(--s2-gray-1000));
     pointer-events: none;
 
     img {
-      inline-size: 0.75rem;
-      block-size: 0.75rem;
+      inline-size: 1rem;
+      block-size: 1rem;
     }
   }
 
@@ -145,12 +150,11 @@
     .video-play-icon {
       inline-size: 5rem;
       block-size: 5rem;
-      border-radius: var(--s2-corner-radius-800);
       backdrop-filter: blur(8px);
 
       img {
-        inline-size: 1.875rem;
-        block-size: 1.875rem;
+        inline-size: 2rem;
+        block-size: 2rem;
       }
     }
   }

@@ -51,6 +51,27 @@ test(`${block.name} block renders a video in each comparison panel`, async ({ pa
   await expect(motion.locator('.usage-panel-dont')).toHaveCount(1);
 });
 
+test(`${block.name} block leaves the player's own control at its own size`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Styling is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  // A panel stretches its own media to fill the frame. The player's glyph is
+  // an image too, and must not be caught by that.
+  for (const icon of await page.locator('.usage.motion .video-control-icon').all()) {
+    const box = await icon.boundingBox();
+    expect(box.width).toBe(20);
+    expect(box.height).toBe(20);
+  }
+
+  // The control itself keeps the size and inset the spec gives it.
+  const control = page.locator('.usage.motion .video-control').first();
+  const stage = page.locator('.usage.motion .video-stage').first();
+  const [controlBox, stageBox] = [await control.boundingBox(), await stage.boundingBox()];
+  expect(controlBox.width).toBe(50);
+  expect(Math.round(stageBox.x + stageBox.width - (controlBox.x + controlBox.width))).toBe(16);
+});
+
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
 

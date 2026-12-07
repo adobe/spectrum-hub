@@ -150,6 +150,35 @@ test(`${block.name} block keeps its size and ratio when the auto-block also matc
   expect(ratio).toBe('4 / 3');
 });
 
+test(`${block.name} block centres the play glyph in a circular affordance`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Styling is engine-agnostic; only the chromium project needs to run it');
+
+  await gotoBlock(page, block);
+
+  // The poster fills the button, and the glyph is an image in the same
+  // button: a poster rule that reaches it pins it to a corner.
+  const measured = await page.locator('.embedded .video-poster').evaluate((button) => {
+    const circle = button.querySelector('.video-play-icon');
+    const glyph = circle.querySelector('img');
+    const circleBox = circle.getBoundingClientRect();
+    const glyphBox = glyph.getBoundingClientRect();
+    return {
+      width: circleBox.width,
+      height: circleBox.height,
+      radius: getComputedStyle(circle).borderRadius,
+      offsetX: Math.round(glyphBox.x + glyphBox.width / 2 - circleBox.x - circleBox.width / 2),
+      offsetY: Math.round(glyphBox.y + glyphBox.height / 2 - circleBox.y - circleBox.height / 2),
+      glyphFillsCircle: glyphBox.width >= circleBox.width,
+    };
+  });
+
+  expect(measured.offsetX).toBe(0);
+  expect(measured.offsetY).toBe(0);
+  expect(measured.width).toBe(measured.height);
+  expect(measured.radius).toBe('50%');
+  expect(measured.glyphFillsCircle).toBe(false);
+});
+
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
 
