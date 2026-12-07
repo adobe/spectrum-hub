@@ -6,6 +6,19 @@
  */
 
 .video {
+  /*
+   * Size and ratio are one scale, not two: the size sets the width and the
+   * ratio derives the height from it, which reproduces the design's full
+   * table exactly. No height is written here, and none should be.
+   *
+   *          16:9        1:1          4:3         9:16
+   *   large  1500x844   1500x1500   1500x1125   1500x2667
+   *   medium  799x449    799x799     799x599     799x1420
+   *   small   316x178    316x316     316x237     316x562
+   *
+   * test/a11y/video-dimensions.spec.js measures every pair.
+   */
+
   /* Follows the `columns` width scale; small is already 316px there. */
   &.small {
     max-inline-size: 316px;
@@ -122,7 +135,7 @@
 
   .video-poster:focus-visible {
     outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
-    outline-offset: -4px;
+    outline-offset: -6px;
   }
 
   /*

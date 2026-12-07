@@ -324,7 +324,22 @@ Add options in the block header, for example `video (medium, 16-9)`:
 | `small`, `medium`, `large` | Caps the width at 316px, 799px, or 1500px, matching the `columns` scale |
 | `16-9`, `4-3`, `1-1`, `9-16` | Sets the shape; `16-9` is used when nothing is given |
 
-The video shrinks to fit narrower screens whatever the size.
+The two work together rather than separately: the size sets the width, and
+the shape works out the height from it.
+
+| Shape | `large` | `medium` | `small` |
+| --- | --- | --- | --- |
+| `16-9` widescreen | 1500 x 844 | 799 x 449 | 316 x 178 |
+| `1-1` square | 1500 x 1500 | 799 x 799 | 316 x 316 |
+| `4-3` taller landscape | 1500 x 1125 | 799 x 599 | 316 x 237 |
+| `9-16` portrait | 1500 x 2667 | 799 x 1420 | 316 x 562 |
+
+Those are the sizes on a screen wide enough for them. The video shrinks to
+fit a narrower screen, keeping its shape.
+
+Export a video at the shape it will be shown in. The sizes above are display
+sizes, and an H.264 export needs even-numbered dimensions, so they will not
+always match exactly.
 
 An authored `video` block whose URL holds no playable video is left out of the
 page rather than rendered broken. A link that was turned into a video only
