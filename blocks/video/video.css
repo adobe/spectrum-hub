@@ -240,9 +240,23 @@
     object-fit: cover;
   }
 
-  /* Decorative: a press anywhere on the poster reaches the button wrapping
-     it, exactly as it reaches the full-bleed button on a self-hosted video. */
+  /*
+   * Centred, not cornered. A provider's own player puts its play button in
+   * the middle, and the poster stands in for that player until a reader
+   * presses it; the corner placement belongs to the control this project
+   * draws over a video it hosts itself.
+   *
+   * Relative rather than static so it paints above the poster image, which
+   * is absolutely positioned. The button centres it with `place-items`.
+   *
+   * Decorative either way: a press anywhere on the poster reaches the button
+   * wrapping it, exactly as it reaches the full-bleed button on a
+   * self-hosted video.
+   */
   .video-poster .video-control-face {
+    position: relative;
+    inset: auto;
+    z-index: 1;
     pointer-events: none;
   }
 

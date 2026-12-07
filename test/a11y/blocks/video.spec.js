@@ -150,7 +150,7 @@ test(`${block.name} block keeps its size and ratio when the auto-block also matc
   expect(ratio).toBe('4 / 3');
 });
 
-test(`${block.name} block gives an embedded video the same control as a self-hosted one`, async ({ page }, testInfo) => {
+test(`${block.name} block draws the same control for an embedded video, centred on the poster`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Styling is engine-agnostic; only the chromium project needs to run it');
 
   await gotoBlock(page, block);
@@ -170,6 +170,8 @@ test(`${block.name} block gives an embedded video the same control as a self-hos
       glyphWidth: glyph.getBoundingClientRect().width,
       insetRight: Math.round(stageBox.x + stageBox.width - box.x - box.width),
       insetBottom: Math.round(stageBox.y + stageBox.height - box.y - box.height),
+      offsetX: Math.round(box.x + box.width / 2 - stageBox.x - stageBox.width / 2),
+      offsetY: Math.round(box.y + box.height / 2 - stageBox.y - stageBox.height / 2),
     };
   });
 
@@ -181,12 +183,17 @@ test(`${block.name} block gives an embedded video the same control as a self-hos
   expect(embedded.background).toBe(selfHosted.background);
   expect(embedded.glyphWidth).toBe(selfHosted.glyphWidth);
 
+  // They are placed differently on purpose. The poster stands in for a
+  // provider's player, which puts its play button in the middle; the corner
+  // belongs to the control this project draws over its own video.
+  expect(embedded.offsetX).toBe(0);
+  expect(embedded.offsetY).toBe(0);
+
   // Anchored bottom right, equally on both edges. Which of the three insets
-  // each one gets depends on its rendered width, and
+  // it gets depends on its rendered width, and
   // test/a11y/video-dimensions.spec.js owns that contract.
-  expect(embedded.insetRight).toBe(embedded.insetBottom);
   expect(selfHosted.insetRight).toBe(selfHosted.insetBottom);
-  expect([16, 24, 32]).toContain(embedded.insetRight);
+  expect([16, 24, 32]).toContain(selfHosted.insetRight);
 });
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
