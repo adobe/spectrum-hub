@@ -1,9 +1,7 @@
 import { getConfig } from '../../scripts/ak.js';
 import observe from '../../scripts/utils/observer.js';
 import buildVideoPlayer, {
-  buildIcon,
   loadPlayerStyles,
-  revealControlOnFocus,
   getVideoTitle,
   isVideoFile,
 } from '../../scripts/utils/video-player.js';
@@ -11,19 +9,10 @@ import buildVideoPlayer, {
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'm.youtube.com', 'youtube-nocookie.com'];
 const YOUTUBE_ID_PATHS = ['embed', 'shorts', 'live', 'v'];
-const DEFAULT_PLAY_LABEL = 'Play video';
-const YOUTUBE_POSTER_PLACEHOLDER_WIDTH = 120;
 const ADOBE_VIDEO_ORIGIN = 'https://video.tv.adobe.com';
 const ADOBE_VIDEO_HOST = 'video.tv.adobe.com';
-const ADOBE_POSTER_HOST = 'images-tv.adobe.com';
 /** Numeric id with an optional registered tracking suffix, e.g. 3477418t1. */
 const ADOBE_VIDEO_PATH_RE = /^\/v\/(\d+(?:t\d+)?)(?:\/|$)/;
-/*
- * Blocks that render video themselves. The auto-block pattern matches the
- * links inside them as readily as a link in ordinary content, and link blocks
- * load first, so the video block has to recognise a link that is not its own.
- */
-const VIDEO_OWNING_BLOCKS = '.video, .usage';
 const SIZE_CLASSES = new Set(['small', 'medium', 'large']);
 /* The design table only defines these three, so an unsized video takes the
    widest rather than filling whatever happens to contain it. */
@@ -118,92 +107,12 @@ export function getVideoSource(href) {
   return null;
 }
 
-/**
- * YouTube thumbnail URL for a video id.
- *
- * @param {string} id YouTube video id
- * @param {'maxresdefault'|'hqdefault'} [quality] Thumbnail size
- * @returns {string}
- */
-function youtubePosterUrl(id, quality = 'maxresdefault') {
-  return `https://img.youtube.com/vi/${encodeURIComponent(id)}/${quality}.jpg`;
-}
-
-/**
- * Poster image served by the YouTube image CDN.
- *
- * @param {string} id YouTube video id
- * @returns {HTMLImageElement}
- */
-function buildYoutubePoster(id) {
-  const img = document.createElement('img');
-  img.src = youtubePosterUrl(id);
-  img.alt = '';
-  img.width = 1280;
-  img.height = 720;
-  img.decoding = 'async';
-  img.loading = 'lazy';
-
-  // Not every video has a maxres thumbnail. A missing one either fails
-  // outright or returns a tiny grey placeholder, so check both.
-  let fallbackApplied = false;
-  const useHqDefault = () => {
-    if (fallbackApplied) { return; }
-    fallbackApplied = true;
-    img.src = youtubePosterUrl(id, 'hqdefault');
-  };
-
-  img.addEventListener('error', useHqDefault);
-  img.addEventListener('load', () => {
-    if (img.naturalWidth <= YOUTUBE_POSTER_PLACEHOLDER_WIDTH) { useHqDefault(); }
-  });
-
-  return img;
-}
-
-/**
- * Adobe Video Publishing Cloud poster. The `format=jpeg` frame is small, so it
- * shows first and is replaced by the oEmbed thumbnail when one is available.
- *
- * @param {string} id Adobe video id
- * @returns {HTMLImageElement}
- */
-function buildAdobePoster(id) {
-  const img = document.createElement('img');
-  img.src = `${ADOBE_VIDEO_ORIGIN}/v/${encodeURIComponent(id)}?format=jpeg`;
-  img.alt = '';
-  img.width = 1280;
-  img.height = 720;
-  img.decoding = 'async';
-  img.loading = 'lazy';
-  return img;
-}
-
-/**
- * Adobe oEmbed thumbnail URL, accepted only when it is an https image on the
- * Adobe video image CDN. The payload is third-party data, so the host is
- * checked rather than trusted.
- *
- * @param {unknown} value Candidate thumbnail URL from oEmbed
- * @returns {string}
- */
-function getAdobeThumbnailUrl(value) {
-  if (typeof value !== 'string') { return ''; }
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname === ADOBE_POSTER_HOST ? url.href : '';
-  } catch {
-    return '';
-  }
-}
-
-/** Per-provider poster builder and player settings. */
+/** Per-provider player settings. */
 const PROVIDERS = {
   youtube: {
-    buildPoster: buildYoutubePoster,
     embedSrc(id) {
       // TODO: Preserve supported authored YouTube parameters, such as start and end.
-      const params = new URLSearchParams({ rel: '0', cc_load_policy: '1', autoplay: '1' });
+      const params = new URLSearchParams({ rel: '0', cc_load_policy: '1', autoplay: '0' });
       return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}`;
     },
     allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen',
@@ -215,14 +124,12 @@ const PROVIDERS = {
     },
   },
   adobe: {
-    buildPoster: buildAdobePoster,
     embedSrc(id, authorParams) {
-      // Keep authored player options such as `t` and `learn`; always autoplay,
-      // since the viewer reached the player by pressing play.
+      // Preserve authored player options, but leave playback to the reader.
       const params = new URLSearchParams(authorParams);
       if (!params.has('hidetitle')) { params.set('hidetitle', '1'); }
       if (!params.has('captions')) { params.set('captions', '1'); }
-      params.set('autoplay', '1');
+      params.set('autoplay', '0');
       return `${ADOBE_VIDEO_ORIGIN}/v/${encodeURIComponent(id)}/?${params}`;
     },
     allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
@@ -232,30 +139,23 @@ const PROVIDERS = {
       url.searchParams.set('url', `${ADOBE_VIDEO_ORIGIN}/v/${id}/`);
       return url;
     },
-    // The default frame is too small to use as a poster on its own.
-    upgradesPoster: true,
   },
 };
 
 /**
- * Fetches public oEmbed metadata. Returns empty fields on network or payload
- * failure, so the play control and poster keep their fallbacks.
+ * Fetches a public oEmbed title, retaining the fallback name on failure.
  *
  * @param {URL} url oEmbed endpoint URL
- * @returns {Promise<{ title: string, thumbnailUrl: unknown }>}
+ * @returns {Promise<string>}
  */
 async function fetchOembed(url) {
-  const empty = { title: '', thumbnailUrl: '' };
   try {
     const resp = await window.fetch(url);
-    if (!resp.ok) { return empty; }
+    if (!resp.ok) { return ''; }
     const payload = await resp.json();
-    return {
-      title: typeof payload.title === 'string' ? payload.title.replace(/\s+/g, ' ').trim() : '',
-      thumbnailUrl: payload.thumbnail_url,
-    };
+    return typeof payload.title === 'string' ? payload.title.replace(/\s+/g, ' ').trim() : '';
   } catch {
-    return empty;
+    return '';
   }
 }
 
@@ -284,19 +184,6 @@ function getMediaContainer(media) {
 }
 
 /**
- * Builds the play label for an embedded provider, which names itself by id
- * until oEmbed supplies a title.
- *
- * @param {string} title Resolved video title, empty when the author wrote none
- * @param {string} [id] Provider video id
- * @returns {string}
- */
-function toPlayLabel(title, id) {
-  if (title) { return `${DEFAULT_PLAY_LABEL}: ${title}`; }
-  return id ? `${DEFAULT_PLAY_LABEL} ${id}` : DEFAULT_PLAY_LABEL;
-}
-
-/**
  * Reads a link-triggered instance, where the anchor is the whole contract.
  *
  * @param {HTMLAnchorElement} a The auto-blocked anchor
@@ -311,10 +198,7 @@ function getLinkData(a) {
     source,
     title,
     isMp4: isVideoFile(href),
-    playLabel: toPlayLabel(title, source?.id),
-    hasCustomPlayLabel: Boolean(title),
     poster: a.querySelector('img')?.getAttribute('src'),
-    posterMedia: null,
     captionNodes: [],
   };
 }
@@ -346,120 +230,42 @@ function getBlockData(block) {
     source,
     title,
     isMp4: isVideoFile(href),
-    playLabel: toPlayLabel(title, source?.id),
-    hasCustomPlayLabel: Boolean(title),
     poster: link?.querySelector('img')?.getAttribute('src'),
-    posterMedia: link?.querySelector('picture') || link?.querySelector('img') || null,
     captionNodes,
   };
 }
 
 /**
- * Visually hidden live region used to announce the player load.
+ * Renders the provider's own poster and controls in a lazy-loaded iframe.
  *
- * @returns {HTMLParagraphElement}
- */
-function buildStatus() {
-  const status = document.createElement('p');
-  status.className = 'visually-hidden';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  status.setAttribute('aria-atomic', 'true');
-  return status;
-}
-
-/**
- * Iframe title derived from the play control's name.
- *
- * @param {string} playLabel Button accessible name
- * @returns {string}
- */
-function getPlayerTitle(playLabel) {
-  return playLabel.replace(/^Play\s+(?:video:\s+)?/i, '').trim() || 'video';
-}
-
-/**
- * Replaces the poster with the provider's player and moves focus into it.
- * Only the stage is replaced, so a caption stays in the block.
- *
+ * @param {object} data Authored video fields
  * @param {Element} block The video block
- * @param {{ source: object, playLabel: string }} data Source and button label
  */
-function loadEmbed(block, { source, playLabel }) {
+function buildVideo({ source, title }, block) {
   const provider = PROVIDERS[source.provider];
 
   const iframe = document.createElement('iframe');
   iframe.src = provider.embedSrc(source.id, source.params);
-  iframe.title = getPlayerTitle(playLabel);
+  iframe.title = title || `video ${source.id}`;
   iframe.allow = provider.allow;
+  iframe.loading = 'lazy';
 
   const player = document.createElement('div');
   player.className = 'video-player';
   player.append(iframe);
 
-  const status = block.querySelector('[role="status"]');
-  if (status) { status.textContent = 'Video player loaded'; }
-
-  block.querySelector('.video-stage').replaceChildren(player);
-  // Focus the player so keyboard users land on the controls they just asked for.
-  iframe.focus();
-}
-
-/**
- * Builds the poster facade and writes it into `block`.
- *
- * @param {object} data Authored video fields
- * @param {Element} block The video block
- */
-function buildVideo(data, block) {
-  const { source, posterMedia, hasCustomPlayLabel } = data;
-  let { playLabel } = data;
-  const provider = PROVIDERS[source.provider];
-  const poster = posterMedia || provider.buildPoster(source.id);
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'video-poster';
-  button.setAttribute('aria-label', playLabel);
-
-  // The image is decorative; the button label names the video.
-  const media = document.createElement('span');
-  media.className = 'video-media';
-  media.setAttribute('aria-hidden', 'true');
-  media.append(poster);
-
-  // The same control a self-hosted video gets, from the shared stylesheet.
-  const icon = document.createElement('span');
-  icon.className = 'video-control-face';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.append(buildIcon('playfilled', 'video-control-icon'));
-
-  button.append(media, icon);
-  revealControlOnFocus(button);
-  button.addEventListener('click', () => loadEmbed(block, { source, playLabel }));
-
   const stage = document.createElement('div');
   stage.className = 'video-stage';
-  stage.append(button);
+  stage.append(player);
+  block.replaceChildren(stage);
 
-  block.replaceChildren(stage, buildStatus());
-
-  // Ask the provider for metadata only when something is still missing: a name
-  // the author did not write, or a poster this provider serves too small.
-  const canUpgradePoster = Boolean(provider.upgradesPoster) && !posterMedia;
-  if (hasCustomPlayLabel && !canUpgradePoster) { return; }
-
+  if (title) { return; }
   observe(block, () => {
-    if (!block.contains(button)) { return; }
-    fetchOembed(provider.oembedUrl(source.id)).then(({ title, thumbnailUrl }) => {
-      // The player may already have replaced the poster this describes.
-      if (!block.contains(button)) { return; }
-      if (title && !hasCustomPlayLabel) {
-        playLabel = `${DEFAULT_PLAY_LABEL}: ${title}`;
-        button.setAttribute('aria-label', playLabel);
+    if (!block.contains(iframe)) { return; }
+    fetchOembed(provider.oembedUrl(source.id)).then((providerTitle) => {
+      if (providerTitle && block.contains(iframe)) {
+        iframe.title = providerTitle;
       }
-      const hiResPoster = canUpgradePoster && getAdobeThumbnailUrl(thumbnailUrl);
-      if (hiResPoster) { poster.src = hiResPoster; }
     });
   });
 }
@@ -586,7 +392,7 @@ function applyCaption(block, captionNodes) {
 /**
  * Decorates a video instance. A self-hosted MP4 becomes a native player with
  * a single play/pause control; a YouTube or Adobe Video Publishing Cloud URL
- * becomes a poster that swaps in the provider's player when activated. The
+ * becomes a lazy-loaded iframe with the provider's own poster and controls. The
  * URL can be link authored, through the `video` entry in `linkBlocks`, or
  * authored in a block with a caption after it. Unplayable URLs are skipped.
  *
@@ -600,7 +406,7 @@ export default async function init(el) {
 
   // Step aside when a block already owns this link: it is that block's
   // content, and consuming it here would leave the block with nothing to read.
-  if (isLink && (el.parentElement?.closest(VIDEO_OWNING_BLOCKS) || el === heroVideo)) {
+  if (isLink && (el.parentElement?.closest('.video') || el === heroVideo)) {
     el.classList.remove('video', 'auto-block');
     delete el.dataset.blockName;
     return;

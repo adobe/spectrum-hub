@@ -22,22 +22,16 @@ function findIndicatorType(cell) {
 /* Marks the img so the panel's fallback background (see usage.css) only
  * shows once the browser confirms it can't render the image */
 function watchImageError(figure) {
-  const img = figure.querySelector('img');
+  const img = figure.querySelector('img:not(.video-stage *)');
   img?.addEventListener('error', () => img.classList.add('img-error'), { once: true });
 }
 
-function buildPanel(mediaCell, captionCell, indicatorCell, buildPlayer) {
+function buildPanel(mediaCell, captionCell, indicatorCell) {
   const type = findIndicatorType(indicatorCell) ?? 'do';
 
   const figure = document.createElement('figure');
   figure.className = `usage-panel usage-panel-${type}`;
-  // A link to a video file becomes a player; everything else is passed through.
-  const player = buildPlayer?.(mediaCell?.querySelector('a[href]'));
-  if (player) {
-    figure.append(player);
-  } else if (mediaCell) {
-    figure.append(...mediaCell.childNodes);
-  }
+  if (mediaCell) { figure.append(...mediaCell.childNodes); }
   watchImageError(figure);
 
   const badge = document.createElement('span');
@@ -64,7 +58,7 @@ function buildPanel(mediaCell, captionCell, indicatorCell, buildPlayer) {
  * [media (+ leading content cell on the very first row)], [caption], [indicator].
  * A single panel is just the one-group case of this same pattern.
  */
-function buildStackedPanels(rows, content, buildPlayer) {
+function buildStackedPanels(rows, content) {
   const panels = [];
   for (let i = 0; i < rows.length; i += 3) {
     const mediaRow = rows[i];
@@ -80,7 +74,7 @@ function buildStackedPanels(rows, content, buildPlayer) {
 
     const captionCell = rows[i + 1]?.children[0];
     const indicatorCell = rows[i + 2]?.children[0];
-    panels.push(buildPanel(mediaCell, captionCell, indicatorCell, buildPlayer));
+    panels.push(buildPanel(mediaCell, captionCell, indicatorCell));
   }
   return panels;
 }
@@ -91,7 +85,7 @@ function buildStackedPanels(rows, content, buildPlayer) {
  * in the media row. A panel column always carries a semantic indicator icon, so
  * the content column (if any) is whichever one doesn't.
  */
-function buildSideBySidePanels([mediaRow, captionRow, indicatorRow], content, buildPlayer) {
+function buildSideBySidePanels([mediaRow, captionRow, indicatorRow], content) {
   if (!mediaRow) { return []; }
   const mediaCells = [...mediaRow.children];
   const captionCells = [...(captionRow?.children ?? [])];
@@ -102,7 +96,7 @@ function buildSideBySidePanels([mediaRow, captionRow, indicatorRow], content, bu
 
   return mediaCells
     .map((cell, i) => (
-      i === contentIndex ? null : buildPanel(cell, captionCells[i], indicatorCells[i], buildPlayer)
+      i === contentIndex ? null : buildPanel(cell, captionCells[i], indicatorCells[i])
     ))
     .filter(Boolean);
 }
@@ -119,18 +113,15 @@ function isSideBySideShape(rows) {
     && (rows[2]?.children.length ?? 0) > 1;
 }
 
-export default async function init(el) {
-  const buildPlayer = el.querySelector('a[href*=".mp4" i]')
-    ? (await import('../../scripts/utils/video-player.js')).buildPlayerFromLink
-    : null;
+export default function init(el) {
   const rows = [...el.children];
   const content = document.createElement('div');
   content.className = 'usage-content';
 
   const isSideBySide = isSideBySideShape(rows);
   const panels = isSideBySide
-    ? buildSideBySidePanels(rows, content, buildPlayer)
-    : buildStackedPanels(rows, content, buildPlayer);
+    ? buildSideBySidePanels(rows, content)
+    : buildStackedPanels(rows, content);
 
   el.classList.toggle('side-by-side', isSideBySide);
   el.classList.toggle('has-content', content.childNodes.length > 0);

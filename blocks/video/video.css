@@ -1,7 +1,7 @@
 /*
- * The shared builder loads this stylesheet for usage panels as well as video
- * blocks. The stage and control rules work without a .video wrapper; block
- * sizing, captions, and provider facades are scoped to .video.
+ * The stage and control rules support the player builder without a .video
+ * wrapper. Block sizing, captions, and provider embeds are scoped to .video,
+ * including auto-blocked videos preserved inside columns and usage panels.
  */
 
 .video-stage {
@@ -51,7 +51,7 @@
     appearance: none;
   }
 
-  :is(.video-control, .video-poster):focus-visible {
+  .video-control:focus-visible {
     outline: none;
   }
 
@@ -70,16 +70,16 @@
     scroll-margin: var(--video-control-inset);
   }
 
-  :is(.video-control, .video-poster):hover .video-control-face {
+  .video-control:hover .video-control-face {
     background-color: var(--video-control-background-hover);
   }
 
-  :is(.video-control, .video-poster):active .video-control-face {
+  .video-control:active .video-control-face {
     transform: perspective(var(--video-control-size)) translateZ(-2px);
   }
 
   /* Inset the ring so the stage's clipping does not crop it. */
-  :is(.video-control, .video-poster):focus-visible .video-control-face {
+  .video-control:focus-visible .video-control-face {
     outline: var(--se-focus-indicator-width) solid var(--video-control-color);
     outline-offset: -6px;
   }
@@ -200,65 +200,13 @@
     margin: 0;
   }
 
-  /* --- Provider facade: poster until the reader asks for the player --- */
+  /* --- Provider-owned player --- */
 
-  .video-poster,
   .video-player {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-  }
-
-  /* Clip the image, not the button, so the focus ring is never cropped. */
-  .video-media {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    border-radius: inherit;
-  }
-
-  .video-poster {
-    padding: 0;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    appearance: none;
-  }
-
-  /* Scoped to the poster's own wrapper. The play glyph is an image inside
-     the same button, and stretching it over the poster puts it in the
-     corner instead of the middle of its circle. */
-  .video-media :is(img, picture) {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-  }
-
-  .video-media img {
-    object-fit: cover;
-  }
-
-  /*
-   * Centred, not cornered. A provider's own player puts its play button in
-   * the middle, and the poster stands in for that player until a reader
-   * presses it; the corner placement belongs to the control this project
-   * draws over a video it hosts itself.
-   *
-   * Relative rather than static so it paints above the poster image, which
-   * is absolutely positioned. The button centres it with `place-items`.
-   *
-   * Decorative either way: a press anywhere on the poster reaches the button
-   * wrapping it, exactly as it reaches the full-bleed button on a
-   * self-hosted video.
-   */
-  .video-poster .video-control-face {
-    position: relative;
-    inset: auto;
-    z-index: 1;
-    pointer-events: none;
   }
 
   .video-player iframe {

@@ -146,10 +146,10 @@ global surface.
 - Reuse helpers from `scripts/ak.js` and `scripts/utils/` rather than copying
 loading, metadata, icon, or focus behavior.
 - Put UI that two blocks both render in `scripts/utils/` and let each block
-call it. No block imports another. `scripts/utils/video-player.js` is the
-worked example: `video` and `usage` both render the same player, and the
-module loads `blocks/video/video.css` on demand. Player styles have one owner,
-and usage panels do not need a video block on the page to receive them.
+call it. No block imports another. Video links inside `columns` and `usage`
+are auto-blocked before their containing block initializes. Those blocks preserve
+the decorated video rather than constructing their own players. The video block
+owns player behavior, sizing, and stylesheet loading.
 - Await required asynchronous work so `loadBlock()` reflects the block's real
 readiness.
 - Surface invalid required input rather than manufacturing success-shaped
@@ -212,7 +212,7 @@ Block styles are unlayered, so [they override the global styles](https://develop
 | `table` | General authored table decoration |
 | `tabs` | SWC tab groups built from labels and the following page or fragment sections |
 | `usage` | Recommended/not-recommended guidance panels, holding images or videos |
-| `video` | Uploaded MP4 with its own play/pause control, or a YouTube or Adobe Video Publishing Cloud poster that loads the provider's player on activation |
+| `video` | Uploaded MP4 with its own play/pause control, or a lazy-loaded YouTube or Adobe Video Publishing Cloud player with the provider's own poster and controls |
 
 Read the implementation before changing an authored contract. Some blocks
 support multiple shapes or infer behavior from row counts, icons, and variant

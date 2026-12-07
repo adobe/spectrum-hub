@@ -16,7 +16,7 @@ beforeEach(() => {
   sandbox = sinon.createSandbox();
   logStub = sandbox.stub();
   setConfig({ log: logStub });
-  // Default: no oEmbed data, so the block keeps its fallback label and poster.
+  // Default: no oEmbed data, so the block keeps its fallback title.
   sandbox.stub(window, 'fetch').resolves({ ok: false, json: async () => ({}) });
   // Detached unit fixtures simulate visibility through the shared observer's callback.
   sandbox.stub(IntersectionObserver.prototype, 'observe').callsFake((target) => {
@@ -151,33 +151,21 @@ describe('video block, link authored', () => {
     expect(paragraph.querySelector('.video') === null).to.equal(false);
   });
 
-  it('builds a play button instead of an iframe', async () => {
+  it('builds the provider iframe without a play-button overlay', async () => {
     const { section, link } = makeLink(WATCH_URL);
 
     await init(link);
 
-    const button = section.querySelector('button.video-poster');
-    expect(button.type).to.equal('button');
-    expect(section.querySelector('iframe') === null).to.equal(true);
+    expect(section.querySelector('button, .video-control-face')).to.be.null;
+    expect(section.querySelector('iframe')).to.exist;
   });
 
-  it('shows the maxres poster from the YouTube image CDN', async () => {
-    const { section, link } = makeLink(WATCH_URL);
-
-    await init(link);
-
-    const img = section.querySelector('.video-poster img');
-    expect(img.getAttribute('src')).to.equal(`https://img.youtube.com/vi/${VIDEO_ID}/maxresdefault.jpg`);
-    expect(img.getAttribute('alt')).to.equal('');
-  });
-
-  it('names the play button from custom link text', async () => {
+  it('names the iframe from custom link text', async () => {
     const { section, link } = makeLink(WATCH_URL, 'Getting started with Author Kit');
 
     await init(link);
 
-    const button = section.querySelector('.video-poster');
-    expect(button.getAttribute('aria-label')).to.equal('Play video: Getting started with Author Kit');
+    expect(section.querySelector('iframe').title).to.equal('Getting started with Author Kit');
   });
 
   it('falls back to the video id when the link text is the raw URL', async () => {
@@ -185,7 +173,7 @@ describe('video block, link authored', () => {
 
     await init(link);
 
-    expect(section.querySelector('.video-poster').getAttribute('aria-label')).to.equal(`Play video ${VIDEO_ID}`);
+    expect(section.querySelector('iframe').title).to.equal(`video ${VIDEO_ID}`);
   });
 
   it('builds a native player from an auto-blocked MP4 link', async () => {
@@ -253,13 +241,35 @@ function makeBlock(cellHtml, ...classes) {
   return { wrapper, block };
 }
 
+describe('video block, provider-owned presentation', () => {
+  [
+    { href: WATCH_URL, origin: 'https://www.youtube-nocookie.com' },
+    { href: 'https://video.tv.adobe.com/v/3503885/?autoplay=1', origin: 'https://video.tv.adobe.com' },
+  ].forEach(({ href, origin }) => {
+    it(`renders ${origin} directly without a custom facade or autoplay`, async () => {
+      const { block } = makeBlock(`<p><a href="${href}">Example video</a></p><p>Video description</p>`);
+
+      await init(block);
+
+      const iframe = block.querySelector('.video-stage iframe');
+      expect(iframe).to.exist;
+      expect(new URL(iframe.src).origin).to.equal(origin);
+      expect(new URL(iframe.src).searchParams.get('autoplay')).to.equal('0');
+      expect(iframe.loading).to.equal('lazy');
+      expect(iframe.title).to.equal('Example video');
+      expect(block.querySelector('.video-poster, .video-control-face, [role="status"]')).to.be.null;
+      expect(block.querySelector('figcaption').textContent).to.equal('Video description');
+    });
+  });
+});
+
 describe('video block, positional authoring', () => {
-  it('builds the facade inside the authored block', async () => {
+  it('builds the iframe inside the authored block', async () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
 
-    expect(block.querySelector('button.video-poster') === null).to.equal(false);
+    expect(block.querySelector('iframe') === null).to.equal(false);
     expect(block.classList.contains('video')).to.equal(true);
   });
 
@@ -268,7 +278,7 @@ describe('video block, positional authoring', () => {
 
     await init(block);
 
-    expect(block.querySelector('.video-poster') === null).to.equal(false);
+    expect(block.querySelector('iframe') === null).to.equal(false);
   });
 
   it('ignores visually hidden hints after a plain-text URL', async () => {
@@ -276,7 +286,7 @@ describe('video block, positional authoring', () => {
 
     await init(block);
 
-    expect(block.querySelector('.video-poster') === null).to.equal(false);
+    expect(block.querySelector('iframe') === null).to.equal(false);
   });
 
   it('rejects a plain-text provider URL with a non-HTTP protocol', async () => {
@@ -288,23 +298,21 @@ describe('video block, positional authoring', () => {
     expect(logStub.called).to.equal(true);
   });
 
-  it('names the play button from custom link text', async () => {
+  it('names the iframe from custom link text', async () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p>`);
 
     await init(block);
 
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Author Kit basics');
+    expect(block.querySelector('iframe').title).to.equal('Author Kit basics');
   });
 
-  it('prefers an authored poster image over the provider thumbnail', async () => {
-    const { block } = makeBlock(`<p><a href="${WATCH_URL}"><picture><img src="${PIXEL}" alt=""></picture></a></p>`);
+  it('uses an authored image for the iframe name, not a custom provider poster', async () => {
+    const { block } = makeBlock(`<p><a href="${WATCH_URL}"><picture><img src="${PIXEL}" alt="Author Kit basics"></picture></a></p>`);
 
     await init(block);
 
-    const media = block.querySelector('.video-media');
-    expect(media.querySelector('picture') === null).to.equal(false);
-    expect(media.querySelector('img').getAttribute('src')).to.equal(PIXEL);
+    expect(block.querySelector('iframe').title).to.equal('Author Kit basics');
+    expect(block.querySelector('picture, img')).to.be.null;
   });
 
   it('removes the block and its empty wrapper when the URL is unplayable', async () => {
@@ -318,12 +326,10 @@ describe('video block, positional authoring', () => {
   });
 });
 
-describe('video block, play control', () => {
-  it('replaces the poster with a privacy-enhanced iframe', async () => {
+describe('video block, provider iframe', () => {
+  it('uses a privacy-enhanced YouTube iframe', async () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
-
-    block.querySelector('.video-poster').click();
 
     const iframe = block.querySelector('.video-player iframe');
     const src = new URL(iframe.src);
@@ -332,14 +338,12 @@ describe('video block, play control', () => {
     expect(block.querySelector('.video-poster') === null).to.equal(true);
   });
 
-  it('autoplays, since the viewer already asked for the video', async () => {
+  it('keeps captions enabled and does not autoplay', async () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
-    block.querySelector('.video-poster').click();
-
     const src = new URL(block.querySelector('iframe').src);
-    expect(src.searchParams.get('autoplay')).to.equal('1');
+    expect(src.searchParams.get('autoplay')).to.equal('0');
     expect(src.searchParams.get('rel')).to.equal('0');
     expect(src.searchParams.get('cc_load_policy')).to.equal('1');
   });
@@ -348,8 +352,6 @@ describe('video block, play control', () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">Author Kit basics</a></p>`);
     await init(block);
 
-    block.querySelector('.video-poster').click();
-
     expect(block.querySelector('iframe').title).to.equal('Author Kit basics');
   });
 
@@ -357,74 +359,7 @@ describe('video block, play control', () => {
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
-    block.querySelector('.video-poster').click();
-
     expect(block.querySelector('iframe').getAttribute('allow')).to.contain('fullscreen');
-  });
-
-  it('announces the player load to screen readers', async () => {
-    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
-    await init(block);
-    expect(block.querySelector('[role="status"]').textContent).to.equal('');
-
-    block.querySelector('.video-poster').click();
-
-    expect(block.querySelector('[role="status"]').textContent).to.equal('Video player loaded');
-  });
-});
-
-describe('video block, poster fallback', () => {
-  const hqUrl = `https://img.youtube.com/vi/${VIDEO_ID}/hqdefault.jpg`;
-
-  async function buildPoster() {
-    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
-    await init(block);
-    return block.querySelector('.video-media img');
-  }
-
-  it('falls back to hqdefault when maxres fails to load', async () => {
-    const img = await buildPoster();
-
-    img.dispatchEvent(new Event('error'));
-
-    expect(img.getAttribute('src')).to.equal(hqUrl);
-  });
-
-  it('falls back to hqdefault when maxres loads as a tiny placeholder', async () => {
-    const img = await buildPoster();
-    Object.defineProperty(img, 'naturalWidth', { value: 120, configurable: true });
-
-    img.dispatchEvent(new Event('load'));
-
-    expect(img.getAttribute('src')).to.equal(hqUrl);
-  });
-
-  it('keeps a full-size maxres poster', async () => {
-    const img = await buildPoster();
-    Object.defineProperty(img, 'naturalWidth', { value: 1280, configurable: true });
-
-    img.dispatchEvent(new Event('load'));
-
-    expect(img.getAttribute('src')).to.equal(`https://img.youtube.com/vi/${VIDEO_ID}/maxresdefault.jpg`);
-  });
-
-  it('falls back only once', async () => {
-    const img = await buildPoster();
-
-    img.dispatchEvent(new Event('error'));
-    img.dispatchEvent(new Event('error'));
-
-    expect(img.getAttribute('src')).to.equal(hqUrl);
-  });
-
-  it('never rewrites an authored poster', async () => {
-    const { block } = makeBlock(`<p><a href="${WATCH_URL}"><img src="${PIXEL}" alt=""></a></p>`);
-    await init(block);
-    const img = block.querySelector('.video-media img');
-
-    img.dispatchEvent(new Event('error'));
-
-    expect(img.getAttribute('src')).to.equal(PIXEL);
   });
 });
 
@@ -436,15 +371,14 @@ describe('video block, oEmbed title', () => {
     window.fetch.resolves({ ok: true, json: async () => payload });
   }
 
-  it('renames the play button with the real video title', async () => {
+  it('names the iframe with the real video title', async () => {
     stubOembed({ title: 'Getting started with Author Kit' });
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
 
     await init(block);
     await flush();
 
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Getting started with Author Kit');
+    expect(block.querySelector('iframe').title).to.equal('Getting started with Author Kit');
   });
 
   it('requests the title from the YouTube oEmbed endpoint', async () => {
@@ -466,8 +400,7 @@ describe('video block, oEmbed title', () => {
     await init(block);
     await flush();
 
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Author Kit basics');
+    expect(block.querySelector('iframe').title).to.equal('Author Kit basics');
   });
 
   it('keeps the fallback label when the request fails', async () => {
@@ -477,7 +410,7 @@ describe('video block, oEmbed title', () => {
     await init(block);
     await flush();
 
-    expect(block.querySelector('.video-poster').getAttribute('aria-label')).to.equal(`Play video ${VIDEO_ID}`);
+    expect(block.querySelector('iframe').title).to.equal(`video ${VIDEO_ID}`);
   });
 
   it('keeps the fallback label when the payload has no title', async () => {
@@ -487,7 +420,7 @@ describe('video block, oEmbed title', () => {
     await init(block);
     await flush();
 
-    expect(block.querySelector('.video-poster').getAttribute('aria-label')).to.equal(`Play video ${VIDEO_ID}`);
+    expect(block.querySelector('iframe').title).to.equal(`video ${VIDEO_ID}`);
   });
 
   it('does not request a title when the author already named the video', async () => {
@@ -498,30 +431,20 @@ describe('video block, oEmbed title', () => {
     await flush();
 
     expect(window.fetch.called).to.equal(false);
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Author Kit basics');
-  });
-
-  it('titles the player with the fetched title when played afterwards', async () => {
-    stubOembed({ title: 'Author Kit basics' });
-    const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
-    await init(block);
-    await flush();
-
-    block.querySelector('.video-poster').click();
-
     expect(block.querySelector('iframe').title).to.equal('Author Kit basics');
   });
 
-  it('does nothing when the player already replaced the poster', async () => {
+  it('does not update a replacement iframe when metadata arrives late', async () => {
     stubOembed({ title: 'Late title' });
     const { block } = makeBlock(`<p><a href="${WATCH_URL}">${WATCH_URL}</a></p>`);
     await init(block);
 
-    block.querySelector('.video-poster').click();
+    const iframe = document.createElement('iframe');
+    iframe.title = 'Replacement player';
+    block.querySelector('iframe').replaceWith(iframe);
     await flush();
 
-    expect(block.querySelector('iframe').title).to.equal(`video ${VIDEO_ID}`);
+    expect(iframe.title).to.equal('Replacement player');
   });
 });
 
@@ -602,13 +525,13 @@ describe('video block, Adobe Video Publishing Cloud', () => {
     window.fetch.resolves({ ok: true, json: async () => payload });
   }
 
-  it('builds a poster from the Adobe video frame', async () => {
+  it('renders the Adobe player without a custom poster', async () => {
     const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
 
     await init(block);
 
-    expect(block.querySelector('.video-media img').getAttribute('src'))
-      .to.equal(`https://video.tv.adobe.com/v/${ADOBE_ID}?format=jpeg`);
+    expect(block.querySelector('iframe')).to.exist;
+    expect(block.querySelector('img, .video-poster')).to.be.null;
   });
 
   it('accepts a plain-text Adobe URL', async () => {
@@ -616,19 +539,17 @@ describe('video block, Adobe Video Publishing Cloud', () => {
 
     await init(block);
 
-    expect(block.querySelector('.video-poster') === null).to.equal(false);
+    expect(block.querySelector('iframe') === null).to.equal(false);
   });
 
   it('plays in an Adobe player iframe', async () => {
     const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
     await init(block);
 
-    block.querySelector('.video-poster').click();
-
     const src = new URL(block.querySelector('iframe').src);
     expect(src.origin).to.equal('https://video.tv.adobe.com');
     expect(src.pathname).to.equal(`/v/${ADOBE_ID}/`);
-    expect(src.searchParams.get('autoplay')).to.equal('1');
+    expect(src.searchParams.get('autoplay')).to.equal('0');
     expect(src.searchParams.get('hidetitle')).to.equal('1');
     expect(src.searchParams.get('captions')).to.equal('1');
   });
@@ -637,8 +558,6 @@ describe('video block, Adobe Video Publishing Cloud', () => {
     const href = 'https://video.tv.adobe.com/v/3477418t1/?t=30&learn=on';
     const { block } = makeBlock(`<p><a href="${href}">${href}</a></p>`);
     await init(block);
-
-    block.querySelector('.video-poster').click();
 
     const src = new URL(block.querySelector('iframe').src);
     expect(src.pathname).to.equal('/v/3477418t1/');
@@ -650,8 +569,6 @@ describe('video block, Adobe Video Publishing Cloud', () => {
     const href = `${ADOBE_URL}/?hidetitle=0&captions=0`;
     const { block } = makeBlock(`<p><a href="${href}">${href}</a></p>`);
     await init(block);
-
-    block.querySelector('.video-poster').click();
 
     const src = new URL(block.querySelector('iframe').src);
     expect(src.searchParams.get('hidetitle')).to.equal('0');
@@ -668,55 +585,18 @@ describe('video block, Adobe Video Publishing Cloud', () => {
     const requested = new URL(window.fetch.firstCall.args[0]);
     expect(requested.origin + requested.pathname).to.equal('https://video.tv.adobe.com/oembed');
     expect(requested.searchParams.get('url')).to.equal(`https://video.tv.adobe.com/v/${ADOBE_ID}/`);
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Spectrum 2 in five minutes');
+    expect(block.querySelector('iframe').title).to.equal('Spectrum 2 in five minutes');
   });
 
-  it('upgrades the small poster to the oEmbed thumbnail', async () => {
-    stubOembed({ title: 'T', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
-
-    await init(block);
-    await flush();
-
-    expect(block.querySelector('.video-media img').getAttribute('src'))
-      .to.equal('https://images-tv.adobe.com/mpcv3/1234/poster.jpg');
-  });
-
-  it('ignores an oEmbed thumbnail served from another host', async () => {
-    stubOembed({ title: 'T', thumbnail_url: 'https://evil.example.com/poster.jpg' });
-    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
-
-    await init(block);
-    await flush();
-
-    expect(block.querySelector('.video-media img').getAttribute('src'))
-      .to.equal(`https://video.tv.adobe.com/v/${ADOBE_ID}?format=jpeg`);
-  });
-
-  it('ignores an insecure oEmbed thumbnail', async () => {
-    stubOembed({ title: 'T', thumbnail_url: 'http://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock(`<p><a href="${ADOBE_URL}">${ADOBE_URL}</a></p>`);
-
-    await init(block);
-    await flush();
-
-    expect(block.querySelector('.video-media img').getAttribute('src'))
-      .to.equal(`https://video.tv.adobe.com/v/${ADOBE_ID}?format=jpeg`);
-  });
-
-  it('still fetches oEmbed for the poster when the author named the video', async () => {
-    stubOembed({ title: 'Provider title', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
+  it('skips metadata when the author already named the video', async () => {
+    stubOembed({ title: 'Provider title' });
     const { block } = makeBlock(`<p><a href="${ADOBE_URL}">Spectrum 2 basics</a></p>`);
 
     await init(block);
     await flush();
 
-    // The poster improves, but the authored name is left alone.
-    expect(block.querySelector('.video-media img').getAttribute('src'))
-      .to.equal('https://images-tv.adobe.com/mpcv3/1234/poster.jpg');
-    expect(block.querySelector('.video-poster').getAttribute('aria-label'))
-      .to.equal('Play video: Spectrum 2 basics');
+    expect(window.fetch.called).to.equal(false);
+    expect(block.querySelector('iframe').title).to.equal('Spectrum 2 basics');
   });
 
   it('skips oEmbed when the author supplied both a name and a poster', async () => {
@@ -727,16 +607,6 @@ describe('video block, Adobe Video Publishing Cloud', () => {
     await flush();
 
     expect(window.fetch.called).to.equal(false);
-  });
-
-  it('never rewrites an authored poster', async () => {
-    stubOembed({ title: 'T', thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg' });
-    const { block } = makeBlock(`<p><a href="${ADOBE_URL}"><img src="${PIXEL}" alt=""></a></p>`);
-
-    await init(block);
-    await flush();
-
-    expect(block.querySelector('.video-media img').getAttribute('src')).to.equal(PIXEL);
   });
 });
 
@@ -994,7 +864,7 @@ describe('video block, a link a block already owns', () => {
     expect(link.isConnected).to.equal(true);
   });
 
-  it('leaves a link inside a usage panel to that block', async () => {
+  it('auto-blocks a video link inside a usage panel', async () => {
     const panel = document.createElement('div');
     panel.className = 'usage';
     panel.innerHTML = `<div><div><p><a href="${MP4}">${CLIP_TITLE}</a></p></div></div>`;
@@ -1003,8 +873,8 @@ describe('video block, a link a block already owns', () => {
 
     await init(autoBlock(link));
 
-    expect(link.isConnected).to.equal(true);
-    expect(panel.querySelector('.video-stage') === null).to.equal(true);
+    expect(link.isConnected).to.equal(false);
+    expect(panel.querySelector('.video-stage video') === null).to.equal(false);
     panel.remove();
   });
 

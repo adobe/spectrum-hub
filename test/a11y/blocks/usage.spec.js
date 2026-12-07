@@ -64,6 +64,39 @@ test(`${block.name} block renders a video in each comparison panel`, async ({ pa
   await expect(motion.locator('.usage-panel-dont')).toHaveCount(1);
 });
 
+test(`${block.name} block preserves provider embeds and sizing without custom overlays`, async ({ page }) => {
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<html lang="en"><body></body></html>',
+  }));
+  await page.route('https://video.tv.adobe.com/v/**', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<html lang="en"><body></body></html>',
+  }));
+  await gotoBlock(page, { ...block, path: `${block.path}?providers` });
+
+  const panels = page.locator('.usage.motion .usage-panel');
+  await expect(panels.locator('iframe')).toHaveCount(2);
+  await expect(panels.locator('.video-poster, .video-control-face')).toHaveCount(0);
+  for (const panel of await panels.all()) {
+    const video = panel.locator('.video');
+    await expect(video).toHaveCSS('margin-block-start', '0px');
+    await expect(video).toHaveCSS('margin-block-end', '0px');
+    const stage = await video.locator('.video-stage').boundingBox();
+    const player = video.locator('iframe');
+    const playerBox = await player.boundingBox();
+    expect(stage.width).toBeGreaterThan(0);
+    expect(stage.height).toBeCloseTo(stage.width * (9 / 16), 1);
+    expect(playerBox.width).toBeCloseTo(stage.width, 1);
+    expect(playerBox.height).toBeCloseTo(stage.height, 1);
+    await expect(player).toHaveAttribute('loading', 'lazy');
+    await expect(player).toHaveAttribute('title', /Panel (settles softly|snaps shut)/);
+    expect(new URL(await player.getAttribute('src')).searchParams.get('autoplay')).toBe('0');
+    await expect(panel.locator('.usage-caption')).toBeVisible();
+    await expect(panel.locator('.usage-indicator')).toBeVisible();
+  }
+});
+
 test(`${block.name} block leaves the player's own control at its own size`, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Styling is engine-agnostic; only the chromium project needs to run it');
 

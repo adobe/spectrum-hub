@@ -218,21 +218,3 @@ export function getVideoTitle(link, href = link?.href) {
   if (isCustomText(text, href)) { return text; }
   return link.querySelector('img')?.getAttribute('alt')?.trim() || '';
 }
-
-/**
- * Builds a player from an authored link, taking the poster and the name from
- * whatever the link wraps. Returns null when the link is not a video file, so
- * a caller can leave other links alone.
- *
- * @param {HTMLAnchorElement} [link] Authored media link
- * @returns {HTMLDivElement|null}
- */
-export function buildPlayerFromLink(link) {
-  const href = link?.href;
-  if (!href || !isVideoFile(href)) { return null; }
-  return buildVideoPlayer({
-    src: href,
-    poster: link.querySelector('img')?.getAttribute('src') || undefined,
-    title: getVideoTitle(link, href),
-  });
-}

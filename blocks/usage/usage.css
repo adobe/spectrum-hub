@@ -51,7 +51,7 @@
       /* Panels/images share a row (unlike stacked mode, where each panel is its own row), so stretch to the tallest image's height */
       align-self: stretch;
 
-      picture {
+      picture:not(.video-stage *) {
         flex: 1;
       }
 
@@ -85,7 +85,7 @@
     flex-direction: column;
     gap: var(--s2-spacing-100);
 
-    picture {
+    picture:not(.video-stage *) {
       display: block;
       overflow: hidden;
       border-radius: 32px;
@@ -111,14 +111,6 @@
       &.img-error {
         opacity: 0;
       }
-    }
-
-    /* The shared player leaves sizing to whatever hosts it, and a panel
-       frames it 16:9. Everything inside the stage is the player's own: the
-       video carries its poster as an attribute, so the only image in there
-       is the control's glyph, which the player sizes itself. */
-    .video-stage {
-      aspect-ratio: 16 / 9;
     }
 
     @container usage (width >= 800px) {

@@ -89,7 +89,17 @@
     </div>
   </main>
   <script type="module">
+    import { decorateLink, loadBlock, setConfig } from '/scripts/ak.js';
     import init from '/blocks/usage/usage.js';
+    const config = setConfig({
+      components: ['fragment', 'profile'],
+      hostnames: [],
+      linkBlocks: [
+        { video: '.mp4' },
+        { video: 'https://www.youtube' },
+        { video: 'https://video.tv.adobe.com' },
+      ],
+    });
     if (new URLSearchParams(location.search).has('images-only')) {
       document.querySelector('.motion').remove();
       const picture = document.querySelector('.usage picture');
@@ -98,7 +108,16 @@
       picture.replaceWith(link);
       link.append(picture);
     }
-    document.querySelectorAll('.usage').forEach(init);
+    if (new URLSearchParams(location.search).has('providers')) {
+      const links = document.querySelectorAll('.motion a');
+      links[0].href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+      links[1].href = 'https://video.tv.adobe.com/v/3503885/';
+    }
+    const blocks = [...document.querySelectorAll('.usage')];
+    const links = [...document.querySelectorAll('.usage a[href]')]
+      .map((link) => decorateLink(config, link)).filter(Boolean);
+    await Promise.all(links.map(loadBlock));
+    blocks.forEach(init);
   </script>
 </body>
 </html>

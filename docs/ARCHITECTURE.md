@@ -132,8 +132,9 @@ The example loads:
 The additional `vertical` class is a variant and does not affect module
 resolution. The `fragment` and `profile` blocks are CSS opt-outs in
 `scripts.js`; all other blocks load a matching stylesheet automatically.
-The shared video player also requests `blocks/video/video.css` for usage panels.
-Concurrent requests share the same stylesheet-loading promise.
+Video links inside columns and usage panels are auto-blocked first, then preserved
+by their containing block. Concurrent stylesheet requests share the same
+stylesheet-loading promise.
 
 See [Blocks](./BLOCKS.md) for the complete contract.
 

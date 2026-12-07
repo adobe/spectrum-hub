@@ -2,20 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '../axe-test.js';
 import { gotoBlock, formatViolations } from '../block-a11y.js';
 
-// 1x1 transparent GIF, so the mocked poster still decodes as an image.
-const PIXEL = Buffer.from(
-  'R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
-  'base64',
-);
-
 const block = {
   name: 'video',
   path: '/test/a11y/fixtures/video.html',
-  // The block builds a poster facade; the player only appears after a click.
-  readySelector: '.video-poster',
+  readySelector: '.video-player iframe',
   routes: [
-    // Keep CI off the YouTube image CDN and oEmbed endpoint.
-    { url: 'https://img.youtube.com/**', contentType: 'image/gif', body: PIXEL },
     {
       url: 'https://www.youtube.com/oembed**',
       contentType: 'application/json',
@@ -26,17 +17,13 @@ const block = {
       contentType: 'text/html',
       body: '<html lang="en"><body></body></html>',
     },
-    // Adobe Video Publishing Cloud: the poster frame, oEmbed, and the player.
-    { url: /^https:\/\/video\.tv\.adobe\.com\/v\/[^/?]+\?format=jpeg$/, contentType: 'image/gif', body: PIXEL },
     {
       url: 'https://video.tv.adobe.com/oembed**',
       contentType: 'application/json',
       body: JSON.stringify({
         title: 'Spectrum 2 in five minutes',
-        thumbnail_url: 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg',
       }),
     },
-    { url: 'https://images-tv.adobe.com/**', contentType: 'image/gif', body: PIXEL },
     {
       url: /^https:\/\/video\.tv\.adobe\.com\/v\/[^/?]+\/\?/,
       contentType: 'text/html',
@@ -45,9 +32,9 @@ const block = {
   ],
 };
 
-for (const { provider, selector } of [
-  { provider: 'youtube.com', selector: '.section > .video' },
-  { provider: 'video.tv.adobe.com', selector: '.adobe-authored .video' },
+for (const { provider, selector, title } of [
+  { provider: 'youtube.com', selector: '.section > .video', title: 'Getting started with Author Kit' },
+  { provider: 'video.tv.adobe.com', selector: '.adobe-authored .video', title: 'Spectrum 2 in five minutes' },
 ]) {
   test(`${block.name} block requests ${provider} metadata only once it becomes visible`, async ({ page }) => {
     const metadataRequests = [];
@@ -65,19 +52,14 @@ for (const { provider, selector } of [
     await nextPaint();
     expect(metadataRequests).toHaveLength(0);
 
-    const poster = page.locator(`${selector} .video-poster`);
-    await poster.scrollIntoViewIfNeeded();
+    const player = page.locator(`${selector} iframe`);
+    await player.scrollIntoViewIfNeeded();
     await expect.poll(() => metadataRequests.length).toBe(1);
-    if (provider === 'youtube.com') {
-      await expect(poster).toHaveAttribute('aria-label', 'Play video: Getting started with Author Kit');
-    } else {
-      await expect(poster.locator('.video-media img'))
-        .toHaveAttribute('src', 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg');
-    }
+    await expect(player).toHaveAttribute('title', title);
 
     await page.evaluate(() => window.scrollTo(0, 0));
     await nextPaint();
-    await poster.scrollIntoViewIfNeeded();
+    await player.scrollIntoViewIfNeeded();
     await nextPaint();
     expect(metadataRequests).toHaveLength(1);
   });
@@ -100,24 +82,24 @@ test(`${block.name} block matches its expected accessibility tree`, async ({ pag
 
   await gotoBlock(page, block);
 
-  // The whole node is single quoted: a bare colon inside the button name
-  // would otherwise read as a YAML mapping key.
   await expect(page.locator('.embedded .video')).toMatchAriaSnapshot(`
-    - 'button "Play video: Author Kit in five minutes"'
+    - figure "A short tour of the authoring tools.":
+      - iframe
+      - paragraph: A short tour of the authoring tools.
   `);
 });
 
-test(`${block.name} block swaps the poster for a titled player on activation`, async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Player swap is engine-agnostic; only the chromium project needs to run it');
+test(`${block.name} block renders a titled provider player without an overlay or focus change`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Provider wiring is engine-agnostic; only the chromium project needs to run it');
 
   await gotoBlock(page, block);
 
-  await page.locator('.embedded .video-poster').press('Enter');
-
   const player = page.locator('.embedded .video-player iframe');
   await expect(player).toHaveAttribute('title', 'Author Kit in five minutes');
-  await expect(player).toBeFocused();
-  await expect(page.locator('.embedded [role="status"]')).toHaveText('Video player loaded');
+  await expect(player).toHaveAttribute('loading', 'lazy');
+  await expect(player).not.toBeFocused();
+  await expect(page.locator('.embedded button, .embedded .video-control-face, .embedded [role="status"]')).toHaveCount(0);
+  expect(new URL(await player.getAttribute('src')).searchParams.get('autoplay')).toBe('0');
 });
 
 test(`${block.name} block plays an Adobe Video Publishing Cloud video`, async ({ page }, testInfo) => {
@@ -127,18 +109,12 @@ test(`${block.name} block plays an Adobe Video Publishing Cloud video`, async ({
 
   const adobe = page.locator('.adobe-authored');
   await adobe.scrollIntoViewIfNeeded();
-  // The oEmbed thumbnail replaces the small default frame.
-  await expect(adobe.locator('.video-media img'))
-    .toHaveAttribute('src', 'https://images-tv.adobe.com/mpcv3/1234/poster.jpg');
-
-  await adobe.locator('.video-poster').click();
-
   const player = adobe.locator('.video-player iframe');
   await expect(player).toHaveAttribute('title', 'Spectrum 2 in five minutes');
   const src = new URL(await player.getAttribute('src'));
   expect(src.origin).toBe('https://video.tv.adobe.com');
   expect(src.searchParams.get('learn')).toBe('on');
-  expect(src.searchParams.get('autoplay')).toBe('1');
+  expect(src.searchParams.get('autoplay')).toBe('0');
 });
 
 test(`${block.name} block plays a self-hosted MP4 with its own control`, async ({ page }, testInfo) => {
@@ -190,76 +166,38 @@ test(`${block.name} block keeps its size and ratio when the auto-block also matc
   expect(ratio).toBe('4 / 3');
 });
 
-test(`${block.name} block draws the same control for an embedded video, centred on the poster`, async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Styling is engine-agnostic; only the chromium project needs to run it');
+for (const selector of ['.embedded .video', '.adobe-authored .video']) {
+  test(`${block.name} block allows tabbing into and out of ${selector}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Keyboard navigation is checked at a desktop viewport');
+    // Test the host's iframe integration, not the cross-origin provider's controls.
+    const routes = block.routes.map((route) => (route.contentType === 'text/html' ? {
+      ...route,
+      body: '<html lang="en"><body><button type="button">Mock player control</button></body></html>',
+    } : route));
+    await gotoBlock(page, { ...block, routes });
 
-  await gotoBlock(page, block);
+    const video = page.locator(selector);
+    await video.scrollIntoViewIfNeeded();
+    await video.frameLocator('iframe').getByRole('button').waitFor();
+    await video.evaluate((el) => {
+      const before = document.createElement('a');
+      before.id = 'before-player';
+      before.href = '#not-a-video';
+      before.textContent = 'Before the player';
+      const after = before.cloneNode(true);
+      after.id = 'after-player';
+      after.textContent = 'After the player';
+      el.before(before);
+      el.after(after);
+      before.focus();
+    });
 
-  // Read both so the embed facade cannot drift from the player it imitates.
-  const measure = (selector) => page.locator(selector).evaluate((stage) => {
-    // The visible circle. On a self-hosted video the button around it covers
-    // the whole stage, so measuring the button would measure the stage.
-    const control = stage.querySelector('.video-control-face');
-    const glyph = control.querySelector('img');
-    const stageBox = stage.getBoundingClientRect();
-    const box = control.getBoundingClientRect();
-    return {
-      width: box.width,
-      height: box.height,
-      background: getComputedStyle(control).backgroundColor,
-      glyphWidth: glyph.getBoundingClientRect().width,
-      insetRight: Math.round(stageBox.x + stageBox.width - box.x - box.width),
-      insetBottom: Math.round(stageBox.y + stageBox.height - box.y - box.height),
-      offsetX: Math.round(box.x + box.width / 2 - stageBox.x - stageBox.width / 2),
-      offsetY: Math.round(box.y + box.height / 2 - stageBox.y - stageBox.height / 2),
-    };
+    await page.keyboard.press('Tab');
+    await expect(video.frameLocator('iframe').getByRole('button')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after-player')).toBeFocused();
   });
-
-  const embedded = await measure('.embedded .video-stage');
-  const selfHosted = await measure('.self-hosted .video-stage');
-
-  expect(embedded.width).toBe(selfHosted.width);
-  expect(embedded.height).toBe(selfHosted.height);
-  expect(embedded.background).toBe(selfHosted.background);
-  expect(embedded.glyphWidth).toBe(selfHosted.glyphWidth);
-
-  // They are placed differently on purpose. The poster stands in for a
-  // provider's player, which puts its play button in the middle; the corner
-  // belongs to the control this project draws over its own video.
-  expect(embedded.offsetX).toBe(0);
-  expect(embedded.offsetY).toBe(0);
-
-  // Anchored bottom right, equally on both edges. Which of the three insets
-  // it gets depends on its rendered width, and
-  // test/a11y/video-dimensions.spec.js owns that contract.
-  expect(selfHosted.insetRight).toBe(selfHosted.insetBottom);
-  expect([16, 24, 32]).toContain(selfHosted.insetRight);
-});
-
-test(`${block.name} block reveals keyboard focus on a tall provider facade`, async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Keyboard scrolling is checked at a desktop viewport');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await gotoBlock(page, block);
-
-  const video = page.locator('.embedded .video');
-  await video.evaluate((el) => {
-    el.classList.replace('aspect-4-3', 'aspect-9-16');
-    const before = document.createElement('a');
-    before.href = '#not-a-video';
-    before.textContent = 'Before the provider facade';
-    el.before(before);
-    before.focus();
-    before.scrollIntoView({ block: 'start', behavior: 'instant' });
-  });
-  expect((await video.locator('.video-stage').boundingBox()).height).toBeGreaterThan(720);
-
-  await page.keyboard.press('Tab');
-
-  await expect(video.locator('.video-poster')).toBeFocused();
-  const face = video.locator('.video-control-face');
-  await expect(face).toBeInViewport({ ratio: 1 });
-  await expect(face).toHaveCSS('outline-style', 'solid');
-});
+}
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
