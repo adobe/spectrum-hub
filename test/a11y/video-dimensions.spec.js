@@ -36,5 +36,8 @@ test('every size and ratio pair matches the design table', async ({ page }, test
     }
   }
 
+  // The unsized block takes the default size, so it measures as large.
+  expected['no-size'] = { width: WIDTHS.large, height: HEIGHTS['16-9'].large };
+
   expect(measured).toEqual(expected);
 });

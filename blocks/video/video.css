@@ -16,7 +16,9 @@
    *   medium  799x449    799x799     799x599     799x1420
    *   small   316x178    316x316     316x237     316x562
    *
-   * test/a11y/video-dimensions.spec.js measures every pair.
+   * A block authored without a size is given `large`, so the ratio always
+   * has a width to work from. test/a11y/video-dimensions.spec.js measures
+   * every pair.
    */
 
   /* Follows the `columns` width scale; small is already 316px there. */

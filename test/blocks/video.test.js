@@ -936,3 +936,36 @@ describe('video block, a link a block already owns', () => {
     expect(section.querySelector('.video-stage video') === null).to.equal(false);
   });
 });
+
+describe('video block, size', () => {
+  async function sizeOf(...classes) {
+    const { block } = makeBlock(`<p><a href="${MP4}">${CLIP_TITLE}</a></p>`, ...classes);
+    await init(block);
+    return [...block.classList].filter((name) => ['small', 'medium', 'large'].includes(name));
+  }
+
+  it('defaults to large when the author gives no size', async () => {
+    expect(await sizeOf()).to.deep.equal(['large']);
+  });
+
+  it('defaults to large when only a ratio is authored', async () => {
+    expect(await sizeOf('4-3')).to.deep.equal(['large']);
+  });
+
+  it('leaves an authored size alone', async () => {
+    expect(await sizeOf('small')).to.deep.equal(['small']);
+    expect(await sizeOf('medium')).to.deep.equal(['medium']);
+  });
+
+  it('does not add a second size to a block already sized large', async () => {
+    expect(await sizeOf('large')).to.deep.equal(['large']);
+  });
+
+  it('sizes a link-authored video too', async () => {
+    const { section, link } = makeLink(MP4, CLIP_TITLE);
+
+    await init(link);
+
+    expect(section.querySelector('.video').classList.contains('large')).to.equal(true);
+  });
+});

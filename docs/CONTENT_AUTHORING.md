@@ -321,7 +321,7 @@ Add options in the block header, for example `video (medium, 16-9)`:
 
 | Option | Effect |
 | --- | --- |
-| `small`, `medium`, `large` | Caps the width at 316px, 799px, or 1500px, matching the `columns` scale |
+| `small`, `medium`, `large` | Caps the width at 316px, 799px, or 1500px, matching the `columns` scale; `large` is used when nothing is given |
 | `16-9`, `4-3`, `1-1`, `9-16` | Sets the shape; `16-9` is used when nothing is given |
 
 The two work together rather than separately: the size sets the width, and

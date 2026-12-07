@@ -24,6 +24,10 @@ const ADOBE_VIDEO_PATH_RE = /^\/v\/(\d+(?:t\d+)?)(?:\/|$)/;
  * load first, so the video block has to recognise a link that is not its own.
  */
 const VIDEO_OWNING_BLOCKS = '.video, .usage';
+const SIZE_CLASSES = new Set(['small', 'medium', 'large']);
+/* The design table only defines these three, so an unsized video takes the
+   widest rather than filling whatever happens to contain it. */
+const DEFAULT_SIZE_CLASS = 'large';
 const ASPECT_CLASSES = new Set(['aspect-16-9', 'aspect-4-3', 'aspect-1-1', 'aspect-9-16']);
 const DEFAULT_ASPECT_CLASS = 'aspect-16-9';
 /** An authored ratio token, with or without the prefix: `16-9`, `aspect-4-3`. */
@@ -508,6 +512,18 @@ function toAspectClass(value) {
 }
 
 /**
+ * Gives the block a size when the author did not choose one. Width and ratio
+ * are one scale: without a size there is no width for the ratio to work
+ * from, and the video fills whatever contains it.
+ *
+ * @param {Element} block The video block
+ */
+function applySize(block) {
+  if ([...block.classList].some((name) => SIZE_CLASSES.has(name))) { return; }
+  block.classList.add(DEFAULT_SIZE_CLASS);
+}
+
+/**
  * Swaps the authored ratio token for the class the stylesheet matches. A CSS
  * selector cannot start with a digit, so `16-9` has to become `aspect-16-9`.
  *
@@ -574,6 +590,7 @@ export default async function init(el) {
   await loadPlayerStyles();
 
   const block = isLink ? replaceLink(el) : el;
+  applySize(block);
   applyAspect(block);
 
   if (data.isMp4) {
