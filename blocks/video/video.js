@@ -1,4 +1,5 @@
 import { getConfig } from '../../scripts/ak.js';
+import { getData } from '../../scripts/utils/data-store.js';
 import observe from '../../scripts/utils/observer.js';
 import buildVideoPlayer, {
   loadPlayerStyles,
@@ -149,14 +150,8 @@ const PROVIDERS = {
  * @returns {Promise<string>}
  */
 async function fetchOembed(url) {
-  try {
-    const resp = await window.fetch(url);
-    if (!resp.ok) { return ''; }
-    const payload = await resp.json();
-    return typeof payload.title === 'string' ? payload.title.replace(/\s+/g, ' ').trim() : '';
-  } catch {
-    return '';
-  }
+  const payload = await getData(url.href);
+  return typeof payload?.title === 'string' ? payload.title.replace(/\s+/g, ' ').trim() : '';
 }
 
 /**

@@ -1,4 +1,5 @@
-import { loadStyle } from '../ak.js';
+import { getConfig, loadStyle } from '../ak.js';
+import observe from './observer.js';
 
 const PLAYER_STYLES = '/blocks/video/video.css';
 const DEFAULT_TITLE = 'video';
@@ -14,10 +15,9 @@ const CONTROL_ICONS = {
 let iconsWarmed = false;
 
 /**
- * Requests the shared stylesheet once per page, and resolves when it has
- * applied. Exported because the embed facade draws the same control without
- * building a player, and because a caller that can wait should: the control
- * animates its background, so arriving stylesheet rules fade it in.
+ * Requests the player stylesheet once per page, and resolves when it has
+ * applied. Callers that can wait avoid fading the control in as its
+ * background rules arrive.
  *
  * @returns {Promise<void>}
  */
@@ -143,13 +143,15 @@ export default function buildVideoPlayer({ src, poster, title } = {}) {
   stage.className = 'video-stage';
 
   const video = document.createElement('video');
-  video.src = src;
   video.setAttribute('playsinline', '');
-  // A poster already shows what the paused video looks like, so nothing is
-  // fetched until a reader presses play. Without one, metadata buys a first
-  // frame rather than an empty stage.
   if (poster) { video.poster = poster; }
-  video.preload = poster ? 'none' : 'metadata';
+  video.preload = 'none';
+
+  const initializeSource = () => {
+    if (video.hasAttribute('src') || video.srcObject) { return; }
+    if (!poster) { video.preload = 'metadata'; }
+    video.src = src;
+  };
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -157,11 +159,32 @@ export default function buildVideoPlayer({ src, poster, title } = {}) {
   setState(button, 'paused', name);
   revealControlOnFocus(button);
 
+  const status = document.createElement('p');
+  status.className = 'video-error visually-hidden';
+  status.setAttribute('role', 'status');
+
+  const clearFailure = () => {
+    status.textContent = '';
+    status.classList.add('visually-hidden');
+  };
+  const reportFailure = (error) => {
+    // Pausing an unfinished play request rejects it without a media failure.
+    if (error?.name === 'AbortError' || status.textContent) { return; }
+    setState(button, 'paused', name);
+    status.classList.remove('visually-hidden');
+    status.textContent = 'Video could not be played. Try again.';
+    getConfig().log(error);
+  };
+
   // The media events are the source of truth, so the name stays accurate even
   // when something other than this control starts or stops playback.
-  video.addEventListener('play', () => setState(button, 'playing', name));
+  video.addEventListener('play', () => {
+    clearFailure();
+    setState(button, 'playing', name);
+  });
   video.addEventListener('pause', () => setState(button, 'paused', name));
   video.addEventListener('ended', () => setState(button, 'paused', name));
+  video.addEventListener('error', () => reportFailure(video.error));
 
   // Read the control's own state rather than `video.paused`: a rejected
   // play() leaves the media paused, and the next activation should retry.
@@ -169,11 +192,15 @@ export default function buildVideoPlayer({ src, poster, title } = {}) {
     if (button.dataset.state === 'playing') {
       video.pause();
     } else {
-      video.play();
+      clearFailure();
+      initializeSource();
+      if (video.error) { video.load(); }
+      video.play().catch(reportFailure);
     }
   });
 
-  stage.append(video, button);
+  stage.append(video, button, status);
+  if (!poster) { observe(stage, initializeSource); }
   return stage;
 }
 

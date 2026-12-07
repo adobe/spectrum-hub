@@ -50,8 +50,41 @@
     </div>
   </main>
   <script type="module">
+    import { decorateLink, loadBlock, setConfig } from '/scripts/ak.js';
     import init from '/blocks/columns/columns.js';
-    document.querySelectorAll('.columns').forEach(init);
+    const config = setConfig({
+      components: ['fragment', 'profile'],
+      hostnames: [],
+      linkBlocks: [
+        { video: 'https://www.youtube' },
+        { video: 'https://video.tv.adobe.com' },
+      ],
+    });
+    if (new URLSearchParams(location.search).has('providers')) {
+      const wrapper = document.querySelector('.columns-wrapper');
+      wrapper.replaceChildren();
+      for (const [provider, href] of [
+        ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+        ['adobe', 'https://video.tv.adobe.com/v/3503885/'],
+      ]) {
+        for (const side of ['left', 'right', 'single']) {
+          const columns = document.createElement('div');
+          columns.className = 'columns medium';
+          columns.dataset.provider = provider;
+          columns.dataset.side = side;
+          const media = `<p><a href="${href}">${provider} example</a></p>`;
+          const text = '<h3>Video example</h3><p>Supporting text.</p>';
+          const cells = side === 'single' ? [media] : side === 'left' ? [media, text] : [text, media];
+          columns.innerHTML = `<div>${cells.map((cell) => `<div>${cell}</div>`).join('')}</div>`;
+          wrapper.append(columns);
+        }
+      }
+    }
+    const blocks = [...document.querySelectorAll('.columns')];
+    const links = [...document.querySelectorAll('.columns a[href]')]
+      .map((link) => decorateLink(config, link)).filter(Boolean);
+    await Promise.all(links.map(loadBlock));
+    blocks.forEach(init);
   </script>
 </body>
 </html>

@@ -196,11 +196,11 @@
         padding-block-end: var(--s2-spacing-100); /* adds extra padding below h1 */
       }
 
-      &:has(img, picture) {
+      &:has(img, picture, .video-stage) {
         grid-column: var(--grid-column-span-image);
       }
 
-      &:has(img, picture) > p {
+      &:has(img, picture, .video-stage) > p {
         grid-column: var(--grid-column-span-image);
       }
     }
@@ -277,6 +277,10 @@
 
     &.centered:has(.row:only-child):has(.col:only-child) .row {
       grid-template-columns: minmax(0, 1fr);
+
+      > .col {
+        grid-column: 1 / -1;
+      }
     }
 
     &.centered .col {
@@ -343,7 +347,7 @@
       grid-column: 1 / -1;
     }
 
-    > .col:only-child:not(:has(img, picture)) {
+    > .col:only-child:not(:has(img, picture, .video-stage)) {
       max-inline-size: 80ch;
     }
 }

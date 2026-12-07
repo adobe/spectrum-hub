@@ -1,6 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import { setConfig } from '../../scripts/ak.js';
+import { clear } from '../../scripts/utils/data-store.js';
 import init, { getAdobeVideoId, getVideoSource, getYoutubeId } from '../../blocks/video/video.js';
 import initHero from '../../blocks/hero/hero.js';
 
@@ -13,6 +14,7 @@ let sandbox;
 let logStub;
 
 beforeEach(() => {
+  clear();
   sandbox = sinon.createSandbox();
   logStub = sandbox.stub();
   setConfig({ log: logStub });
@@ -26,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   sandbox.restore();
+  clear();
 });
 
 /**
@@ -370,6 +373,28 @@ describe('video block, oEmbed title', () => {
   function stubOembed(payload) {
     window.fetch.resolves({ ok: true, json: async () => payload });
   }
+
+  [WATCH_URL, 'https://video.tv.adobe.com/v/3503885/'].forEach((href) => {
+    it(`shares metadata for repeated ${new URL(href).hostname} videos`, async () => {
+      stubOembed({ title: 'Repeated video' });
+      const { block: first } = makeBlock(`<a href="${href}">${href}</a>`);
+      const { block: second } = makeBlock(`<a href="${href}">${href}</a>`);
+
+      await Promise.all([init(first), init(second)]);
+      await flush();
+
+      expect(window.fetch.callCount).to.equal(1);
+      expect(first.querySelector('iframe').title).to.equal('Repeated video');
+      expect(second.querySelector('iframe').title).to.equal('Repeated video');
+
+      const { block: later } = makeBlock(`<a href="${href}">${href}</a>`);
+      await init(later);
+      await flush();
+
+      expect(window.fetch.callCount).to.equal(1);
+      expect(later.querySelector('iframe').title).to.equal('Repeated video');
+    });
+  });
 
   it('names the iframe with the real video title', async () => {
     stubOembed({ title: 'Getting started with Author Kit' });

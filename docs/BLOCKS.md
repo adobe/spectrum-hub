@@ -214,6 +214,15 @@ Block styles are unlayered, so [they override the global styles](https://develop
 | `usage` | Recommended/not-recommended guidance panels, holding images or videos |
 | `video` | Uploaded MP4 with its own play/pause control, or a lazy-loaded YouTube or Adobe Video Publishing Cloud player with the provider's own poster and controls |
 
+Posterless MP4 sources are assigned when the player enters the viewport.
+Poster-backed MP4 sources are assigned only on Play. Play also initializes a
+posterless source if its intersection callback has not run yet.
+
+MP4 playback failures show a message announced to screen readers without moving
+focus. The Play control remains available for manual retry and reloads a failed
+source before trying again. Provider title lookups run when the video becomes
+visible and share the JSON cache, so repeated videos reuse metadata requests.
+
 Read the implementation before changing an authored contract. Some blocks
 support multiple shapes or infer behavior from row counts, icons, and variant
 classes.

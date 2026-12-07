@@ -47,14 +47,20 @@
     }
 
     const harness = document.getElementById('harness');
+    const sourceLoading = new URLSearchParams(location.search).has('source-loading');
+    if (sourceLoading) { harness.style.marginBlockStart = '10000px'; }
     [
       ['size-small', 'Button opens with a bounce'],
       ['size-medium', 'Panel slides in from the trailing edge'],
       ['size-large', 'Tray expands on open'],
-    ].forEach(([size, title]) => {
-      const player = buildVideoPlayer({ src: 'about:blank', title });
+    ].slice(0, sourceLoading ? 2 : 3).forEach(([size, title]) => {
+      const poster = sourceLoading && size === 'size-medium'
+        ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+        : undefined;
+      const src = sourceLoading ? `/lazy-player-${size}.mp4` : 'about:blank';
+      const player = buildVideoPlayer({ src, title, poster });
       player.classList.add(size);
-      attachLiveSource(player.querySelector('video'));
+      if (!sourceLoading) { attachLiveSource(player.querySelector('video')); }
       harness.append(player);
     });
 

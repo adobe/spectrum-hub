@@ -90,6 +90,23 @@
     pointer-events: none;
   }
 
+  .video-error {
+    position: absolute;
+    inset-block-start: var(--s2-spacing-300);
+    inset-inline: var(--s2-spacing-300);
+    margin: 0;
+    pointer-events: none;
+
+    &:not(.visually-hidden) {
+      padding: var(--s2-spacing-100) var(--s2-spacing-200);
+      border-radius: var(--s2-corner-radius-300);
+      background-color: var(--se-body-background-color);
+      color: var(--se-body-color);
+      font-size: var(--s2-body-size-s);
+      line-height: var(--s2-body-line-height);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .video-control-face {
       transition: background-color var(--video-control-transition-duration) linear;

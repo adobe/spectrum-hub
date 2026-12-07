@@ -1,4 +1,5 @@
 import { expect } from '@esm-bundle/chai';
+import sinon from 'sinon';
 import { setConfig } from '../../scripts/ak.js';
 import buildVideoPlayer, { isVideoFile } from '../../scripts/utils/video-player.js';
 
@@ -11,6 +12,15 @@ const TITLE = 'Button opens with a bounce';
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 let stage;
+let log;
+let sandbox;
+
+beforeEach(() => {
+  sandbox = sinon.createSandbox();
+  log = sandbox.spy();
+  sandbox.stub(IntersectionObserver.prototype, 'observe');
+  setConfig({ log });
+});
 
 /**
  * Builds a player and keeps the element reachable for cleanup. Playback is
@@ -39,6 +49,7 @@ afterEach(() => {
   }
   stage?.remove();
   stage = null;
+  sandbox.restore();
 });
 
 describe('buildVideoPlayer, markup', () => {
@@ -83,10 +94,66 @@ describe('buildVideoPlayer, markup', () => {
     expect(video.hasAttribute('playsinline')).to.equal(true);
   });
 
-  it('preloads metadata when there is no poster, so a first frame shows', () => {
-    const { video } = makePlayer();
+  it('defers posterless metadata loading until the stage becomes visible', () => {
+    const { stage: el, video } = makePlayer();
 
-    expect(video.getAttribute('preload')).to.equal('metadata');
+    expect(video.preload).to.equal('none');
+    expect(video.hasAttribute('src')).to.equal(false);
+
+    el.callback?.(el);
+
+    expect(video.preload).to.equal('metadata');
+    expect(video.getAttribute('src')).to.equal(SRC);
+  });
+
+  it('initializes the source synchronously on Play before intersection', () => {
+    const { video, button } = makePlayer();
+    let sourceOnPlay;
+    video.play = () => {
+      sourceOnPlay = video.getAttribute('src');
+      return Promise.resolve();
+    };
+
+    button.click();
+
+    expect(sourceOnPlay).to.equal(SRC);
+  });
+
+  it('does not reassign the source when intersection follows Play', async () => {
+    const { stage: el, video, button } = makePlayer();
+    const mutations = [];
+    const observer = new MutationObserver((records) => mutations.push(...records));
+    observer.observe(video, { attributes: true, attributeFilter: ['src'] });
+
+    try {
+      button.click();
+      el.callback?.(el);
+      await Promise.resolve();
+
+      expect(video.getAttribute('src')).to.equal(SRC);
+      expect(mutations).to.have.lengthOf(1);
+      expect(button.dataset.state).to.equal('playing');
+    } finally {
+      observer.disconnect();
+    }
+  });
+
+  it('does not replace an externally supplied live source on intersection or Play', () => {
+    const { video } = makePlayer();
+    const canvas = document.createElement('canvas');
+    const stream = canvas.captureStream();
+    video.srcObject = stream;
+
+    try {
+      stage.callback?.(stage);
+      stage.querySelector('button').click();
+
+      expect(video.hasAttribute('src')).to.equal(false);
+      expect(video.srcObject).to.equal(stream);
+    } finally {
+      video.srcObject = null;
+      stream.getTracks().forEach((track) => track.stop());
+    }
   });
 
   it('preloads nothing when a poster stands in for the first frame', () => {
@@ -95,8 +162,12 @@ describe('buildVideoPlayer, markup', () => {
     expect(video.getAttribute('preload')).to.equal('none');
   });
 
-  it('sets the source', () => {
-    const { video } = makePlayer();
+  it('leaves a poster-backed source unset until Play', () => {
+    const { video, button } = makePlayer({ poster: PIXEL });
+
+    expect(video.hasAttribute('src')).to.equal(false);
+
+    button.click();
 
     expect(video.getAttribute('src')).to.equal(SRC);
   });
@@ -255,6 +326,80 @@ describe('buildVideoPlayer, control', () => {
 
     expect(button.dataset.state).to.equal('playing');
     expect(button.getAttribute('aria-label')).to.equal(`Pause ${TITLE}`);
+  });
+});
+
+describe('buildVideoPlayer, playback failures', () => {
+  it('announces rejected playback without losing focus or the retry control', async () => {
+    const { stage: el, video, button } = makePlayer();
+    const error = new DOMException('Playback was blocked', 'NotAllowedError');
+    const rejected = Promise.reject(error);
+    // Keep a missing player rejection handler from interrupting the test runner.
+    rejected.catch(() => {});
+    video.play = () => rejected;
+    button.focus();
+
+    button.click();
+    await rejected.catch(() => {});
+
+    const status = el.querySelector('[role="status"]');
+    expect(status?.textContent).to.equal('Video could not be played. Try again.');
+    expect(status.classList.contains('visually-hidden')).to.equal(false);
+    expect(button.getAttribute('aria-label')).to.equal(`Play ${TITLE}`);
+    expect(document.activeElement).to.equal(button);
+    expect(log.calledOnceWithExactly(error)).to.equal(true);
+  });
+
+  it('reports a media error and its rejected play promise only once', async () => {
+    const { stage: el, video, button } = makePlayer();
+    const error = { code: 4, message: 'Unsupported source' };
+    Object.defineProperty(video, 'error', { configurable: true, value: error });
+    const rejected = Promise.reject(new DOMException(error.message, 'NotSupportedError'));
+    rejected.catch(() => {});
+    video.play = () => {
+      video.dispatchEvent(new Event('play'));
+      video.dispatchEvent(new Event('error'));
+      return rejected;
+    };
+
+    button.click();
+    await rejected.catch(() => {});
+
+    expect(el.querySelector('[role="status"]')?.textContent)
+      .to.equal('Video could not be played. Try again.');
+    expect(button.dataset.state).to.equal('paused');
+    expect(log.calledOnceWithExactly(error)).to.equal(true);
+  });
+
+  it('reloads failed media on manual retry and clears the feedback', () => {
+    const { stage: el, video, button } = makePlayer();
+    const error = { code: 2, message: 'Network failure' };
+    Object.defineProperty(video, 'error', { configurable: true, value: error });
+    video.dispatchEvent(new Event('error'));
+    const load = sinon.spy(video, 'load');
+    button.focus();
+
+    button.click();
+
+    expect(load.calledOnce).to.equal(true);
+    expect(button.dataset.state).to.equal('playing');
+    expect(el.querySelector('[role="status"]').textContent).to.equal('');
+    expect(document.activeElement).to.equal(button);
+    expect(log.calledOnceWithExactly(error)).to.equal(true);
+  });
+
+  it('does not report playback interrupted by a pause as a failure', async () => {
+    const { stage: el, video, button } = makePlayer();
+    const rejected = Promise.reject(new DOMException('Playback interrupted', 'AbortError'));
+    rejected.catch(() => {});
+    video.play = () => rejected;
+
+    button.click();
+    await rejected.catch(() => {});
+
+    expect(el.querySelector('[role="status"]')?.textContent || '').to.equal('');
+    expect(button.dataset.state).to.equal('paused');
+    expect(log.called).to.equal(false);
   });
 });
 
