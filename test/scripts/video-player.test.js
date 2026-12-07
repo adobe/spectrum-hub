@@ -115,8 +115,10 @@ describe('buildVideoPlayer, markup', () => {
 
   it('hides the control icon from assistive technology', () => {
     const { button } = makePlayer();
+    const icon = button.querySelector('img');
 
-    expect(button.querySelector('svg').getAttribute('aria-hidden')).to.equal('true');
+    expect(icon.getAttribute('aria-hidden')).to.equal('true');
+    expect(icon.getAttribute('alt')).to.equal('');
   });
 });
 
@@ -191,6 +193,28 @@ describe('buildVideoPlayer, control', () => {
     button.click();
 
     expect(paused).to.equal(true);
+  });
+
+  it('shows the play glyph from the site icon set while paused', () => {
+    const { button } = makePlayer();
+
+    expect(button.querySelector('img').getAttribute('src'))
+      .to.equal('/img/icons/s2-icon-playfilled-20-n.svg');
+  });
+
+  it('shows the pause glyph while playing', () => {
+    const { video, button } = makePlayer();
+
+    video.dispatchEvent(new Event('play'));
+
+    expect(button.querySelector('img').getAttribute('src'))
+      .to.equal('/img/icons/s2-icon-pausefilled-20-n.svg');
+  });
+
+  it('classes the glyph so the stylesheet can size it', () => {
+    const { button } = makePlayer();
+
+    expect(button.querySelector('img').getAttribute('class')).to.equal('video-control-icon');
   });
 
   it('swaps the icon when the video starts playing', () => {
@@ -287,5 +311,27 @@ describe('buildPlayerFromLink', () => {
 
   it('returns null when there is no link', () => {
     expect(buildPlayerFromLink(null) === null).to.equal(true);
+  });
+});
+
+describe('buildVideoPlayer, glyph loading', () => {
+  it('preloads both glyphs, so the first press does not flash an empty button', () => {
+    makePlayer();
+
+    const preloaded = [...document.head.querySelectorAll('link[rel="preload"][as="image"]')]
+      .map((link) => link.getAttribute('href'));
+
+    expect(preloaded).to.include('/img/icons/s2-icon-playfilled-20-n.svg');
+    expect(preloaded).to.include('/img/icons/s2-icon-pausefilled-20-n.svg');
+  });
+
+  it('preloads them once, however many players a page holds', () => {
+    makePlayer();
+    makePlayer();
+
+    const pauseLinks = document.head
+      .querySelectorAll('link[rel="preload"][href$="s2-icon-pausefilled-20-n.svg"]');
+
+    expect(pauseLinks.length).to.equal(1);
   });
 });

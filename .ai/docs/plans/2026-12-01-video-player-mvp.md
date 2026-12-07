@@ -218,20 +218,26 @@ These are the likeliest items to slip before December 9.
   `styles/styles.css`. The stylesheet skill forbids hand-editing the generated
   token section, so these either arrive in a token drop or are defined locally
   on the player and replaced later.
-- **Icon URLs.** The play and pause glyphs come from DA rather than this
-  repository, so the builder needs their DA paths. `fetchSvgEl` in
-  `scripts/utils/svg.js` can load them. See the open question below about
-  fetching a control glyph at runtime.
 - **Video naming convention.** The accessible name is authored link text, so
   the convention needs to be agreed before pages are written.
 - **DA upload limit.** 36 MB per file, per the review notes.
 
-## Open question: fetching the control icons
+## Resolved: fetching the control icons
 
-The control must be visible the moment the poster frame is, and it swaps glyph
-on every activation. Fetching both from DA costs a request before the control
-can render and risks an empty button on a slow connection, and the pause glyph
-is needed on the first click. Inlining the two 20px paths in
-`video-player.js`, as the play triangle already is, avoids both. If the icons
-must come from DA, the builder should fetch both up front and render the
-button with a reserved size so it never reflows.
+The glyphs are uploaded as `s2-icon-playfilled-20-n.svg` and
+`s2-icon-pausefilled-20-n.svg` and referenced as images from the site-wide
+`/img/icons/` path. Three things decided the mechanism:
+
+- **`<use href="...#icon">` does not work with these files.** Neither the new
+  icons nor the icons already on the origin carry an `id`, so the fragment
+  resolves to nothing and the control renders blank.
+- **`getSvgRef` cannot be imported here.** `scripts/utils/svg.js` reads the
+  config when it is imported, and the fixtures and tests that use the player
+  set the config afterwards, so importing it breaks them at load.
+- **Both glyphs are preloaded** with a `<link rel="preload" as="image">` on
+  first use. Without it the pause glyph is still loading when the control
+  swaps to it, and the button sits empty for a beat on the first press.
+
+The glyphs are filled white in the file, which is the colour the spec asks
+for, so `currentColor` does not reach them and `--video-control-color` drives
+only the focus ring.

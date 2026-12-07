@@ -3,17 +3,16 @@ import { loadStyle } from '../ak.js';
 const PLAYER_STYLES = '/styles/video-player.css';
 const DEFAULT_TITLE = 'video';
 
-/*
- * Placeholders for S2_Icon_PlayFilled_20_N and S2_Icon_PauseFilled_20_N.
- * Swap for the DA-hosted glyphs once their paths are known; only buildIcon
- * needs to change.
- */
-const ICON_PATHS = {
-  paused: 'M7 4.5 15.5 10 7 15.5Z',
-  playing: 'M6.5 5h2.5v10H6.5zM11 5h2.5v10H11z',
+const ICON_SIZE = 20;
+
+/** The glyph each control state shows. */
+const CONTROL_ICONS = {
+  paused: 'playfilled',
+  playing: 'pausefilled',
 };
 
 let stylesRequested = false;
+let iconsWarmed = false;
 
 /** Requests the shared stylesheet once per page. */
 function ensureStyles() {
@@ -23,15 +22,58 @@ function ensureStyles() {
 }
 
 /**
- * Decorative glyph for the control's current state.
+ * URL of a glyph in the site-wide icon set.
  *
- * @param {'paused'|'playing'} state Control state
- * @returns {SVGElement}
+ * @param {string} name Icon name, without the s2-icon prefix or size suffix
+ * @returns {string}
  */
-function buildIcon(state) {
-  const svg = `<svg class="video-control-icon" viewBox="0 0 20 20" width="20" height="20"
-    fill="currentColor" aria-hidden="true" focusable="false"><path d="${ICON_PATHS[state]}"/></svg>`;
-  return document.createRange().createContextualFragment(svg).firstElementChild;
+function iconSrc(name) {
+  return `/img/icons/s2-icon-${name}-${ICON_SIZE}-n.svg`;
+}
+
+/**
+ * Fetches both glyphs once per page. The control swaps image on activation,
+ * and without this the pause glyph is still loading at that moment, so the
+ * button sits empty for a beat the first time a reader presses play.
+ */
+function warmIcons() {
+  if (iconsWarmed) { return; }
+  iconsWarmed = true;
+  Object.values(CONTROL_ICONS).forEach((name) => {
+    const href = iconSrc(name);
+    if (document.head.querySelector(`link[rel="preload"][href="${href}"]`)) { return; }
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = href;
+    document.head.append(link);
+  });
+}
+
+/**
+ * Decorative glyph from the site-wide icon set.
+ *
+ * Referenced as an image rather than through `<use href="...#icon">`: the
+ * icon files on this origin carry no `id`, so a fragment reference resolves
+ * to nothing. An image also keeps this module free of the config that
+ * `getSvgRef` reads when it is imported, which fixtures set afterwards.
+ *
+ * The glyphs are filled white in the file, which is the colour the spec
+ * calls for, so `currentColor` does not reach them.
+ *
+ * @param {string} name Icon name, without the s2-icon prefix or size suffix
+ * @param {string} [className] Class for the element
+ * @returns {HTMLImageElement}
+ */
+export function buildIcon(name, className) {
+  const img = document.createElement('img');
+  img.src = iconSrc(name);
+  img.alt = '';
+  img.width = ICON_SIZE;
+  img.height = ICON_SIZE;
+  img.setAttribute('aria-hidden', 'true');
+  if (className) { img.className = className; }
+  return img;
 }
 
 /**
@@ -44,7 +86,7 @@ function buildIcon(state) {
 function setState(button, state, title) {
   button.dataset.state = state;
   button.setAttribute('aria-label', `${state === 'playing' ? 'Pause' : 'Play'} ${title}`);
-  button.replaceChildren(buildIcon(state));
+  button.replaceChildren(buildIcon(CONTROL_ICONS[state], 'video-control-icon'));
 }
 
 /**
@@ -61,6 +103,7 @@ function setState(button, state, title) {
  */
 export default function buildVideoPlayer({ src, poster, title } = {}) {
   ensureStyles();
+  warmIcons();
   const name = String(title ?? '').trim() || DEFAULT_TITLE;
 
   const stage = document.createElement('div');

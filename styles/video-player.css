@@ -85,11 +85,6 @@
     pointer-events: none;
   }
 
-  /* The play triangle's visual mass sits left of its bounding box. */
-  .video-control[data-state="paused"] .video-control-icon {
-    margin-inline-start: 2px;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .video-control {
       transition: background-color var(--video-control-transition-duration) linear;

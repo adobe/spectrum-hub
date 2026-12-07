@@ -1,6 +1,7 @@
 import { getConfig } from '../../scripts/ak.js';
 import { getCellMedia, getCellText, toSafeHttpUrl } from '../../scripts/utils/cells.js';
 import {
+  buildIcon,
   buildPlayerFromLink,
   getVideoTitle,
   isVideoFile,
@@ -26,12 +27,6 @@ const ASPECT_CLASSES = new Set(['aspect-16-9', 'aspect-4-3', 'aspect-1-1', 'aspe
 const DEFAULT_ASPECT_CLASS = 'aspect-16-9';
 /** An authored ratio token, with or without the prefix: `16-9`, `aspect-4-3`. */
 const ASPECT_TOKEN_RE = /^(?:aspect-)?\d+-\d+$/;
-
-const PLAY_ICON_SVG = `
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12" focusable="false">
-    <path fill="currentColor" d="M9.95 5.079c.467.269.467.943 0 1.212L3.05 10.275C2.583 10.544 2 10.207 2 9.668V1.701c0-.539.583-.876 1.05-.606z"/>
-  </svg>
-`.trim();
 
 /**
  * Extracts an 11-character YouTube video id from a URL.
@@ -411,7 +406,7 @@ function buildVideo(data, block) {
   const icon = document.createElement('span');
   icon.className = 'video-play-icon';
   icon.setAttribute('aria-hidden', 'true');
-  icon.innerHTML = PLAY_ICON_SVG;
+  icon.append(buildIcon('playfilled'));
 
   button.append(media, icon);
   button.addEventListener('click', () => loadEmbed(block, { source, playLabel }));

@@ -135,12 +135,9 @@
     color: light-dark(var(--s2-gray-25), var(--s2-gray-1000));
     pointer-events: none;
 
-    svg {
+    img {
       inline-size: 0.75rem;
       block-size: 0.75rem;
-
-      /* The play triangle's visual mass sits left of its bounding box. */
-      margin-inline-start: 2px;
     }
   }
 
@@ -151,7 +148,7 @@
       border-radius: var(--s2-corner-radius-800);
       backdrop-filter: blur(8px);
 
-      svg {
+      img {
         inline-size: 1.875rem;
         block-size: 1.875rem;
       }
