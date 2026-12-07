@@ -67,6 +67,7 @@
     background-color: var(--video-control-background);
     backdrop-filter: blur(16px);
     color: var(--video-control-color);
+    scroll-margin: var(--video-control-inset);
   }
 
   :is(.video-control, .video-poster):hover .video-control-face {

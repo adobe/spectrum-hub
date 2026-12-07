@@ -73,6 +73,46 @@ test('tab moves focus onto the control and then off it', async ({ page }, testIn
   await expect(page.locator('.size-medium .video-control')).toBeFocused();
 });
 
+test('keyboard focus reveals the focus ring on a tall native player', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Keyboard scrolling is checked at a desktop viewport');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoPlayer(page);
+
+  const stage = page.locator('.size-large');
+  await stage.evaluate((el) => { el.style.aspectRatio = '9 / 16'; });
+  expect((await stage.boundingBox()).height).toBeGreaterThan(720);
+
+  await page.locator('#before').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+
+  await expect(stage.locator('.video-control')).toBeFocused();
+  const face = stage.locator('.video-control-face');
+  await expect(face).toBeInViewport({ ratio: 1 });
+  await expect(face).toHaveCSS('outline-style', 'solid');
+});
+
+test('clicking a tall native player does not scroll to its control', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Pointer scrolling is checked at a desktop viewport');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoPlayer(page);
+
+  const stage = page.locator('.size-large');
+  await stage.evaluate((el) => {
+    el.style.aspectRatio = '9 / 16';
+    el.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  const { x, y } = await stage.boundingBox();
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+
+  await page.mouse.click(x + 40, y + 80);
+
+  await expect(stage.locator('.video-control')).toHaveAttribute('data-state', 'playing');
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+});
+
 test('enter plays the video and keeps focus on the control', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Keyboard behaviour is engine-agnostic; only the chromium project needs to run it');
 

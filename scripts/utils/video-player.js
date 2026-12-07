@@ -83,6 +83,26 @@ export function buildIcon(name, className) {
 }
 
 /**
+ * Reveals the visible control when its full-stage button gets keyboard focus.
+ *
+ * @param {HTMLButtonElement} button The native or provider play control
+ */
+export function revealControlOnFocus(button) {
+  button.addEventListener('focus', () => {
+    if (!button.matches(':focus-visible')) { return; }
+    // Let the browser finish scrolling the full-stage focus target first.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== button) { return; }
+      button.querySelector('.video-control-face').scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: 'instant',
+      });
+    });
+  });
+}
+
+/**
  * Puts the control in a state: its glyph, and the action its name promises.
  *
  * @param {HTMLButtonElement} button The play/pause control
@@ -137,6 +157,7 @@ export default function buildVideoPlayer({ src, poster, title } = {}) {
   button.type = 'button';
   button.className = 'video-control';
   setState(button, 'paused', name);
+  revealControlOnFocus(button);
 
   // The media events are the source of truth, so the name stays accurate even
   // when something other than this control starts or stops playback.

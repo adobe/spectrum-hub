@@ -2,6 +2,7 @@ import { getConfig } from '../../scripts/ak.js';
 import buildVideoPlayer, {
   buildIcon,
   loadPlayerStyles,
+  revealControlOnFocus,
   getVideoTitle,
   isVideoFile,
 } from '../../scripts/utils/video-player.js';
@@ -433,6 +434,7 @@ function buildVideo(data, block) {
   icon.append(buildIcon('playfilled', 'video-control-icon'));
 
   button.append(media, icon);
+  revealControlOnFocus(button);
   button.addEventListener('click', () => loadEmbed(block, { source, playLabel }));
 
   const stage = document.createElement('div');

@@ -74,10 +74,11 @@ test(`${block.name} block swaps the poster for a titled player on activation`, a
 
   await gotoBlock(page, block);
 
-  await page.locator('.embedded .video-poster').click();
+  await page.locator('.embedded .video-poster').press('Enter');
 
   const player = page.locator('.embedded .video-player iframe');
   await expect(player).toHaveAttribute('title', 'Author Kit in five minutes');
+  await expect(player).toBeFocused();
   await expect(page.locator('.embedded [role="status"]')).toHaveText('Video player loaded');
 });
 
@@ -194,6 +195,31 @@ test(`${block.name} block draws the same control for an embedded video, centred 
   // test/a11y/video-dimensions.spec.js owns that contract.
   expect(selfHosted.insetRight).toBe(selfHosted.insetBottom);
   expect([16, 24, 32]).toContain(selfHosted.insetRight);
+});
+
+test(`${block.name} block reveals keyboard focus on a tall provider facade`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Keyboard scrolling is checked at a desktop viewport');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoBlock(page, block);
+
+  const video = page.locator('.embedded .video');
+  await video.evaluate((el) => {
+    el.classList.replace('aspect-4-3', 'aspect-9-16');
+    const before = document.createElement('a');
+    before.href = '#not-a-video';
+    before.textContent = 'Before the provider facade';
+    el.before(before);
+    before.focus();
+    before.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  expect((await video.locator('.video-stage').boundingBox()).height).toBeGreaterThan(720);
+
+  await page.keyboard.press('Tab');
+
+  await expect(video.locator('.video-poster')).toBeFocused();
+  const face = video.locator('.video-control-face');
+  await expect(face).toBeInViewport({ ratio: 1 });
+  await expect(face).toHaveCSS('outline-style', 'solid');
 });
 
 test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
