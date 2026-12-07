@@ -191,6 +191,26 @@
     import init from '/blocks/video/video.js';
 
     await Promise.all([...document.querySelectorAll('div.video')].map(init));
+
+    /*
+     * One block gets a real, playable source. The rest point at a file that
+     * is not there, which is fine for measuring layout but not for playback:
+     * play() fires its event and the media then errors straight back to
+     * paused, so an assertion about playing would be reading an optimistic
+     * state. A canvas stream is genuine media and needs no asset.
+     */
+    const video = document.querySelector('#large-16-9 video');
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#3b3b3b';
+    const paint = () => ctx.fillRect(0, 0, canvas.width, canvas.height);
+    paint();
+    setInterval(paint, 100);
+    video.removeAttribute('src');
+    video.srcObject = canvas.captureStream(10);
+
     document.body.dataset.ready = 'true';
   </script>
 </body>

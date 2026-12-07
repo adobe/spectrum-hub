@@ -78,3 +78,29 @@ test('the control inset follows the video width, not the size class', async ({ p
     320: 16, 449: 16, 450: 24, 899: 24, 900: 32, 1400: 32, small: 16,
   });
 });
+
+test('the control is operable with a mouse, and the video starts paused', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Behaviour is engine-agnostic; only the chromium project needs to run it');
+
+  await page.goto('/test/a11y/fixtures/video-sizes.html');
+  await page.waitForSelector('body[data-ready="true"]');
+
+  const control = page.locator('#large-16-9 .video-control');
+  const video = page.locator('#large-16-9 video');
+
+  // Nothing plays until a reader asks for it.
+  await expect(video).toHaveJSProperty('paused', true);
+  await expect(control).toHaveAttribute('data-state', 'paused');
+
+  // A real pointer press, not a dispatched event: the facade's decorative
+  // control is click-through, and that must not reach this one.
+  await control.click();
+
+  await expect(control).toHaveAttribute('data-state', 'playing');
+  await expect(video).toHaveJSProperty('paused', false);
+
+  await control.click();
+
+  await expect(control).toHaveAttribute('data-state', 'paused');
+  await expect(video).toHaveJSProperty('paused', true);
+});

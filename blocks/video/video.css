@@ -173,7 +173,11 @@
    * presses the whole poster, not the small circle inside it, so the states
    * have to follow the button rather than the element they decorate.
    */
-  .video-control {
+
+  /* Only the facade's decorative copy, so a press anywhere on the poster
+     reaches the button wrapping it. The self-hosted player's control is a
+     real button and must stay clickable. */
+  .video-poster .video-control {
     pointer-events: none;
   }
 
