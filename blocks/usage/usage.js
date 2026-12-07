@@ -74,6 +74,10 @@ function buildStackedPanels(rows, content) {
     const cells = [...mediaRow.children];
     const hasLeadingContent = i === 0 && cells.length > 1;
     if (hasLeadingContent) { content.append(...cells[0].childNodes); }
+    // TODO: these assume column 0. A row padded to the table's column count
+    // leaves it empty, so the panel silently loses its media, its caption, and
+    // its indicator type, which then defaults to "do". Read the column that
+    // holds content instead.
     const mediaCell = hasLeadingContent ? cells[1] : cells[0];
 
     panels.push(buildPanel(mediaCell, rows[i + 1]?.children[0], rows[i + 2]?.children[0]));
