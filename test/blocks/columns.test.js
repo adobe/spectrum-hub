@@ -465,12 +465,12 @@ describe('columns holding a video player', () => {
     expect(el.querySelectorAll('.col').length).to.equal(1);
   });
 
-  it('does not centre the block because of the play glyph', () => {
+  it('centres a single-column block holding a player, as it would an image', () => {
     const el = makeEl(`<div><div>${PLAYER}<p>A caption</p></div></div>`);
 
     init(el);
 
-    expect(el.classList.contains('centered')).to.equal(false);
+    expect(el.classList.contains('centered')).to.equal(true);
   });
 
   it('does not wrap the play glyph in a column figure', () => {

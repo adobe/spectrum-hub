@@ -88,9 +88,7 @@ function decorateRows(el, rows) {
     row.style = `--child-count: ${cols.length}`;
     decorateCols(cols);
   }
-  // Only real artwork centres a block. A player fills the width it is given,
-  // and `align-items: center` would leave it nothing to fill.
-  if (rows.length && rows.every((row) => row.children.length === 1) && columnMedia(el)) {
+  if (rows.length && rows.every((row) => row.children.length === 1) && holdsMedia(el)) {
     el.classList.add('centered');
   }
 }

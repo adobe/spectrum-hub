@@ -21,6 +21,15 @@
    * every pair.
    */
 
+  /*
+   * Everything inside the player is sized in percentages, so a parent that
+   * sizes to content — a centred column, an inline-block, a flex item that
+   * is not stretched — would leave those percentages nothing to resolve
+   * against and collapse the whole thing to zero. Claim the width instead
+   * of inheriting it; the size cap below still applies.
+   */
+  inline-size: 100%;
+
   /* Follows the `columns` width scale; small is already 316px there. */
   &.small {
     max-inline-size: 316px;
