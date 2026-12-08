@@ -88,7 +88,7 @@ Do not retrieve secret values simply to complete a handover checklist.
 | AEM origin-auth token, where configured | Secrets Manager `spectrum-hub/<target>/origin-auth`, referenced by `ORIGIN_AUTHENTICATION_ID`; also an `Authorization` custom origin header on the CloudFront direct-media path | Origin-auth administration and a coordinated update of both Lambda and direct-media consumers |
 | Algolia indexing credentials | GitHub Actions secrets `ALGOLIA_APP_ID` and `ALGOLIA_WRITE_API_KEY`; local indexer credentials may be in an untracked `.env` | Algolia application/key administration and GitHub secret-management permission; the write key must stay out of browser code |
 | Algolia index selection | GitHub repository variable `ALGOLIA_INDEX_NAME`; local indexer configuration | Confirmed production and scratch-index names; an index-name mistake can replace the wrong index |
-| Figma API token | GitHub Actions secret `FIGMA_TOKEN`, used by `validate-figma-discovery.yml` | Authorized Figma access and a supported replacement/renewal path, especially if the existing token belongs to a departing account |
+| Figma API token | GitHub Actions secret `FIGMA_TOKEN`, used by `extract-figma-components.yml` | Authorized Figma access and a supported replacement/renewal path, especially if the existing token belongs to a departing account |
 | AEM publish-driven CloudFront invalidation credential | The edge guide documents `accessKeyId` and `secretAccessKey` in AEM's `cdn.prod` configuration for IAM user `invalidator` | Confirmed IAM and AEM configuration ownership, approved recovery/rotation process, and identification of all shared consumers |
 | AWS operator access | Individual KLAM/federated login and the operator's AWS profile | The successor's own approved account/role access; do not transfer temporary AWS credentials, login caches, or personal credentials files |
 | GitHub Actions `GITHUB_TOKEN` | Issued automatically for workflow jobs; extraction workflows use it through `GH_TOKEN` | Repository/workflow administration and appropriate job permissions, not a copied token |
@@ -197,7 +197,7 @@ As of the review date, these recurring jobs are configured in
 | `index-algolia.yml` | Every 12 hours |
 | `extract-rsp-properties.yml` | Daily at 07:00 |
 | `extract-swc-properties.yml` | Daily at 06:00 |
-| `validate-figma-discovery.yml` | Daily at 08:15 |
+| `extract-figma-components.yml` | Daily at 08:15 |
 | `link-check.yml` | Daily at 06:00 |
 | `e2e-deployed.yml` | Daily at 07:00, also on pushes to `main` |
 
@@ -205,7 +205,7 @@ These are configured schedules, not evidence that the latest runs succeeded.
 Check the workflow source and recent run results before relying on generated
 data or automation. Algolia indexing uses repository secrets
 `ALGOLIA_APP_ID` and `ALGOLIA_WRITE_API_KEY`, plus variable
-`ALGOLIA_INDEX_NAME`; Figma validation uses `FIGMA_TOKEN`.
+`ALGOLIA_INDEX_NAME`; Figma extraction uses `FIGMA_TOKEN`.
 Verify configuration and ownership without retrieving or displaying values.
 
 ## Critical operational safeguards

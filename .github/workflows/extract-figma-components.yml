@@ -1,0 +1,128 @@
+name: Update Figma Component Roster
+
+on:
+  schedule:
+    - cron: '15 8 * * *' # Daily at 08:15 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: extract-figma-components
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/figma-components
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+jobs:
+  update-components:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Require the default branch
+        if: github.ref_name != github.event.repository.default_branch
+        run: |
+          echo "::error::Figma extraction must run from the default branch."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Discover published Figma component sets
+        env:
+          FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
+        run: node deps/figma/discover-components.js
+
+      - name: Rebuild the combined status index
+        run: node deps/build-status-index.js
+
+      - name: Stage extraction output
+        id: stage
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add deps/figma/components.json deps/status-index.json deps/status/ deps/impl-component-names.js
+          if git diff --staged --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream is unchanged since the last run. No branch, no PR."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --staged --stat
+          fi
+
+      - name: Close stale PR and remove bot branch when output is unchanged
+        if: steps.stage.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh pr list \
+            --head "$BRANCH" \
+            --base "$DEFAULT_BRANCH" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr close "$existing" --comment "Closing because the latest extraction matches \`$DEFAULT_BRANCH\`."
+          fi
+
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git push origin --delete "$BRANCH"
+          else
+            branch_status=$?
+            if [ "$branch_status" -ne 2 ]; then
+              echo "git ls-remote failed for $BRANCH with status $branch_status" >&2
+              exit "$branch_status"
+            fi
+          fi
+
+      - name: Describe what changed
+        if: steps.stage.outputs.changed == 'true'
+        run: |
+          {
+            echo "Automated run of \`.github/workflows/extract-figma-components.yml\`."
+            echo
+            echo "Discovered published component sets from the registered Figma libraries,"
+            echo "then rebuilt the combined status index, component slices, and implementation-name map."
+            echo
+            echo "No lint or test validation was run by this extraction workflow."
+            echo
+            git diff --staged --stat
+            echo
+            cat .github/PULL_REQUEST_TEMPLATE.md
+          } > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Commit to a branch and open a PR
+        if: steps.stage.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git switch -c "$BRANCH"
+          git commit -m "chore: update Figma component roster and status index"
+          # Recreate this bot-owned branch from the default branch on every run.
+          # Manual fixes belong on a separate branch because this push replaces them.
+          git push --force origin "$BRANCH"
+
+          existing=$(gh pr list \
+            --head "$BRANCH" \
+            --base "$DEFAULT_BRANCH" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/pr-body.md"
+            echo "Updated existing PR #$existing"
+          else
+            gh pr create \
+              --base "$DEFAULT_BRANCH" \
+              --head "$BRANCH" \
+              --title "chore: update Figma component roster and status index" \
+              --body-file "$RUNNER_TEMP/pr-body.md"
+          fi

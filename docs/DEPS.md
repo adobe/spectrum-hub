@@ -247,11 +247,15 @@ commit changes to bot-owned branches, and create or update pull requests. The
 status build runs after source extraction so each pull request keeps the source
 data and combined outputs synchronized.
 
-Figma validation runs daily at 08:15 UTC and supports manual dispatch through
-`.github/workflows/validate-figma-discovery.yml`. It requires `FIGMA_TOKEN`,
-runs default-branch code, and reports generated changes without committing,
-pushing, or opening a pull request. Use local authenticated discovery to validate
-an unmerged feature branch.
+Figma extraction runs daily at 08:15 UTC and supports manual dispatch through
+`.github/workflows/extract-figma-components.yml`. It requires `FIGMA_TOKEN`,
+runs default-branch code, and rebuilds the combined status outputs. Generated
+changes create or update one pull request from `chore/figma-components`.
+Unchanged output closes a stale extraction pull request and removes its bot
+branch. The workflow retains discovery and build safety checks but does not
+run lint or tests. Use local authenticated discovery to validate an unmerged
+feature branch. See [Figma extraction](../deps/figma/README.md#authenticated-github-actions-extraction)
+for permissions and review requirements.
 
 When an automation diff is unexpectedly large:
 
