@@ -9,7 +9,6 @@ import {
   getConfig,
   localizeUrl,
   decorateLink,
-  loadStyle,
   loadArea,
   decorateAudience,
   normalizeHeadingId,
@@ -356,32 +355,6 @@ describe('ak.js', () => {
       const result = decorateLink(badConfig, a);
       expect(result).to.be.null;
       expect(log.calledOnce).to.be.true;
-    });
-  });
-
-  describe('loadStyle', () => {
-    ['load', 'error'].forEach((event) => {
-      it(`keeps concurrent callers pending until the stylesheet emits ${event}`, async () => {
-        let link;
-        const append = sandbox.stub(document.head, 'append').callsFake((element) => {
-          link = element;
-        });
-        const first = loadStyle(`/test/concurrent-${event}.css`);
-        let settled = false;
-        const second = loadStyle(`/test/concurrent-${event}.css`).then(() => { settled = true; });
-        await Promise.resolve();
-        await Promise.resolve();
-
-        try {
-          expect(settled).to.be.false;
-          expect(append.calledOnce).to.be.true;
-        } finally {
-          link.dispatchEvent(new Event(event));
-        }
-
-        await Promise.all([first, second]);
-        expect(settled).to.be.true;
-      });
     });
   });
 

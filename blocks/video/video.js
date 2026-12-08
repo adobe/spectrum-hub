@@ -2,7 +2,6 @@ import { getConfig } from '../../scripts/ak.js';
 import { getData } from '../../scripts/utils/data-store.js';
 import observe from '../../scripts/utils/observer.js';
 import buildVideoPlayer, {
-  loadPlayerStyles,
   getVideoTitle,
   isVideoFile,
 } from '../../scripts/utils/video-player.js';
@@ -412,10 +411,6 @@ export default async function init(el) {
     discard(el, data.href);
     return;
   }
-
-  // Before building: the control's background transitions, so rules that
-  // arrive afterwards fade it in instead of showing it with the poster.
-  await loadPlayerStyles();
 
   const block = isLink ? replaceLink(el) : el;
   applySize(block);

@@ -15,7 +15,7 @@ async function gotoPlayer(page) {
   await page.waitForSelector('.video-control');
 }
 
-test('automatic video CSS loading finishes before the block replaces authored content', async ({ page }) => {
+test('normal section loading keeps auto-blocked videos hidden until their CSS is ready', async ({ page }) => {
   let releaseStyles;
   const stylesGate = new Promise((resolve) => { releaseStyles = resolve; });
   await page.route('**/blocks/video/video.css', async (route) => {
@@ -24,34 +24,79 @@ test('automatic video CSS loading finishes before the block replaces authored co
   });
   await page.route('**/video-css-readiness', (route) => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html lang="en"><head><title>Video CSS readiness</title></head>
-      <body><div class="video"><div><div>
-        <a href="/clip.mp4">Example clip</a>
-      </div></div></div><script type="module">
-        import { loadStyle, setConfig } from '/scripts/ak.js';
-        setConfig();
-        const styles = loadStyle('/blocks/video/video.css');
-        const { default: init } = await import('/blocks/video/video.js');
-        const decoration = init(document.querySelector('.video'));
-        window.decorationStarted = true;
-        await decoration;
-        window.decorationFinished = true;
-        await styles;
+    body: `<!doctype html><html lang="en" class="spectrum-edge">
+      <head><title>Video CSS readiness</title>
+        <link rel="stylesheet" href="/styles/styles.css">
+      </head><body><main id="area"><div><div class="columns medium">
+        <div>
+          <div><p><a href="/clip.mp4">Example clip</a></p></div>
+          <div><h3>Native video</h3><p>Example description.</p></div>
+        </div>
+        <div>
+          <div><p><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Provider clip</a></p></div>
+          <div><h3>Provider video</h3><p>Example description.</p></div>
+        </div>
+      </div></div></main><script type="module">
+        import { loadArea, setConfig } from '/scripts/ak.js';
+        setConfig({
+          components: ['fragment', 'profile'],
+          hostnames: [],
+          locales: { '': { lang: 'en' } },
+          linkBlocks: [{ video: '.mp4' }, { video: 'https://www.youtube' }],
+        });
+        window.areaStarted = true;
+        await loadArea({ area: document.getElementById('area') });
+        window.areaReady = true;
       </script></body></html>`,
   }));
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<html lang="en"><body></body></html>',
+  }));
+  await page.route('**/clip.mp4', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto('/video-css-readiness', { waitUntil: 'commit' });
-  await page.waitForFunction(() => window.decorationStarted);
+  await page.waitForFunction(() => window.areaStarted);
 
   try {
-    expect(await page.evaluate(() => Boolean(window.decorationFinished))).toBe(false);
-    await expect(page.locator('.video > div > div > a')).toHaveText('Example clip');
+    await expect(page.locator('.video-stage')).toHaveCount(2);
+    await expect(page.locator('.section')).toBeHidden();
+    await expect(page.locator('.columns .col')).toHaveCount(0);
+    expect(await page.evaluate(() => Boolean(window.areaReady))).toBe(false);
   } finally {
     releaseStyles();
   }
 
+  await page.waitForFunction(() => window.areaReady);
+  await expect(page.locator('.section')).toBeVisible();
+  await expect(page.locator('.columns .col .video-stage')).toHaveCount(2);
   await expect(page.locator('.video-control')).toBeVisible();
   await expect(page.locator('.video-control-face')).toHaveCSS('width', '50px');
   await expect(page.locator('link[href$="/blocks/video/video.css"]')).toHaveCount(1);
+});
+
+test('the native player builder leaves stylesheet loading to its host', async ({ page }) => {
+  const styles = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'stylesheet') { styles.push(request.url()); }
+  });
+  await page.route('**/native-without-css', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html lang="en"><head><title>Native player without CSS</title></head>
+      <body><script type="module">
+        import { setConfig } from '/scripts/ak.js';
+        import buildVideoPlayer from '/scripts/utils/video-player.js';
+        setConfig();
+        document.body.append(buildVideoPlayer({ src: '/clip.mp4', title: 'Example clip' }));
+        window.playerReady = true;
+      </script></body></html>`,
+  }));
+  await page.route('**/clip.mp4', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/native-without-css');
+  await page.waitForFunction(() => window.playerReady);
+
+  await expect(page.locator('.video-control')).toHaveCount(1);
+  await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
+  expect(styles).toEqual([]);
 });
 
 test('a standalone player stays styled without the legacy global player stylesheet', async ({ page }) => {

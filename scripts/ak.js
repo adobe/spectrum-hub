@@ -127,26 +127,21 @@ export const decorateAudience = async (area) => {
   remove(anonymous ? privateEls : publicEls);
 };
 
-const stylePromises = new Map();
-
 export async function loadStyle(path) {
   const href = path.startsWith('/') ? `${getConfig().codeBase}${path}` : path;
 
-  if (!stylePromises.has(href)) {
-    stylePromises.set(href, new Promise((resolve) => {
-      if (!document.querySelector(`head > link[href="${href}"]`)) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        link.onload = resolve;
-        link.onerror = resolve;
-        document.head.append(link);
-      } else {
-        resolve();
-      }
-    }));
-  }
-  return stylePromises.get(href);
+  return new Promise((resolve) => {
+    if (!document.querySelector(`head > link[href="${href}"]`)) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = resolve;
+      document.head.append(link);
+    } else {
+      resolve();
+    }
+  });
 }
 
 export async function loadExperience(el, type, name, style) {

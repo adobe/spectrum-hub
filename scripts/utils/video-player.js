@@ -1,7 +1,6 @@
-import { getConfig, loadStyle } from '../ak.js';
+import { getConfig } from '../ak.js';
 import observe from './observer.js';
 
-const PLAYER_STYLES = '/blocks/video/video.css';
 const DEFAULT_TITLE = 'video';
 
 const ICON_SIZE = 20;
@@ -13,17 +12,6 @@ const CONTROL_ICONS = {
 };
 
 let iconsWarmed = false;
-
-/**
- * Requests the player stylesheet once per page, and resolves when it has
- * applied. Callers that can wait avoid fading the control in as its
- * background rules arrive.
- *
- * @returns {Promise<void>}
- */
-export function loadPlayerStyles() {
-  return loadStyle(PLAYER_STYLES);
-}
 
 /**
  * URL of a glyph in the site-wide icon set.
@@ -135,7 +123,6 @@ function setState(button, state, title) {
  * @returns {HTMLDivElement} The stage element
  */
 export default function buildVideoPlayer({ src, poster, title } = {}) {
-  loadPlayerStyles();
   warmIcons();
   const name = String(title ?? '').trim() || DEFAULT_TITLE;
 
