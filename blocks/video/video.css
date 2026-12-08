@@ -68,6 +68,9 @@
     backdrop-filter: blur(16px);
     color: var(--video-control-color);
     scroll-margin: var(--video-control-inset);
+
+    /* Keep the fixed-white glyph paired with its dark background. */
+    forced-color-adjust: none;
   }
 
   .video-control:hover .video-control-face {

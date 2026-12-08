@@ -134,6 +134,33 @@ test('player has no WCAG 2.2 AA violations in dark mode', async ({ page }, testI
   expect(results.violations, formatViolations(results.violations)).toHaveLength(0);
 });
 
+for (const colorScheme of ['light', 'dark']) {
+  test(`player preserves its control contrast in ${colorScheme} forced-colors mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await gotoPlayer(page);
+
+    const stage = page.locator('.size-small');
+    const face = stage.locator('.video-control-face');
+    const palette = await face.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { background: style.backgroundColor, foreground: style.color };
+    });
+
+    await page.emulateMedia({ colorScheme, forcedColors: 'active', reducedMotion: 'reduce' });
+
+    await expect(face).toHaveCSS('background-color', palette.background);
+    await expect(face).toHaveCSS('color', palette.foreground);
+    await expect(stage.locator('.video-control')).toHaveCSS('forced-color-adjust', 'auto');
+
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+
+    await expect(stage.locator('.video-control')).toBeFocused();
+    await expect(face).toHaveCSS('outline-style', 'solid');
+    await expect(face).toHaveCSS('outline-color', palette.foreground);
+  });
+}
+
 test('player exposes one named control and an empty status region', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'ARIA tree is browser/viewport-agnostic; only the chromium project needs to run it');
 
