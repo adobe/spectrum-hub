@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
 const EXTRACTION_WORKFLOWS = [
+  'extract-figma-components.yml',
   'extract-rsp-properties.yml',
   'extract-swc-properties.yml',
 ];
@@ -388,8 +389,8 @@ describe('extraction workflow PR lifecycle', () => {
     it(`${file}: caps the extraction job at 30 minutes`, () => {
       assert.match(
         source,
-        /(?:^|\n) {2}update-properties:\n(?:(?!^ {2}[A-Za-z0-9_-]+:\s*$)[\s\S])*? {4}timeout-minutes:\s+30\b/m,
-        `${file} does not cap the update-properties extraction job at 30 minutes`,
+        /(?:^|\n) {2}update-(?:properties|components):\n(?:(?!^ {2}[A-Za-z0-9_-]+:\s*$)[\s\S])*? {4}timeout-minutes:\s+30\b/m,
+        `${file} does not cap the extraction job at 30 minutes`,
       );
     });
 

@@ -82,13 +82,14 @@ The [`Update Figma Component Roster`](../../.github/workflows/extract-figma-comp
 workflow runs daily at 08:15 UTC and supports manual dispatch. It:
 
 1. Rejects dispatches from a branch other than the repository's default branch.
-2. Checks out default-branch code.
+2. Checks out default-branch code and installs dependencies.
 3. Passes the repository secret `FIGMA_TOKEN` only to the discovery step.
 4. Rebuilds the combined status index, component slices, and implementation-name map.
 5. Stages only `components.json` and those generated outputs.
-6. Creates or updates one pull request from `chore/figma-components` when output
+6. Runs `npm run lint:js` and `npm run test:extractions` when output changes.
+7. Creates or updates one pull request from `chore/figma-components` when output
    differs from the default branch.
-7. Closes a stale extraction pull request and deletes the bot branch when output
+8. Closes a stale extraction pull request and deletes the bot branch when output
    matches the default branch.
 
 Runs are serialized and limited to 30 minutes. Each changed run recreates and
@@ -96,9 +97,11 @@ force-pushes the bot branch from the default branch. Make manual fixes on a
 separate branch so a later run does not overwrite them.
 
 Discovery and index-build safety checks still stop the run on invalid data.
-The workflow does not run lint or tests. Pull requests opened with `GITHUB_TOKEN`
-do not trigger `pull_request` workflows, so review generated changes and run
-the relevant checks before merging.
+Pull requests opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows,
+so this workflow validates changed output before publication. It includes lint
+and test outcomes in the pull request body and job summary. Failed output is
+still proposed for review, then a final guard fails the workflow. Resolve any
+reported failures before merging.
 
 An authorized maintainer can add the secret under **Settings > Secrets and
 variables > Actions**. The credential still needs the Figma scope and file access

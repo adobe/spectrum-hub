@@ -28,13 +28,17 @@ jobs:
           echo "::error::Figma extraction must run from the default branch."
           exit 1
 
-      - uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
 
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Discover published Figma component sets
         env:
@@ -83,21 +87,48 @@ jobs:
             fi
           fi
 
+      - name: Lint extracted output
+        id: lint
+        if: steps.stage.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run lint:js 2>&1 | tee "$RUNNER_TEMP/lint.log"
+
+      - name: Test extracted output
+        id: extraction_tests
+        if: steps.stage.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run test:extractions 2>&1 | tee "$RUNNER_TEMP/extraction-tests.log"
+
       - name: Describe what changed
         if: steps.stage.outputs.changed == 'true'
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          TEST_OUTCOME: ${{ steps.extraction_tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          node .github/scripts/extraction-validation-report.js \
+            "$RUNNER_TEMP/lint.log" \
+            "$RUNNER_TEMP/extraction-tests.log" \
+            > "$RUNNER_TEMP/validation.md"
+
           {
             echo "Automated run of \`.github/workflows/extract-figma-components.yml\`."
             echo
             echo "Discovered published component sets from the registered Figma libraries,"
             echo "then rebuilt the combined status index, component slices, and implementation-name map."
             echo
-            echo "No lint or test validation was run by this extraction workflow."
+            cat "$RUNNER_TEMP/validation.md"
             echo
             git diff --staged --stat
             echo
             cat .github/PULL_REQUEST_TEMPLATE.md
           } > "$RUNNER_TEMP/pr-body.md"
+
+          cat "$RUNNER_TEMP/validation.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit to a branch and open a PR
         if: steps.stage.outputs.changed == 'true'
@@ -125,4 +156,15 @@ jobs:
               --head "$BRANCH" \
               --title "chore: update Figma component roster and status index" \
               --body-file "$RUNNER_TEMP/pr-body.md"
+          fi
+
+      - name: Fail when extraction validation failed
+        if: always() && steps.stage.outputs.changed == 'true'
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          TEST_OUTCOME: ${{ steps.extraction_tests.outcome }}
+        run: |
+          if [ "$LINT_OUTCOME" != "success" ] || [ "$TEST_OUTCOME" != "success" ]; then
+            echo "Extraction output was published, but validation failed." >&2
+            exit 1
           fi

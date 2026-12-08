@@ -28,6 +28,7 @@ describe('authenticated Figma extraction workflow', () => {
 
   it('checks out trusted default-branch code and serializes bot-branch updates', () => {
     const source = workflow();
+    assert.match(step(source, 'Check out code'), /uses: actions\/checkout@v4/);
     assert.match(source, /github\.ref_name != github\.event\.repository\.default_branch/);
     assert.match(source, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
     assert.doesNotMatch(source, /persist-credentials: false/);
@@ -45,7 +46,17 @@ describe('authenticated Figma extraction workflow', () => {
     const discovery = source.indexOf('node deps/figma/discover-components.js');
     const builder = source.indexOf('node deps/build-status-index.js');
     assert.ok(discovery >= 0 && builder > discovery);
-    assert.doesNotMatch(source, /node --test|npm (?:ci|run (?:lint|test))|extraction-validation-report|continue-on-error|upload-artifact/);
+  });
+
+  it('installs dependencies before validating changed output', () => {
+    const source = workflow();
+    const install = step(source, 'Install dependencies');
+    assert.match(install, /run: npm ci/);
+    assert.ok(source.indexOf('npm ci') < source.indexOf('npm run lint:js'));
+    assert.ok(source.indexOf('npm ci') < source.indexOf('npm run test:extractions'));
+    for (const name of ['Lint extracted output', 'Test extracted output']) {
+      assert.match(step(source, name), /if: steps\.stage\.outputs\.changed == 'true'/);
+    }
   });
 
   it('stages only the roster and generated index outputs before detecting changes', () => {
@@ -69,6 +80,7 @@ describe('authenticated Figma extraction workflow', () => {
     assert.match(description, /if: steps\.stage\.outputs\.changed == 'true'/);
     assert.match(description, /> "\$RUNNER_TEMP\/pr-body.md"/);
     assert.match(description, /cat \.github\/PULL_REQUEST_TEMPLATE\.md/);
+    assert.doesNotMatch(description, /No lint or test validation was run/);
     assert.doesNotMatch(description, /roster-delta\.js/);
   });
 
