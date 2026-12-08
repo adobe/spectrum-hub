@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  afterEach, describe, it, mock,
+  describe, it, mock,
 } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,8 +15,6 @@ import {
   normalizePropertyName,
   propertyNameCandidates,
   findProp,
-  cachedFetch,
-  clearFetchCache,
 } from '../../blocks/playground/playground-data.js';
 import { ICON_OPTIONS, NO_ICON } from '../../deps/shared/playground/icon-options.js';
 import {
@@ -129,8 +127,6 @@ const SWC_PROPS = [
 
 describe('fetchPlaygroundSheets', () => {
   const SHEET_URL = 'https://example.com/playground.json';
-
-  afterEach(() => clearFetchCache());
 
   // Raw rows as an AEM workbook returns them: capitalized column headers that
   // the utility is expected to lowercase.
@@ -255,73 +251,12 @@ describe('fetchPlaygroundSheets', () => {
     );
   });
 
-  it('supports cached legacy callers without a coordinator', async (t) => {
-    const fetch = t.mock.method(globalThis, 'fetch', async (requestUrl) => {
-      const sheet = new URL(requestUrl).searchParams.get('sheet');
-      return new Response(JSON.stringify({
-        data: sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS,
-      }));
-    });
+  it('requires a page-owned resource reader instead of falling back to global fetch', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('{"data":[]}'));
 
-    const [first, second] = await Promise.all([
-      fetchPlaygroundSheets(SHEET_URL),
-      fetchPlaygroundSheets(SHEET_URL),
-    ]);
+    await assert.rejects(fetchPlaygroundSheets(SHEET_URL), TypeError);
 
-    assert.deepEqual(first.componentsSheet, [
-      { component: 'Button', properties: 'variant, size' },
-      { component: 'Accordion', properties: '' },
-    ]);
-    assert.deepEqual(first.controlsSheet, [{ property: 'variant', control: 'picker' }]);
-    assert.equal(first.componentsSheet, second.componentsSheet);
-    assert.equal(first.controlsSheet, second.controlsSheet);
-    assert.equal(fetch.mock.callCount(), 2);
-  });
-
-  it('retries failed legacy workbook reads without refetching successful sheets', async (t) => {
-    let failed = false;
-    const fetch = t.mock.method(globalThis, 'fetch', async (requestUrl) => {
-      const sheet = new URL(requestUrl).searchParams.get('sheet');
-      if (sheet === 'components' && !failed) {
-        failed = true;
-        return new Response('', { status: 503 });
-      }
-      return new Response(JSON.stringify({
-        data: sheet === 'components' ? RAW_COMPONENTS : RAW_CONTROLS,
-      }));
-    });
-
-    await assert.rejects(
-      fetchPlaygroundSheets(SHEET_URL),
-      /Failed to fetch sheet "components" from .+: 503/,
-    );
-    const { componentsSheet } = await fetchPlaygroundSheets(SHEET_URL);
-
-    assert.equal(componentsSheet[0].component, 'Button');
-    assert.equal(fetch.mock.callCount(), 3);
-  });
-});
-
-describe('legacy cachedFetch', () => {
-  afterEach(() => clearFetchCache());
-
-  it('evicts rejected reads and shares the retried result across callers', async () => {
-    let attempts = 0;
-    const run = mock.fn(async () => {
-      attempts += 1;
-      if (attempts === 1) { throw new Error('offline'); }
-      return { ready: true };
-    });
-    const url = 'https://example.com/legacy-catalog.json';
-
-    await assert.rejects(cachedFetch(url, run), /offline/);
-    const [first, second] = await Promise.all([
-      cachedFetch(url, run), cachedFetch(url, run),
-    ]);
-
-    assert.deepEqual(first, { ready: true });
-    assert.equal(first, second);
-    assert.equal(run.mock.callCount(), 2);
+    assert.equal(fetch.mock.callCount(), 0);
   });
 });
 
@@ -1015,22 +950,10 @@ describe('options come from `values`, never from `type`', () => {
   });
 });
 
-// Characterisation of CATALOG_IMPLEMENTATIONS: the existence gate only applies to an
-// implementation that ships a catalog. ios/android are authored entirely from the
-// workbook, so a missing row there is normal, not a resolution failure.
-describe('the existence gate applies only to implementations with a catalog', () => {
+describe('the existence gate requires catalog properties', () => {
   const controlsMap = buildControlsMap(CONTROLS_SHEET);
 
-  it('skips the gate for an implementation with no catalog', () => {
-    const onSkip = [];
-    for (const impl of ['ios', 'android']) {
-      const result = resolveControl('variant', impl, controlsMap, [], (m) => onSkip.push(m));
-      assert.notEqual(result, null, `${impl} should still get a descriptor`);
-    }
-    assert.deepEqual(onSkip.filter((m) => m.includes("isn't defined in the")), []);
-  });
-
-  it('still gates rsp and swc, whose catalogs are authoritative', () => {
+  it('gates rsp and swc, whose catalogs are authoritative', () => {
     for (const impl of ['rsp', 'swc']) {
       assert.equal(resolveControl('variant', impl, controlsMap, []), null, impl);
     }

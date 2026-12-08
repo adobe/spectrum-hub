@@ -1144,7 +1144,7 @@ describe('playground block — init()', () => {
     expect(el.querySelector('[role="alert"]').hidden).to.be.false;
   });
 
-  it('registers a uniquely identified shared SWC shell without changing legacy routing', async () => {
+  it('registers a uniquely identified shared SWC shell', async () => {
     stubPlaygroundFetch(sandbox);
     await init(el);
     const iframe = el.querySelector('iframe');
@@ -1309,15 +1309,17 @@ describe('playground block — init()', () => {
     }
   });
 
-  it('falls back to the generic shell for an implementation that is neither rsp nor swc', async () => {
-    stubPlaygroundFetch(sandbox);
-    const iosEl = makeMetaEl({ implementation: 'ios', component: 'button' });
-    document.body.append(iosEl);
-    await init(iosEl);
-    const iframe = iosEl.querySelector('iframe');
-    expect(iframe.src).to.include('/blocks/playground/index.html');
-    expect(iframe.src).to.include('component=button');
-    expect(iframe.src).to.include('implementation=ios');
+  ['ios', 'android', 'design-only', 'unknown'].forEach((implementation) => {
+    it(`logs and removes unsupported ${implementation} playgrounds before fetching inputs`, async () => {
+      const fetchStub = stubPlaygroundFetch(sandbox);
+      el.children[0].children[1].textContent = implementation;
+
+      await init(el);
+
+      expect(el.isConnected).to.be.false;
+      expect(fetchStub.called).to.be.false;
+      expect(logStub.calledWith('playground: unsupported implementation', implementation)).to.be.true;
+    });
   });
 
   // IMPL_COMPONENT_NAMES's `export` field (deps/impl-component-names.js) resolves a
@@ -1469,27 +1471,6 @@ describe('playground block — init()', () => {
     expect(status.textContent).to.equal('Component preview updated: isDisabled is now no.');
   });
 
-  it('waits for legacy preview-ready before sending initial props to a native frame', async () => {
-    stubPlaygroundFetch(sandbox, {
-      components: [{ Component: 'Button', Properties: 'variant' }],
-      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
-    });
-    el.children[0].children[1].textContent = 'ios';
-    await init(el);
-    const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    iframe.dispatchEvent(new Event('load'));
-    expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
-      '*',
-    )).to.be.true;
-  });
-
   it('initializes SWC over the authenticated channel with resolved property values', async () => {
     stubPlaygroundFetch(sandbox);
     await init(el);
@@ -1500,33 +1481,6 @@ describe('playground block — init()', () => {
       .to.equal('disabled');
     expect(connection.initial).not.to.have.property('adapterUrl');
     connection.close();
-  });
-
-  it('accepts legacy preview-ready only from its own native frame', async () => {
-    stubPlaygroundFetch(sandbox, {
-      components: [{ Component: 'Button', Properties: 'variant' }],
-      controls: [{ Property: 'variant', control: 'picker', options: 'default, accent' }],
-    });
-    el.children[0].children[1].textContent = 'ios';
-    await init(el);
-    const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    const otherFrame = document.createElement('iframe');
-    document.body.append(otherFrame);
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: otherFrame.contentWindow,
-    }));
-    otherFrame.remove();
-    expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'prop-update')).to.be.false;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'preview-ready' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({ type: 'prop-update', property: 'variant', value: 'default' }),
-      '*',
-    )).to.be.true;
   });
 
   it('ignores legacy markup-request and initializes RSP markup over the shared channel', async () => {
@@ -1548,30 +1502,6 @@ describe('playground block — init()', () => {
     const connection = await connectSwcPreview(iframe, sandbox);
     expect(connection.initial.model.snippetMarkup).to.equal(markup);
     connection.close();
-  });
-
-  it('answers a legacy markup-request only from its own native frame', async () => {
-    stubPlaygroundFetch(sandbox);
-    el.children[0].children[1].textContent = 'ios';
-    await init(el);
-    const iframe = el.querySelector('iframe');
-    const postMessageSpy = sandbox.stub(iframe.contentWindow, 'postMessage');
-    const otherFrame = document.createElement('iframe');
-    document.body.append(otherFrame);
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'markup-request' },
-      source: otherFrame.contentWindow,
-    }));
-    otherFrame.remove();
-    expect(postMessageSpy.getCalls().some((c) => c.args[0]?.type === 'markup-response')).to.be.false;
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'markup-request' },
-      source: iframe.contentWindow,
-    }));
-    expect(postMessageSpy.calledWith(
-      sinon.match({ type: 'markup-response', markup: '' }),
-      '*',
-    )).to.be.true;
   });
 
   it('posts an updated prop value to the iframe when a control changes', async () => {
@@ -2224,29 +2154,22 @@ describe('a fragment\'s own text survives when there is no text control', () => 
 describe('resolveComponentMeta', () => {
   const BASE = 'https://example.test';
 
-  it('routes an rsp component through the rsp shell and jsx snippet', () => {
+  it('resolves an rsp component name and jsx snippet', () => {
     const meta = resolveComponentMeta('action-button', 'rsp', BASE);
     expect(meta.componentTitle).to.equal('ActionButton');
     expect(meta.previewName).to.equal('ActionButton');
-    expect(meta.previewShellPath).to.equal('deps/rsp/playground/index.html');
     expect(meta.markupUrl).to.equal(`${BASE}/deps/rsp/playground/snippets/action-button.jsx`);
   });
 
-  it('routes an swc component through the swc shell and html snippet', () => {
+  it('resolves an swc component name and html snippet', () => {
     const meta = resolveComponentMeta('action-button', 'swc', BASE);
     expect(meta.previewName).to.equal('swc-action-button');
-    expect(meta.previewShellPath).to.equal('deps/swc/playground/index.html');
     expect(meta.markupUrl).to.equal(`${BASE}/deps/swc/playground/snippets/action-button.html`);
   });
 
-  // ios/android have no registry entry, no catalog and no snippets — the generic
-  // image-viewer shell needs none of them, so markupUrl is null rather than a bogus URL.
-  it('falls back to the generic shell for an implementation with no playground', () => {
-    for (const impl of ['ios', 'android', 'nonsense']) {
-      const meta = resolveComponentMeta('button', impl, BASE);
-      expect(meta.previewShellPath, impl).to.equal('blocks/playground/index.html');
-      expect(meta.markupUrl, impl).to.equal(null);
-      expect(meta.componentTitle, impl).to.equal('Button');
+  it('returns no metadata for an implementation with no playground', () => {
+    for (const impl of ['ios', 'android', 'design-only', 'nonsense']) {
+      expect(resolveComponentMeta('button', impl, BASE), impl).to.equal(null);
     }
   });
 });

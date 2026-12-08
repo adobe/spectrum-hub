@@ -1,6 +1,6 @@
 # Playground Sandbox Implementation Plan
 
-Updated: November 30, 2026. Tracking ticket: SPDOCS-680.
+Updated: December 8, 2026. Tracking ticket: SPDOCS-680.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` or `executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -13,6 +13,15 @@ Updated: November 30, 2026. Tracking ticket: SPDOCS-680.
 ---
 
 ## Status and scope
+
+Phase 8 cleanup now proceeds from `main` before this sandbox work. The user
+confirmed unused native image routes and CDN invalidation, and explicitly
+accepted breaking already-open legacy tabs on December 8, 2026. No rollback
+duration was specified; a legacy rollback must restore deleted files, routing,
+and exports together. See the rollout design's
+[current cleanup decision](../specs/2026-11-23-playground-rollout-design.md#current-cleanup-decision).
+The older phase-specific checkpoints below describe their original boundaries.
+They do not require preserving legacy compatibility after this explicit decision.
 
 Sandbox activation remains planned. Phase 3 implements the unused connection
 prerequisites, not a sandbox. This plan does not authorize commits, branch
@@ -34,11 +43,11 @@ through [#230](https://github.com/adobe/spectrum-hub/pull/230),
 The local phase 5 implementation on `pg-activation-swc` selects the shared
 shell for fresh SWC parents only. RSP/native frames remain legacy; sandboxing
 is not enabled. Earlier stacked-branch checkpoints are historical.
-Confirm later branch bases before implementation.
+The current cleanup worktree's `main` base includes SWC and RSP activation.
 
 Native/mobile image playgrounds are no longer required. The new shell rejects
 `ios` and `android`; no image adapter or native activation is planned.
-Retain legacy image documents and compatibility checks until phase 8.
+Phase 8 removes legacy image documents and compatibility checks.
 Component images and S2 illustrations are separate, supported content.
 
 The preserved implementation source is `refactor-playground` at
@@ -46,9 +55,9 @@ The preserved implementation source is `refactor-playground` at
 `.ai/docs/plans/2026-09-11-playground-coordinator.md`. Reconcile source paths
 against each rollout slice rather than transferring the full refactor.
 
-The current legacy helper, `deps/shared/playground/prop-listener.js`, already
-checks the parent window and same origin for markup and property updates.
-Preserve that protection until its replacement is exercised in the new shell.
+Before phase 8, `deps/shared/playground/prop-listener.js` checked the parent
+window and same origin for markup and property updates.
+The shared shell now owns the replacement protection; phase 8 deletes that helper.
 The preserved source shell instead accepts an adapter URL from `preview-init`
 without the equivalent sender/origin checks. Phase 3 does not carry that
 behavior forward: the new shell authenticates its parent and selects adapters
@@ -73,7 +82,7 @@ Complete prerequisites in their owning phase and carry their evidence forward.
 | 4: unused adapters | Task 3 reuse of snippet-state, approved behavior, observer cleanup, and copied-code parity; begin Task 2 loading probes as adapters become available | No arbitrary snippet-script activation and no production sandbox |
 | 5 and 6: runtime activation | Exercise the prepared connection and adapters with the existing interaction gates | Do not claim opaque-origin isolation yet |
 | 7: sandbox activation | Finish Task 2 browser/deployment proof, then Tasks 5 and 6 permissions/policy and Task 7 verification and human review | Enable isolation only when the real runtime, deployment headers, and allowed interactions pass |
-| 8: legacy cleanup | Apply the rollout design's cache, open-tab, and rollback gates | Sandbox activation alone does not retire legacy consumers |
+| 8: legacy cleanup, before phase 7 | Remove retired contracts under the December 8 decision | Old tabs may require reload; legacy rollback restores deleted files; sandbox remains deferred |
 
 ### What navigation means
 
@@ -397,8 +406,8 @@ site remains outside the iframe's protection.
   registration, link policy, origin/channel rules, and deployment requirements.
 - [ ] Obtain human review of compatibility evidence and remaining risks before
   deployment. Do not retain an automatic unsandboxed fallback.
-- [ ] Record phase 7 evidence separately from phase 8's cache, open-tab
-  retirement, and rollback gates. Do not remove legacy contracts during
+- [ ] Record phase 7 evidence separately from phase 8's approved retirement
+  decision. Do not remove legacy contracts as part of
   sandbox activation.
 
 ## Acceptance criteria
@@ -406,8 +415,8 @@ site remains outside the iframe's protection.
 - Main site navigation outside previews works unchanged.
 - Approved response-status behavior, controls, copied examples, themes, and
   representative SWC/RSP previews still work.
-- Legacy native image previews retain their compatibility canaries until
-  phase 8. They do not use the new shell and are not a sandbox activation gate.
+- Phase 8 removes legacy native image previews and compatibility canaries.
+  They are not a sandbox activation gate.
 - Preview scripts cannot directly read or change the parent document or access
   the site's storage.
 - An unrelated website or sibling iframe cannot initialize a preview.

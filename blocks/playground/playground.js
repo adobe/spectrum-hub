@@ -473,14 +473,9 @@ function buildControl(controlType, property, options, currentValue, onChange) {
 
 // --- Block wiring helpers (each a distinct job init() delegates to) --------
 
-// The block's own shell: an image viewer for an implementation with no live
-// preview (ios/android). It needs no snippet and no prop catalog.
-const GENERIC_SHELL = 'blocks/playground/index.html';
-
 /**
- * Where this component's preview comes from, resolved entirely from
- * scripts/utils/implementations.js — adding an implementation is an edit there,
- * not a branch here.
+ * Resolve snippet inputs from scripts/utils/implementations.js.
+ * Implementations without a playground have no preview metadata.
  *
  * Every lookup keyed off the component — snippet file, overlay trigger, sizing set —
  * uses the authored slug. `componentTitle` is the one exception: RSP's real export
@@ -488,20 +483,12 @@ const GENERIC_SHELL = 'blocks/playground/index.html';
  * diverges from the authored slug for a minority of components.
  */
 export function resolveComponentMeta(component, implementation, base) {
+  const config = getPlaygroundConfig(implementation);
+  if (!config) { return null; }
   const componentTitle = resolveRspComponentName(component);
   // Which export's catalog holds this route's props. The same as its own component for
   // every route but tooltip, whose props RSP declares on TooltipTrigger.
   const propsTitle = propsOwner(component) ?? componentTitle;
-  const config = getPlaygroundConfig(implementation);
-  if (!config) {
-    return {
-      componentTitle,
-      propsTitle,
-      previewName: componentTitle,
-      markupUrl: null,
-      previewShellPath: GENERIC_SHELL,
-    };
-  }
   return {
     componentTitle,
     propsTitle,
@@ -509,7 +496,6 @@ export function resolveComponentMeta(component, implementation, base) {
       .replace('{Pascal}', componentTitle)
       .replace('{slug}', component),
     markupUrl: `${base}/${config.snippetDir}/${component}.${config.snippetExt}`,
-    previewShellPath: config.shell,
   };
 }
 
@@ -533,15 +519,10 @@ async function fetchPlaygroundInputs(
   }[impl];
   const [{ componentsSheet, controlsSheet }, propRows, snippetMarkup] = await Promise.all([
     fetchPlaygroundSheets(spreadsheetUrl, resources),
-    // No catalog is a normal state, not a failure: ios/android ship none, and a leaf
-    // component may have no data file. `d.props ?? d` absorbs the one remaining shape
-    // difference between the catalogs — rsp wraps its rows, swc is a bare array.
-    catalogUrl ? resources.json(catalogUrl)
-      .then((d) => d.props ?? d).catch(() => []) : [],
-    // markupUrl is null for an implementation with no live preview — the generic
-    // image-viewer shell never asks for markup.
-    markupUrl ? resources.text(markupUrl)
-      .catch(() => '') : '',
+    // A leaf component may have no catalog or fragment. RSP wraps its rows;
+    // SWC is a bare array.
+    resources.json(catalogUrl).then((d) => d.props ?? d).catch(() => []),
+    resources.text(markupUrl).catch(() => ''),
   ]);
   return {
     componentsSheet, controlsSheet, propRows, snippetMarkup,
@@ -648,68 +629,11 @@ export function buildPlaygroundModel({
   };
 }
 
-function createPreviewIframe(iframeUrl, title) {
+function createPreviewIframe(title) {
   const iframe = document.createElement('iframe');
-  if (iframeUrl) { iframe.src = iframeUrl; }
   iframe.title = title;
   iframe.setAttribute('loading', 'lazy');
   return iframe;
-}
-
-function wireIframeMessaging(iframe, currentProps, snippetMarkup) {
-  function postPropUpdate(property, attribute, value, controlType) {
-    // Don't clobber the preview's own default with "no value to contribute".
-    if (value === undefined) { return; }
-    const normalized = FREEFORM_CONTROLS.has(controlType) ? value : yesNoToBoolean(value);
-    iframe.contentWindow?.postMessage({ type: 'prop-update', property, attribute, value: normalized }, '*');
-  }
-
-  function sendAllProps() {
-    Object.entries(currentProps).forEach(([property, { value, attribute, controlType }]) => {
-      postPropUpdate(property, attribute, value, controlType);
-    });
-  }
-
-  function getForcedScheme() {
-    const { classList } = document.body;
-    if (classList.contains('dark-scheme')) { return 'dark'; }
-    if (classList.contains('light-scheme')) { return 'light'; }
-    return null;
-  }
-
-  function postThemeUpdate() {
-    iframe.contentWindow?.postMessage({ type: 'theme-update', scheme: getForcedScheme() }, '*');
-  }
-
-  // The iframe's own document does an async fetch (per-component markup) and/or
-  // network load (esm.sh for rsp) before it registers its prop-update listener,
-  // so the outer iframe's `load` event fires well before that listener exists —
-  // sending on `load` alone would silently drop the first batch of prop values.
-  // The iframe explicitly signals readiness once it's actually listening.
-  window.addEventListener('message', (event) => {
-    if (event.source !== iframe.contentWindow) { return; }
-    if (event.data?.type !== 'preview-ready') { return; }
-    sendAllProps();
-  });
-
-  // Answers the shell's markup-request with the fragment already fetched by
-  // fetchPlaygroundInputs, instead of the shell fetching the same file again.
-  window.addEventListener('message', (event) => {
-    if (event.source !== iframe.contentWindow) { return; }
-    if (event.data?.type !== 'markup-request') { return; }
-    iframe.contentWindow?.postMessage({ type: 'markup-response', markup: snippetMarkup }, '*');
-  });
-
-  iframe.addEventListener('load', () => {
-    postThemeUpdate();
-  });
-
-  // The site's light/dark toggle (blocks/action-button) swaps a class on
-  // document.body without a page reload, so keep the iframe in sync live.
-  new MutationObserver(postThemeUpdate)
-    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-  return postPropUpdate;
 }
 
 // onControlChange fires after currentProps is already updated — the caller
@@ -788,24 +712,28 @@ export default async function init(el) {
   const base = config.codeBase;
   const sheetUrl = meta.spreadsheet ?? `${base}/playground-data.json`;
   const componentMeta = resolveComponentMeta(component, implementation, base);
-  const { componentTitle, previewName, previewShellPath } = componentMeta;
-  const resources = getPageCoordinator();
-  const coordinator = ['swc', 'rsp'].includes(implementation) ? resources : null;
+  if (!componentMeta) {
+    config.log('playground: unsupported implementation', implementation);
+    el.remove();
+    return;
+  }
+  const { componentTitle, previewName } = componentMeta;
+  const coordinator = getPageCoordinator();
   const modelPromise = fetchPlaygroundInputs(
     base,
     componentMeta,
     component,
     implementation,
     sheetUrl,
-    resources,
+    coordinator,
   ).then((inputs) => buildPlaygroundModel({
     component, implementation, componentMeta, ...inputs,
   }));
   const runtimePromise = implementation === 'rsp'
     ? modelPromise.then(async (model) => {
       const [manifest, roster] = await Promise.all([
-        resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
-        resources.json(`${base}/deps/rsp/components.json`),
+        coordinator.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
+        coordinator.json(`${base}/deps/rsp/components.json`),
       ]);
       const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
       if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
@@ -835,72 +763,60 @@ export default async function init(el) {
   previewStatus.setAttribute('role', 'status');
   previewStatus.setAttribute('aria-live', 'polite');
   previewStatus.setAttribute('aria-atomic', 'true');
-  let iframe;
-  let postPropUpdate;
-  let unregister;
-  let controlsTrack;
-  let loadingStatus;
-  if (coordinator) {
-    nextFrameId += 1;
-    const frameId = `playground-${nextFrameId}`;
-    iframe = createPreviewIframe(null, `${componentTitle} component preview`);
-    layout.classList.add('playground-layout-pending');
-    loadingStatus = document.createElement('p');
-    loadingStatus.className = 'playground-preview-loading';
-    loadingStatus.setAttribute('role', 'status');
-    loadingStatus.textContent = 'Loading component preview...';
-    const errorStatus = document.createElement('p');
-    errorStatus.className = 'playground-preview-error';
-    errorStatus.setAttribute('role', 'alert');
-    errorStatus.hidden = true;
-    unregister = coordinator.register(iframe, {
-      frameId,
-      initPromise: Promise.all([inputsPromise, runtimePromise]).then(([[model], runtime]) => ({
-        model,
-        runtime,
-      })),
-      onError(error) {
-        config.log('playground: preview failed', error);
-        loadingStatus.remove();
-        // Unhide before writing: a `hidden` element is outside the accessibility
-        // tree, so text written into it first is not a live-region change.
-        errorStatus.hidden = false;
-        errorStatus.textContent = `Preview unavailable (${error.phase}): ${error.message}`;
-        iframe.remove();
-      },
-      onDiagnostic(diagnostic) {
-        config.log('playground: preview diagnostic', diagnostic);
-      },
+  nextFrameId += 1;
+  const frameId = `playground-${nextFrameId}`;
+  const iframe = createPreviewIframe(`${componentTitle} component preview`);
+  layout.classList.add('playground-layout-pending');
+  const loadingStatus = document.createElement('p');
+  loadingStatus.className = 'playground-preview-loading';
+  loadingStatus.setAttribute('role', 'status');
+  loadingStatus.textContent = 'Loading component preview...';
+  const errorStatus = document.createElement('p');
+  errorStatus.className = 'playground-preview-error';
+  errorStatus.setAttribute('role', 'alert');
+  errorStatus.hidden = true;
+  const unregister = coordinator.register(iframe, {
+    frameId,
+    initPromise: Promise.all([inputsPromise, runtimePromise]).then(([[model], runtime]) => ({
+      model,
+      runtime,
+    })),
+    onError(error) {
+      config.log('playground: preview failed', error);
+      loadingStatus.remove();
+      // Unhide before writing so the alert receives a live-region text mutation.
+      errorStatus.hidden = false;
+      errorStatus.textContent = `Preview unavailable (${error.phase}): ${error.message}`;
+      iframe.remove();
+    },
+    onDiagnostic(diagnostic) {
+      config.log('playground: preview diagnostic', diagnostic);
+    },
+  });
+  iframe.src = `${base}/blocks/playground/preview/index.html?frame=${encodeURIComponent(frameId)}`;
+  const postPropUpdate = (property, attribute, value, controlType) => {
+    coordinator.update(iframe, {
+      property, attribute, value, controlType,
     });
-    iframe.src = `${base}/blocks/playground/preview/index.html?frame=${encodeURIComponent(frameId)}`;
-    postPropUpdate = (property, attribute, value, controlType) => {
-      coordinator.update(iframe, {
-        property, attribute, value, controlType,
-      });
-    };
-    previewArea.append(iframe, errorStatus);
-    // Reserve the controls column until the model tells us whether it exists.
-    // The hidden frame keeps loading without painting an intermediate width.
-    // Only the real controls panel gets a role and accessible name.
-    controlsTrack = document.createElement('div');
-    controlsTrack.className = 'playground-controls';
-    layout.append(controlsTrack, loadingStatus);
-    el.replaceChildren(layout, disclosure, previewStatus);
-  }
+  };
+  previewArea.append(iframe, errorStatus);
+  // Reserve the controls column until the model tells us whether it exists.
+  // The hidden frame keeps loading without painting an intermediate width.
+  const controlsTrack = document.createElement('div');
+  controlsTrack.className = 'playground-controls';
+  layout.append(controlsTrack, loadingStatus);
+  el.replaceChildren(layout, disclosure, previewStatus);
   let model;
   let createStateUpdater;
   try {
     const [resolved, snippetState] = await inputsPromise;
     model = resolved;
     createStateUpdater = snippetState?.createSnippetStateUpdater;
-  } catch (err) {
-    if (!coordinator) {
-      config.log('sandbox block: initialization failed', err);
-      el.remove();
-    }
+  } catch {
+    // The registered initialization promise reports the error in the preview alert.
     return;
   }
-  if (coordinator && !el.isConnected) {
+  if (!el.isConnected) {
     unregister();
     return;
   }
@@ -908,21 +824,12 @@ export default async function init(el) {
     snippetMarkup, hasRealLabelProp, currentProps, descriptors,
   } = model;
 
-  // The one thing that cannot live in the registry as data. Keyed by id rather than
-  // branched on, and defaulting to the markup serializer an implementation with no
-  // preview shell would use anyway.
+  // Serializers remain implementation-specific; transport uses the shared shell.
   const SNIPPET_BUILDERS = {
     rsp: (name, props) => buildRspSnippet(name, props, snippetMarkup, hasRealLabelProp, component),
     swc: (name, props) => buildSwcSnippet(name, props, snippetMarkup, createStateUpdater),
   };
-  const buildSnippet = SNIPPET_BUILDERS[implementation] ?? SNIPPET_BUILDERS.swc;
-
-  if (!coordinator) {
-    const iframeUrl = `${base}/${previewShellPath}?component=${encodeURIComponent(component)}&implementation=${encodeURIComponent(implementation)}`;
-    iframe = createPreviewIframe(iframeUrl, `${componentTitle} component preview`);
-    postPropUpdate = wireIframeMessaging(iframe, currentProps, snippetMarkup);
-    previewArea.appendChild(iframe);
-  }
+  const buildSnippet = SNIPPET_BUILDERS[implementation];
 
   updateDisclosure(pre, buildSnippet, previewName, currentProps);
   copyButton.disabled = false;
@@ -955,16 +862,11 @@ export default async function init(el) {
   );
 
   // With no controls the preview is the only flex child and fills the row.
-  if (coordinator) {
-    if (controlsPanel) {
-      controlsTrack.replaceWith(controlsPanel);
-    } else {
-      controlsTrack.remove();
-    }
-    layout.classList.remove('playground-layout-pending');
-    loadingStatus.remove();
+  if (controlsPanel) {
+    controlsTrack.replaceWith(controlsPanel);
   } else {
-    if (controlsPanel) { layout.append(controlsPanel); }
-    el.replaceChildren(layout, disclosure, previewStatus);
+    controlsTrack.remove();
   }
+  layout.classList.remove('playground-layout-pending');
+  loadingStatus.remove();
 }
