@@ -10,7 +10,6 @@ const components = {
   data: [
     { Component: 'Button', Implementation: 'rsp', Properties: 'isDisabled, label' },
     { Component: 'Button', Implementation: 'swc', Properties: 'isDisabled, label, size' },
-    { Component: 'Button', Implementation: 'ios, android', Properties: 'variant, staticColor' },
     { Component: 'Badge', Properties: 'fixed' },
     { Component: 'conversation-turn', Implementation: 'swc', Properties: 'type' },
     { Component: 'response-status', Implementation: 'swc', Properties: 'status' },
@@ -56,7 +55,6 @@ const snippets = {
   '/deps/swc/playground/snippets/button.html': '<swc-button>Button</swc-button>',
   '/deps/swc/playground/snippets/badge.html': '<swc-badge>Badge</swc-badge>',
 };
-const rspMetadata = { version: '1.0.0-test', peerDependencies: { react: '^19.0.0' } };
 const reactModule = `
   export const Fragment = Symbol('Fragment');
   export function createElement(type, props, ...children) {
@@ -129,10 +127,6 @@ async function mockPlaygroundInputs(context, realPackages = false) {
   await context.route('**/deps/swc/data/swc-{conversation-turn,response-status}.json', (route) => route.continue());
   await context.route('**/deps/swc/playground/snippets/{conversation-turn,response-status}.html', (route) => route.continue());
   if (!realPackages) {
-    await context.route('https://esm.sh/@react-spectrum/s2/package.json', (route) => json(route, rspMetadata));
-    await context.route('https://data.jsdelivr.com/v1/package/npm/@react-spectrum/s2@*/flat', (route) => json(route, {
-      files: [{ name: '/page.css' }],
-    }));
     await context.route('https://esm.sh/react@*', (route) => module(route, reactModule));
     await context.route('https://esm.sh/react-dom@*/client', (route) => module(route, reactDomModule));
     await context.route('https://esm.sh/@react-spectrum/s2@**', (route) => (
@@ -148,10 +142,6 @@ async function mockPlaygroundInputs(context, realPackages = false) {
       contentType: 'text/css', body: '',
     }));
   }
-  await context.route('**/playground/button/images/*/*.png', (route) => route.fulfill({
-    contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" /></svg>',
-  }));
 }
 
 test.beforeEach(async ({ context }) => {
@@ -296,7 +286,7 @@ test('real SWC packages retain representative preview interactions', async ({ pa
 
 async function gotoFixture(page) {
   await page.goto(FIXTURE, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.playground-layout')).toHaveCount(10);
+  await expect(page.locator('.playground-layout')).toHaveCount(8);
 }
 
 async function rspTree(block) {
@@ -304,7 +294,7 @@ async function rspTree(block) {
   return value ? JSON.parse(value) : null;
 }
 
-test('fresh SWC and RSP parents use the shared shell while native frames remain legacy', async ({ page }) => {
+test('all supported parents use the shared shell without requesting retired runtime paths', async ({ page }) => {
   const requests = [];
   page.on('request', (request) => requests.push(request.url()));
   await gotoFixture(page);
@@ -315,9 +305,21 @@ test('fresh SWC and RSP parents use the shared shell while native frames remain 
   }
   await expect(page.locator('#rsp-button iframe'))
     .toHaveAttribute('src', /\/blocks\/playground\/preview\/index.html\?frame=/);
-  await expect(page.locator('#ios-button iframe'))
-    .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
+  await expect(page.locator('iframe')).toHaveCount(8);
+  await expect(page.locator('#ios-button, #android-button')).toHaveCount(0);
+  await expect.poll(async () => (await rspTree(page.locator('#rsp-button')))?.props.children.type)
+    .toBe('Button');
   expect(requests.some((url) => url.includes('runtime-manifest.json'))).toBe(true);
+  const retiredPaths = [
+    '/blocks/playground/index.html',
+    '/blocks/playground/preview-params.js',
+    '/deps/rsp/playground/index.html',
+    '/deps/swc/playground/index.html',
+    '/deps/shared/playground/prop-listener.js',
+    '/deps/shared/playground/theme-sync.js',
+    '/deps/rsp/playground/resolve-stylesheet-hrefs.js',
+  ];
+  expect(requests.filter((url) => retiredPaths.includes(new URL(url).pathname))).toEqual([]);
 });
 
 test('shared-shell SWC and RSP iframes grow to fit taller preview content', async ({ page }) => {
@@ -460,7 +462,7 @@ test('rendering the playgrounds shifts nothing below them', async ({ page }) => 
     }).observe({ type: 'layout-shift', buffered: true });
   });
   await page.goto(FIXTURE, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.playground-layout')).toHaveCount(10);
+  await expect(page.locator('.playground-layout')).toHaveCount(8);
   await expect(page.locator('#swc-button .playground-control').first()).toBeVisible();
   await expect.poll(async () => page.evaluate(() => window.__cls), { timeout: 5000 })
     .toBeLessThan(0.01);
@@ -566,135 +568,6 @@ test('removed SWC blocks do not remount after pending input requests resolve', a
   expect(adapters).toEqual([]);
 });
 
-test('fresh parents work with the cached RSP helper', async ({ page }) => {
-  // Frozen from 89b01262a13ef73e88fc299f28931e8ec4795c4d before the decoder export existed.
-  const cachedHelper = readFileSync(new URL('../fixtures/playground-cached-rsp-helper.js.txt', import.meta.url), 'utf8');
-  await page.route('**/deps/rsp/playground/build-preview-element.js', (route) => route.fulfill({
-    contentType: 'application/javascript',
-    body: cachedHelper,
-  }));
-  await page.route('**/deps/rsp/playground/snippets/button.jsx', (route) => route.fulfill({
-    contentType: 'text/plain',
-    body: '<Button isDisabled="{false}">Button</Button>',
-  }));
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`${FIXTURE}?playgrounds=swc-button,rsp-button,rsp-avatar,ios-button`);
-  expect(errors).toEqual([]);
-
-  const button = page.locator('#rsp-button');
-  const avatar = page.locator('#rsp-avatar');
-  await expect(button.locator('iframe')).toHaveAttribute('src', /\/preview\/index.html\?frame=/);
-  await expect.poll(async () => (await rspTree(button))?.props.children.props.isDisabled)
-    .toBe(false);
-  await expect(button.locator('pre')).toContainText('isDisabled={false}');
-  await button.getByRole('switch', { name: 'isDisabled' }).click();
-  await expect.poll(async () => (await rspTree(button)).props.children.props.isDisabled)
-    .toBe(true);
-  await button.getByRole('textbox', { name: 'label' }).fill('Fresh parent');
-  await expect.poll(async () => (await rspTree(button)).props.children.props.children)
-    .toBe('Fresh parent');
-  await expect.poll(async () => (await rspTree(avatar))?.props.children.props.size).toBe(24);
-  await avatar.getByRole('combobox', { name: 'size' }).selectOption('40');
-  await expect.poll(async () => (await rspTree(avatar)).props.children.props.size).toBe(40);
-  await expect(avatar.locator('pre')).toContainText('size={40}');
-
-  const swc = page.locator('#swc-button');
-  const liveButton = swc.frameLocator('iframe').locator('swc-button');
-  await expect(liveButton).toHaveText('Button');
-  await swc.getByRole('switch', { name: 'isDisabled' }).click();
-  await expect(liveButton).toHaveAttribute('disabled', '');
-  await expect(page.locator('#ios-button iframe'))
-    .toHaveAttribute('src', /\/blocks\/playground\/index.html\?component=button&implementation=ios/);
-  expect(errors).toEqual([]);
-});
-
-test('cached legacy parent works with fresh helpers', async ({ page }) => {
-  // Frozen from 35ff280b5bcb9339ce65d8978b4145b5b88a6b8b so shallow CI checkouts
-  // exercise the real old parent without requiring historical Git objects.
-  const legacyParent = readFileSync(new URL('../fixtures/playground-legacy-parent.js.txt', import.meta.url), 'utf8');
-  await page.route('**/blocks/playground/playground.js', (route) => route.fulfill({
-    contentType: 'application/javascript',
-    body: legacyParent,
-  }));
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-
-  await page.goto(`${FIXTURE}?playgrounds=swc-button`);
-
-  expect(errors).toEqual([]);
-  const block = page.locator('#swc-button');
-  await expect(block.locator('iframe'))
-    .toHaveAttribute('src', /\/deps\/swc\/playground\/index.html\?component=button&implementation=swc/);
-  const button = block.frameLocator('iframe').locator('swc-button');
-  await expect(button).toHaveText('Button');
-  await block.getByRole('switch', { name: 'isDisabled' }).click();
-  await expect(button).toHaveAttribute('disabled', '');
-  await expect(block.locator('pre')).toContainText('disabled');
-});
-
-test('cached RSP parent works with fresh helpers and the real legacy frame', async ({ page }) => {
-  const legacyParent = readFileSync(new URL('../fixtures/playground-legacy-parent.js.txt', import.meta.url), 'utf8');
-  await page.route('**/blocks/playground/playground.js', (route) => route.fulfill({
-    contentType: 'application/javascript',
-    body: legacyParent,
-  }));
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`${FIXTURE}?playgrounds=rsp-button,rsp-avatar`);
-  const button = page.locator('#rsp-button');
-  const avatar = page.locator('#rsp-avatar');
-  await expect(button.locator('iframe'))
-    .toHaveAttribute('src', /\/deps\/rsp\/playground\/index.html\?component=button&implementation=rsp/);
-  await expect.poll(async () => (await rspTree(button))?.props.children.props.isDisabled)
-    .toBe(false);
-  await button.getByRole('switch', { name: 'isDisabled' }).click();
-  await expect.poll(async () => (await rspTree(button)).props.children.props.isDisabled)
-    .toBe(true);
-  await button.getByRole('textbox', { name: 'label' }).fill('Cached parent');
-  await expect.poll(async () => (await rspTree(button)).props.children.props.children)
-    .toBe('Cached parent');
-  await expect.poll(async () => (await rspTree(avatar))?.props.children.props.size).toBe(24);
-  await avatar.getByRole('combobox', { name: 'size' }).selectOption('40');
-  await expect.poll(async () => (await rspTree(avatar)).props.children.props.size).toBe(40);
-  await expect(avatar.locator('pre')).toContainText('size={40}');
-  await page.evaluate(() => document.body.classList.add('dark-scheme'));
-  await expect.poll(async () => (await rspTree(button)).props.colorScheme).toBe('dark');
-  await expect.poll(async () => (await rspTree(avatar)).props.colorScheme).toBe('dark');
-  expect(errors).toEqual([]);
-});
-
-test('cached SWC parent routing still initializes the real legacy frame', async ({ page }) => {
-  await page.goto(`${FIXTURE}?playgrounds=none`);
-  const result = await page.evaluate(async () => {
-    const configUrl = new URL('/scripts/utils/implementations.js', location.href);
-    const { getPlaygroundConfig } = await import(configUrl.href);
-    const iframe = document.createElement('iframe');
-    const path = getPlaygroundConfig('swc').shell;
-    const mounted = new Promise((resolve) => {
-      function ready(event) {
-        if (event.source !== iframe.contentWindow) { return; }
-        if (event.data?.type === 'markup-request') {
-          iframe.contentWindow.postMessage({
-            type: 'markup-response', markup: '<swc-button>Cached parent</swc-button>',
-          }, location.origin);
-        }
-        if (event.data?.type === 'preview-ready') {
-          window.removeEventListener('message', ready);
-          resolve(path);
-        }
-      }
-      window.addEventListener('message', ready);
-    });
-    iframe.title = 'Legacy SWC preview';
-    iframe.src = `/${path}?component=button&implementation=swc`;
-    document.body.append(iframe);
-    return mounted;
-  });
-  expect(result).toBe('deps/swc/playground/index.html');
-  await expect(page.frameLocator('iframe').locator('swc-button')).toHaveText('Cached parent');
-});
-
 test('SWC frame navigation retires the connection instead of reinitializing another document', async ({ page }) => {
   await page.goto(`${FIXTURE}?playgrounds=swc-button`);
   const block = page.locator('#swc-button');
@@ -706,7 +579,7 @@ test('SWC frame navigation retires the connection instead of reinitializing anot
   await expect(block.locator('pre')).toContainText('disabled');
 });
 
-for (const id of ['rsp-button', 'ios-button', 'android-button', 'swc-button']) {
+for (const id of ['rsp-button', 'swc-button']) {
   test(`${id} does not download snippet-state in the parent or preview`, async ({ page }) => {
     const requests = [];
     page.on('request', (request) => {
@@ -719,14 +592,10 @@ for (const id of ['rsp-button', 'ios-button', 'android-button', 'swc-button']) {
     if (id === 'rsp-button') {
       await expect.poll(async () => (await rspTree(block))?.props.children.props.isDisabled)
         .toBe(false);
-    } else if (id === 'swc-button') {
+    } else {
       const button = block.frameLocator('iframe').locator('swc-button');
       await block.getByRole('switch', { name: 'isDisabled' }).click();
       await expect(button).toHaveAttribute('disabled', '');
-    } else {
-      await expect(block.frameLocator('iframe').locator('#preview-image'))
-        .toHaveAttribute('src', '/playground/button/images/'
-          + `${id.split('-')[0]}/variant-default.png`);
     }
     expect(requests).toEqual([]);
   });
@@ -918,31 +787,6 @@ test('SWC response-status controls update the live timeline through the frame ob
   }
 });
 
-test('native image controls preserve platform routing, sorted props and unset omission', async ({ page }) => {
-  await gotoFixture(page);
-  const ios = page.locator('#ios-button');
-  const android = page.locator('#android-button');
-  const iosImage = ios.frameLocator('iframe').locator('#preview-image');
-  const androidImage = android.frameLocator('iframe').locator('#preview-image');
-  await expect(iosImage).toHaveAttribute('src', '/playground/button/images/ios/variant-default.png');
-  await expect(androidImage).toHaveAttribute('src', '/playground/button/images/android/variant-default.png');
-  await ios.getByRole('combobox', { name: 'variant' }).selectOption('accent');
-  // Legacy native pickers expose only None for staticColor. Test its frame contract directly.
-  await ios.locator('iframe').evaluate((iframe) => {
-    iframe.contentWindow.postMessage({ type: 'prop-update', property: 'staticColor', value: 'white' }, '*');
-  });
-  await expect(iosImage).toHaveAttribute('src', '/playground/button/images/ios/staticColor-white--variant-accent.png');
-  await expect(iosImage).toHaveAttribute('alt', /staticColor: white/);
-  await expect(androidImage).toHaveAttribute('src', '/playground/button/images/android/variant-default.png');
-  await ios.locator('iframe').evaluate((iframe, value) => {
-    iframe.contentWindow.postMessage({ type: 'prop-update', property: 'staticColor', value }, '*');
-  }, NONE_OPTION);
-  await expect(iosImage).toHaveAttribute('src', '/playground/button/images/ios/variant-accent.png');
-  await expect(iosImage).not.toHaveAttribute('alt', /staticColor|__unset/);
-  await android.getByRole('combobox', { name: 'variant' }).selectOption('accent');
-  await expect(androidImage).toHaveAttribute('src', '/playground/button/images/android/variant-accent.png');
-});
-
 test('theme changes reach every preview without changing controlled RSP props', async ({ page }) => {
   await gotoFixture(page);
   const button = page.locator('#rsp-button');
@@ -953,7 +797,7 @@ test('theme changes reach every preview without changing controlled RSP props', 
       document.body.classList.remove('dark-scheme', 'light-scheme');
       document.body.classList.add(`${value}-scheme`);
     }, scheme);
-    for (const id of ['swc-button', 'swc-badge', 'ios-button', 'android-button']) {
+    for (const id of ['swc-button', 'swc-badge']) {
       await expect(page.locator(`#${id}`).frameLocator('iframe').locator('body'))
         .toHaveCSS('color-scheme', scheme);
     }

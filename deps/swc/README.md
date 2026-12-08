@@ -16,20 +16,21 @@ of the extraction's `latest` version recorded in `version.json`.
 See [SWC components](../README.md#swc-components) for usage and
 [`components/deps-components.html`](./components/deps-components.html) for the showcase.
 
-## Unused shared-shell adapter
+## Shared-shell adapter
 
 [`playground/swc-preview.js`](./playground/swc-preview.js) mounts SWC through the
-unused shared shell. It reuses the generated component map, committed version,
+shared shell. It reuses the generated component map, committed version,
 property helper, and conversation-turn/response-status state updater. It owns
 its mutation observer, theme/event listeners, stylesheets, and cleanup.
 
 Snippet scripts and inline event attributes are removed. The existing popover
 dismiss action is an explicit listener, and relative component-image URLs
 resolve against the SWC module directory. This is not a general HTML sanitizer;
-snippets remain repository-authored. The active parent and legacy document are
-unchanged. See the [adapter contract](../docs/PLAYGROUND-CONTRACT.md#swc) and
+snippets remain repository-authored. All SWC parents use the shared shell;
+phase 8 removes the legacy document and transport. See the
+[adapter contract](../docs/PLAYGROUND-CONTRACT.md#swc) and
 [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
-before activating the new path.
+for lifecycle and deferred sandbox requirements.
 
 ## How it works
 
