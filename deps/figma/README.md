@@ -76,16 +76,32 @@ Persistent automation needs an approved credential owner. OAuth and plan access
 tokens require their own integration; this script implements personal-token
 authentication.
 
-## Authenticated GitHub Actions validation
+## Authenticated GitHub Actions extraction
 
-The [`Validate Figma discovery`](../../.github/workflows/validate-figma-discovery.yml)
+The [`Update Figma Component Roster`](../../.github/workflows/extract-figma-components.yml)
 workflow runs daily at 08:15 UTC and supports manual dispatch. It:
 
 1. Rejects dispatches from a branch other than the repository's default branch.
-2. Checks out default-branch code without persisting Git credentials.
-3. Runs credential-free discovery/resolution tests.
-4. Passes the repository secret `FIGMA_TOKEN` only to the discovery step.
-5. Rebuilds the index and reports source counts and generated-file changes.
+2. Checks out default-branch code and installs dependencies.
+3. Passes the repository secret `FIGMA_TOKEN` only to the discovery step.
+4. Rebuilds the combined status index, component slices, and implementation-name map.
+5. Stages only `components.json` and those generated outputs.
+6. Runs `npm run lint:js` and `npm run test:extractions` when output changes.
+7. Creates or updates one pull request from `chore/figma-components` when output
+   differs from the default branch.
+8. Closes a stale extraction pull request and deletes the bot branch when output
+   matches the default branch.
+
+Runs are serialized and limited to 30 minutes. Each changed run recreates and
+force-pushes the bot branch from the default branch. Make manual fixes on a
+separate branch so a later run does not overwrite them.
+
+Discovery and index-build safety checks still stop the run on invalid data.
+Pull requests opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows,
+so this workflow validates changed output before publication. It includes lint
+and test outcomes in the pull request body and job summary. Failed output is
+still proposed for review, then a final guard fails the workflow. Resolve any
+reported failures before merging.
 
 An authorized maintainer can add the secret under **Settings > Secrets and
 variables > Actions**. The credential still needs the Figma scope and file access
@@ -94,9 +110,10 @@ permissions.
 
 The workflow must exist on the default branch before scheduling or manual dispatch is
 available. Select that branch when running it. Use local discovery to validate
-an unmerged feature branch initially. The workflow has read-only repository
-permission, does not commit or push, and does not upload raw API responses. It
-does not run contributor pull-request code with the secret.
+an unmerged feature branch initially. The workflow needs `contents: write` and
+`pull-requests: write`. Repository or organization settings must allow GitHub
+Actions to create pull requests. It does not upload raw API responses or run
+contributor pull-request code with the secret.
 
 ## `components.json` schema
 

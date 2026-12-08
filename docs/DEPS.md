@@ -185,8 +185,8 @@ and explicit selections within each platform. Native design availability does
 not imply native code support or create web-table rows.
 
 Read [deps/figma/README.md](../deps/figma/README.md) for credential scope, file
-access, selection rules, and the scheduled and manually dispatched read-only
-Actions validation workflow.
+access, selection rules, and the scheduled and manually dispatched
+Actions extraction workflow.
 
 ## Combined status build
 
@@ -247,11 +247,18 @@ commit changes to bot-owned branches, and create or update pull requests. The
 status build runs after source extraction so each pull request keeps the source
 data and combined outputs synchronized.
 
-Figma validation runs daily at 08:15 UTC and supports manual dispatch through
-`.github/workflows/validate-figma-discovery.yml`. It requires `FIGMA_TOKEN`,
-runs default-branch code, and reports generated changes without committing,
-pushing, or opening a pull request. Use local authenticated discovery to validate
-an unmerged feature branch.
+Figma extraction runs daily at 08:15 UTC and supports manual dispatch through
+`.github/workflows/extract-figma-components.yml`. It requires `FIGMA_TOKEN`,
+runs default-branch code, and rebuilds the combined status outputs. Generated
+changes create or update one pull request from `chore/figma-components`.
+Unchanged output closes a stale extraction pull request and removes its bot
+branch. The workflow retains discovery and build safety checks and runs
+`npm run lint:js` and `npm run test:extractions` on changed output. It reports
+the results in the pull request and job summary, publishes output even if
+validation fails, then fails the run. Resolve reported failures before merging.
+Use local authenticated discovery to validate an unmerged feature branch.
+See [Figma extraction](../deps/figma/README.md#authenticated-github-actions-extraction)
+for permissions and review requirements.
 
 When an automation diff is unexpectedly large:
 
