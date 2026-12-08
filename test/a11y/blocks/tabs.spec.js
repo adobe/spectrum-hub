@@ -58,11 +58,21 @@ test('boundary metadata groups multiple sections and leaves later content outsid
   await expect(page.locator('.section-metadata, .section[data-status]')).toHaveCount(0);
 });
 
-// TODO: unskip once the deep linking is figured out with page-nav
-test.skip('page-nav collects inactive headings and opens their panel before moving focus', async ({ page }, testInfo) => {
+test('page-nav collects inactive headings and opens their panel before moving focus', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'page-nav is absent below the desktop breakpoint');
   await gotoBlock(page, block);
   const nav = page.getByRole('navigation', { name: 'On this page' });
+
+  await page.evaluate(() => {
+    window.headingScrolls = [];
+    const { scrollIntoView } = Element.prototype;
+    Element.prototype.scrollIntoView = function scroll(options) {
+      if (this.matches('main h2')) {
+        window.headingScrolls.push({ id: this.id, visible: this.checkVisibility() });
+      }
+      return scrollIntoView.call(this, options);
+    };
+  });
 
   await expect(nav.locator('ul a')).toHaveText(['Overview', 'Anatomy', 'Implementation', 'Technical details', 'Related resources']);
   await expect(page.locator('#details')).toBeHidden();
@@ -82,10 +92,15 @@ test.skip('page-nav collects inactive headings and opens their panel before movi
   await page.goForward();
   await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#anatomy')).toBeFocused();
+  expect(await page.evaluate(() => window.headingScrolls)).toEqual([
+    { id: 'details', visible: true },
+    { id: 'anatomy', visible: true },
+    { id: 'details', visible: true },
+    { id: 'anatomy', visible: true },
+  ]);
 });
 
-// TODO: unskip once the deep linking is figured out with page-nav
-test.skip('page-nav targets outside the marked range do not change tab selection', async ({ page }, testInfo) => {
+test('page-nav targets outside the marked range do not change tab selection', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'page-nav is absent below the desktop breakpoint');
   await gotoBlock(page, block);
   const details = page.getByRole('tab', { name: 'Details', exact: true });
@@ -98,8 +113,7 @@ test.skip('page-nav targets outside the marked range do not change tab selection
   await expect(details).toHaveAttribute('aria-selected', 'true');
 });
 
-// TODO: unskip once the deep linking is figured out with page-nav
-test.skip('a direct hash link opens the matching tab panel', async ({ page }) => {
+test('a direct hash link opens the matching tab panel', async ({ page }) => {
   await gotoBlock(page, { ...block, path: `${block.path}#details` });
 
   await expect(page.getByRole('tab', { name: 'Details', exact: true })).toHaveAttribute('aria-selected', 'true');
