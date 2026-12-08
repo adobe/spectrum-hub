@@ -193,10 +193,58 @@ describe('tabs block', () => {
     expect(tablist.getAttribute('aria-label')).to.equal('Product information');
   });
 
+  it('disambiguates repeated headings within each tab without retaining delivery-added suffixes', async () => {
+    const { parent, block, sections } = makeTabs({ labels: ['Spectrum iOS', 'Spectrum Android'] });
+    parent.querySelector('.intro').innerHTML = '<h2 id="outside">Outside</h2>';
+    sections[0].innerHTML = '<h2 id="heading">Heading</h2><h3 id="heading-1">Heading</h3>';
+    sections[1].innerHTML = '<h3 id="size-xl-heading-2"><span class="icon icon-size-xl"></span>Heading</h3>';
+
+    await init(block);
+
+    expect([...parent.querySelectorAll('h2, h3')].map((heading) => heading.id)).to.deep.equal([
+      'outside', 'spectrum-ios-heading', 'spectrum-ios-heading-2', 'spectrum-android-heading',
+    ]);
+  });
+
+  for (const level of [1, 2, 3, 4, 5, 6]) {
+    it(`prefixes an h${level} target and opens its panel for an initial hash`, async () => {
+      const { block, sections } = makeTabs({ labels: ['Spectrum iOS', 'Spectrum Android'] });
+      sections.forEach((section) => {
+        section.innerHTML = `<h${level} id="heading">Heading</h${level}>`;
+      });
+      window.history.replaceState(null, '', '#spectrum-android-heading');
+
+      await init(block);
+
+      expect(sections.map((section) => section.querySelector(`h${level}`).id)).to.deep.equal([
+        'spectrum-ios-heading', 'spectrum-android-heading',
+      ]);
+      expect(block.querySelector('swc-tabs').selected).to.equal('tab-2');
+    });
+  }
+
+  it('prefixes a nested heading with its outer and inner tab labels', async () => {
+    const outer = makeTabs({ labels: ['Web', 'Mobile'] });
+    const inner = makeTabs({ container: 'fragment', labels: ['Spectrum iOS', 'Spectrum Android'] });
+    outer.sections[1].append(inner.parent);
+    inner.sections[0].innerHTML = '<h3 id="heading">Heading</h3>';
+    inner.sections[1].innerHTML = '<h3 id="heading-1">Heading</h3>';
+    window.history.replaceState(null, '', '#mobile-spectrum-android-heading');
+
+    await init(outer.block);
+    await init(inner.block);
+
+    expect(inner.sections.map((section) => section.querySelector('h3').id)).to.deep.equal([
+      'mobile-spectrum-ios-heading', 'mobile-spectrum-android-heading',
+    ]);
+    expect(outer.block.querySelector('swc-tabs').selected).to.equal('tab-2');
+    expect(inner.block.querySelector('swc-tabs').selected).to.equal('tab-2');
+  });
+
   it('opens the panel containing the initial hash target', async () => {
     const { block, sections } = makeTabs();
     sections[1].innerHTML = '<h2 id="details">Details heading</h2>';
-    window.history.replaceState(null, '', '#details');
+    window.history.replaceState(null, '', '#details-details-heading');
 
     await init(block);
 
@@ -356,7 +404,7 @@ describe('tabs block', () => {
       markBoundary(sections[2], 'start');
       markBoundary(sections[3], 'end');
       sections[3].querySelector('.default-content').innerHTML = '<h2 id="later-details">Later details</h2>';
-      window.history.replaceState(null, '', '#later-details');
+      window.history.replaceState(null, '', '#details-later-details');
 
       await init(block);
 

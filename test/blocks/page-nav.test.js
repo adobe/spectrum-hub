@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import { isComponentPath, shouldRenderWidget } from '../../blocks/page-nav/page-nav.js';
-import { decorateAudience, setConfig } from '../../scripts/ak.js';
+import { decorateAudience, loadArea, setConfig } from '../../scripts/ak.js';
 import { resetComponentSliceCacheForTests } from '../../scripts/utils/component-slice.js';
 import initStatus from '../../blocks/component-status/component-status.js';
 
@@ -674,6 +674,36 @@ describe('page-nav block', () => {
 
     afterEach(() => {
       window.history.replaceState(null, '', originalUrl);
+    });
+
+    it('keeps tab-prefixed links stable when page-nav initializes before tabs', async () => {
+      document.body.innerHTML = `<main>
+        <div><h1>Platforms</h1></div>
+        <div><div class="tabs"><div><div><ul>
+          <li>Spectrum iOS</li><li>Spectrum Android</li>
+        </ul></div></div></div></div>
+        <div><h2 id="heading">Heading</h2></div>
+        <div><h2 id="heading-1">Heading</h2><h3 id="details">Details</h3></div>
+      </main>`;
+      const main = document.querySelector('main');
+      const nav = await loadPageNav();
+      const ids = [...main.querySelectorAll('h2, h3')].map((heading) => heading.id);
+      expect(ids).to.deep.equal([
+        'spectrum-ios-heading', 'spectrum-android-heading', 'spectrum-android-details',
+      ]);
+      expect([...nav.querySelectorAll('ul a')].map((link) => link.hash)).to.deep.equal([
+        '#spectrum-ios-heading', '#spectrum-android-heading',
+      ]);
+
+      setConfig({ ...SAFE_CONFIG, linkBlocks: [] });
+      await loadArea({ area: main });
+
+      expect([...main.querySelectorAll('h2, h3')].map((heading) => heading.id)).to.deep.equal(ids);
+      nav.querySelector('a[href="#spectrum-android-heading"]').click();
+      const heading = main.querySelector('#spectrum-android-heading');
+      await waitFor(() => document.activeElement === heading);
+      expect(heading.checkVisibility()).to.be.true;
+      expect(main.querySelector('swc-tabs').selected).to.equal('tab-2');
     });
 
     it('lets a target container finish revealing a clicked heading before scroll and focus', async () => {

@@ -48,6 +48,8 @@
     <div>
       <h2 id="details">Technical details</h2>
       <p>Detailed component guidance.</p>
+      <h3 id="heading">Heading</h3>
+      <p><a class="generated-anchor-link" href="#details-heading">Heading permalink</a></p>
       <a href="#main-content">Back to introduction</a>
       <div class="section-metadata">
         <div><div>tabs</div><div>end</div></div>
@@ -56,13 +58,29 @@
     <div>
       <h2 id="related">Related resources</h2>
       <p>This content stays outside the tabs.</p>
+      <p><a class="generated-anchor-link" href="#details-heading">Jump to heading</a></p>
     </div>
   </main>
   <script type="module">
     import { loadArea, setConfig } from '/scripts/ak.js';
     setConfig({ components: [], hostnames: [], linkBlocks: [] });
+    const params = new URLSearchParams(window.location.search);
+    const level = Number(params.get('level') || 3);
+    if ([1, 2, 3, 4, 5, 6].includes(level) && level !== 3) {
+      const heading = document.createElement(`h${level}`);
+      heading.id = 'heading';
+      heading.textContent = 'Heading';
+      document.querySelector('#heading').replaceWith(heading);
+    }
+    if (window.location.hash) {
+      window.localStorage.setItem('lazyhash', window.location.hash.slice(1));
+    }
+    if (params.has('nav-first')) {
+      await import('/blocks/page-nav/page-nav.js');
+    }
     await loadArea({ area: document.querySelector('main') });
     await import('/blocks/page-nav/page-nav.js');
+    await import('/scripts/utils/lazyhash.js');
     document.querySelector('.tabs').dataset.ready = 'true';
   </script>
 </body>

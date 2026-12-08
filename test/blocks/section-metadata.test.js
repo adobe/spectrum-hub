@@ -71,6 +71,16 @@ describe('section-metadata block', () => {
   });
 
   describe('tabs row', () => {
+    it('uses the last value when a tabs metadata key is repeated', async () => {
+      const { section, el } = makeSection(row('tabs', 'start') + row('tabs', 'end'));
+      document.body.append(section);
+
+      await init(el);
+
+      expect(section.classList.contains('tabs-end')).to.be.true;
+      expect(section.classList.contains('tabs-start')).to.be.false;
+    });
+
     for (const { value, classes } of [
       { value: 'start', classes: ['tabs-start'] },
       { value: 'end', classes: ['tabs-end'] },
