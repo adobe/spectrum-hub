@@ -77,6 +77,22 @@ describe('breadcrumbs block', () => {
         { label: 'Action Button', href: '/web/swc/components/action-button' },
       ]);
     });
+
+    ['ai', 'AI', 'Ai'].forEach((segment) => {
+      it(`keeps the AI breadcrumb uppercase for "${segment}"`, () => {
+        expect(buildTrail([segment])).to.deep.equal([
+          { label: 'AI', href: `/${segment}` },
+        ]);
+      });
+    });
+
+    it('keeps AI uppercase within kebab-case segments without changing other words', () => {
+      expect(buildTrail(['ai-toolkit', 'generative-ai', 'mail-details'])).to.deep.equal([
+        { label: 'AI Toolkit', href: '/ai-toolkit' },
+        { label: 'Generative AI', href: '/ai-toolkit/generative-ai' },
+        { label: 'Mail Details', href: '/ai-toolkit/generative-ai/mail-details' },
+      ]);
+    });
   });
 
   describe('buildBreadcrumbs', () => {
@@ -109,6 +125,16 @@ describe('breadcrumbs block', () => {
       const ol = buildBreadcrumbs('/mobile/ios/components/button');
       expect(ol.textContent).to.include('Mobile');
       expect(ol.textContent).to.include('Ios');
+    });
+
+    it('renders AI uppercase in linked ancestor breadcrumbs', () => {
+      const ol = buildBreadcrumbs('/ai/generative-ai/overview');
+      const links = [...ol.querySelectorAll('a')];
+      expect(links.map((link) => link.textContent)).to.deep.equal(['AI', 'Generative AI']);
+      expect(links.map((link) => link.getAttribute('href'))).to.deep.equal([
+        '/ai',
+        '/ai/generative-ai',
+      ]);
     });
   });
 
