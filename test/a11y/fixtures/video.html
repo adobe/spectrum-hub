@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" class="spectrum-edge">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video block fixture</title>
+  <link rel="stylesheet" href="/styles/styles.css">
+  <link rel="stylesheet" href="/blocks/video/video.css">
+</head>
+<body>
+  <main id="main-content">
+    <div class="section">
+      <!-- Link authored: the auto-block puts the block class on the anchor. -->
+      <p>
+        <a class="video auto-block" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">
+          Getting started with Author Kit
+        </a>
+      </p>
+
+      <!-- Link authored MP4: the auto-block matches the .mp4 extension. -->
+      <div id="linked-mp4">
+        <p>
+          <a class="video auto-block" href="/media/beta/media_1c3872ba16e9048.mp4">
+            React Aria sizzle reel
+          </a>
+        </p>
+      </div>
+
+      <!-- A YouTube page that is not a video: the link must survive. -->
+      <div id="not-a-video">
+        <p>
+          <a class="video auto-block" href="https://www.youtube.com/@adobe">Adobe on YouTube</a>
+        </p>
+      </div>
+
+      <!-- Self-hosted MP4 with a poster and a caption, the Motion Guidelines case. -->
+      <div class="block-content self-hosted">
+        <div class="video medium 16-9">
+          <div>
+            <div>
+              <p>
+                <a href="/media/motion/button-bounce.mp4">
+                  <picture>
+                    <img
+                      src="data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
+                      alt="Panel settles with a soft ease-out"
+                      width="799"
+                      height="449"
+                    >
+                  </picture>
+                </a>
+              </p>
+              <p>The panel settles with a soft ease-out rather than stopping abruptly.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authored block sizing an uploaded video, whose link the auto-block
+           pattern also matches. The block must win. -->
+      <div class="block-content owned-link">
+        <div class="video large 4-3">
+          <div>
+            <div>
+              <a class="video auto-block" href="/media/beta/media_1c3872ba16e9048.mp4">
+                React Aria sizzle reel
+              </a>
+            </div>
+            <div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block authored embed, with a caption after the media. -->
+      <div class="block-content embedded">
+        <div class="video large 4-3">
+          <div>
+            <div>
+              <p><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Author Kit in five minutes</a></p>
+              <p>A short tour of the authoring tools.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Adobe Video Publishing Cloud, with authored player params. -->
+      <div class="block-content adobe-authored">
+        <div class="video small">
+          <div>
+            <div>
+              <p><a href="https://video.tv.adobe.com/v/3503885/?learn=on">Spectrum 2 in five minutes</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import init from '/blocks/video/video.js';
+
+    if (new URLSearchParams(location.search).has('lazy-metadata')) {
+      document.querySelector('main').style.paddingBlockStart = '200vh';
+      const link = document.querySelector('a.video');
+      link.textContent = link.href;
+      const adobeLink = document.querySelector('.adobe-authored a');
+      adobeLink.textContent = adobeLink.href;
+    }
+
+    /*
+     * Mirrors the page lifecycle: decorateSections collects both lists before
+     * anything loads, then link blocks load ahead of blocks. Collecting up
+     * front matters, because a link block replaces itself with a div that
+     * would otherwise be picked up as a block and initialized twice.
+     */
+    const linkBlocks = [...document.querySelectorAll('a.video')];
+    const blocks = [...document.querySelectorAll('div.video')];
+    linkBlocks.forEach(init);
+    blocks.forEach(init);
+  </script>
+</body>
+</html>

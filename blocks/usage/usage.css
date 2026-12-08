@@ -51,11 +51,11 @@
       /* Panels/images share a row (unlike stacked mode, where each panel is its own row), so stretch to the tallest image's height */
       align-self: stretch;
 
-      picture {
+      picture:not(.video-stage *) {
         flex: 1;
       }
 
-      img {
+      img:not(.video-stage *) {
         block-size: 100%;
         object-fit: cover;
       }
@@ -85,7 +85,7 @@
     flex-direction: column;
     gap: var(--s2-spacing-100);
 
-    picture {
+    picture:not(.video-stage *) {
       display: block;
       overflow: hidden;
       border-radius: 32px;
@@ -97,7 +97,12 @@
       }
     }
 
-    img {
+    /*
+     * The panel's own media. Scoped away from a player dropped into the
+     * panel: the player's only image is its play/pause glyph, and stretching
+     * that to the panel's width blows it up to the size of the control.
+     */
+    img:not(.video-stage *) {
       display: block;
       inline-size: 100%;
       block-size: auto;

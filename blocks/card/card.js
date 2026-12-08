@@ -81,6 +81,8 @@ function detectPortrait(el, img) {
 }
 
 export default function init(el) {
+  // TODO: Support cards linking directly to MP4s. Video auto-blocking currently
+  // consumes the action link and causes the play glyph to be treated as artwork.
   const rows = [...el.querySelectorAll(':scope > div')];
   let contentCell = null;
   let picContainer = null;

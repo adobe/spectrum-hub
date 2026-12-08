@@ -1,8 +1,26 @@
 /* These columns represent the "Core layout" block along with 2- and 3-column grid layouts. */
 
+/*
+ * The auto-block turns a video link into a player before this block runs, so
+ * a column can hold one. The player's only image is the play button's glyph,
+ * which belongs to the player: wrapping or measuring it treats the control as
+ * the column's artwork and collapses the video.
+ */
+const PLAYER = '.video-stage';
+
+/* The column's own media, the element worth wrapping and sizing. */
+function columnMedia(scope) {
+  return [...scope.querySelectorAll('picture, img')].find((el) => !el.closest(PLAYER)) ?? null;
+}
+
+/* Whether the column shows anything visual, a player included. */
+function holdsMedia(scope) {
+  return Boolean(columnMedia(scope)) || Boolean(scope.querySelector(PLAYER));
+}
+
 /* Remove empty cols so they don't create phantom grid gaps, especially on mobile. */
 function isEmptyCol(col) {
-  return !col.textContent.trim() && !col.querySelector('picture, img');
+  return !col.textContent.trim() && !holdsMedia(col);
 }
 
 /* Marks the img so .col-image's fallback background (see columns.css) only
@@ -27,7 +45,7 @@ function hasMeaningfulContent(nodes) {
 /* The fixed-size image crop box lives on this wrapper (not .col directly) so a
  * caption can sit below it without being clipped by the box's own overflow. */
 function wrapColumnImage(col) {
-  const media = col.querySelector('picture, img');
+  const media = columnMedia(col);
   if (!media) { return null; }
   const existingFigure = col.querySelector('.col-image');
   if (existingFigure) { return existingFigure; }
@@ -70,7 +88,7 @@ function decorateRows(el, rows) {
     row.style = `--child-count: ${cols.length}`;
     decorateCols(cols);
   }
-  if (rows.length && rows.every((row) => row.children.length === 1) && el.querySelector('picture, img')) {
+  if (rows.length && rows.every((row) => row.children.length === 1) && holdsMedia(el)) {
     el.classList.add('centered');
   }
 }
@@ -79,8 +97,8 @@ function detectImageRight(el, rows) {
   const firstMultiColRow = rows.find((row) => row.children.length >= 2);
   if (!firstMultiColRow) { return; }
   const cols = [...firstMultiColRow.children];
-  if (!cols.some((c) => c.querySelector('picture, img'))) { return; }
-  if (!cols[0].querySelector('picture, img')) {
+  if (!cols.some(holdsMedia)) { return; }
+  if (!holdsMedia(cols[0])) {
     el.classList.add('image-right');
   }
 }
@@ -91,8 +109,8 @@ function applyGridLayout(el, rows) {
   if (!multiColRows.length) { return; }
   const hasImageTextRow = multiColRows.some((row) => {
     const cols = [...row.children];
-    return cols.some((c) => c.querySelector('picture, img'))
-      && cols.some((c) => !c.querySelector('picture, img') && c.textContent.trim());
+    return cols.some(holdsMedia)
+      && cols.some((c) => !holdsMedia(c) && c.textContent.trim());
   });
   if (hasImageTextRow) { return; }
   const maxCols = Math.max(...multiColRows.map((r) => r.children.length));

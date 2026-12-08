@@ -8,6 +8,35 @@ const block = {
   readySelector: '.col-1',
 };
 
+test('provider videos use the media spans on either side of text and fill a sole column', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'this test drives its own container widths');
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.route(/^https:\/\/(?:www\.youtube-nocookie\.com|video\.tv\.adobe\.com)\//, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<html lang="en"><body></body></html>',
+  }));
+  await gotoBlock(page, { ...block, path: `${block.path}?providers`, readySelector: '.col iframe' });
+
+  const layouts = await page.locator('.columns').evaluateAll((blocks) => blocks.map((columns) => {
+    columns.style.inlineSize = '1200px';
+    const media = columns.querySelector('.col:has(.video-stage)');
+    const text = columns.querySelector('.col:not(:has(.video-stage))');
+    return {
+      provider: columns.dataset.provider,
+      side: columns.dataset.side,
+      mediaSpan: getComputedStyle(media).gridColumn,
+      textSpan: text ? getComputedStyle(text).gridColumn : null,
+      width: columns.querySelector('.video-stage').getBoundingClientRect().width,
+    };
+  }));
+
+  expect(layouts).toEqual(['youtube', 'adobe'].flatMap((provider) => [
+    { provider, side: 'left', mediaSpan: '1 / 7', textSpan: '7 / 13', width: 572 },
+    { provider, side: 'right', mediaSpan: '7 / 13', textSpan: '1 / 7', width: 572 },
+    { provider, side: 'single', mediaSpan: '1 / -1', textSpan: null, width: 1200 },
+  ]));
+});
+
 test('non-grid columns use responsive default gaps without overriding authored gaps', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'this test drives its own container widths');
 

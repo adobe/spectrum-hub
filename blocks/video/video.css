@@ -1,0 +1,246 @@
+/*
+ * The stage and control rules support the player builder without a .video
+ * wrapper. Block sizing, captions, and provider embeds are scoped to .video,
+ * including auto-blocked videos preserved inside columns and usage panels.
+ */
+
+.video-stage {
+  /*
+   * Static Spectrum 2 tokens are not in the generated token set yet. Keep
+   * these local fallbacks until the generated definitions are available.
+   */
+  --s2-transparent-static-black-750: rgb(0 0 0 / 56%);
+  --s2-transparent-static-black-800: rgb(0 0 0 / 64%);
+  --s2-transparent-static-white-1000: rgb(255 255 255);
+  --video-control-background: var(--s2-transparent-static-black-750);
+  --video-control-background-hover: var(--s2-transparent-static-black-800);
+  --video-control-color: var(--s2-transparent-static-white-1000);
+  --video-stage-background: var(--se-body-background-color);
+
+  /* Placeholder for animation-duration-100. */
+  --video-control-transition-duration: 130ms;
+  --video-control-size: 50px;
+  --video-control-icon-size: 20px;
+  --video-control-inset: var(--s2-spacing-300);
+  --video-stage-radius: var(--s2-corner-radius-950);
+
+  position: relative;
+  inline-size: 100%;
+  overflow: hidden;
+  border-radius: var(--video-stage-radius);
+  background-color: var(--video-stage-background);
+
+  video {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* The whole video is the target; the circle is its visible affordance. */
+  .video-control {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  .video-control:focus-visible {
+    outline: none;
+  }
+
+  .video-control-face {
+    position: absolute;
+    inset-block-end: var(--video-control-inset);
+    inset-inline-end: var(--video-control-inset);
+    display: grid;
+    place-items: center;
+    inline-size: var(--video-control-size);
+    block-size: var(--video-control-size);
+    border-radius: calc(var(--video-control-size) / 2);
+    background-color: var(--video-control-background);
+    backdrop-filter: blur(16px);
+    color: var(--video-control-color);
+    scroll-margin: var(--video-control-inset);
+
+    /* Keep the fixed-white glyph paired with its dark background. */
+    forced-color-adjust: none;
+  }
+
+  .video-control:hover .video-control-face {
+    background-color: var(--video-control-background-hover);
+  }
+
+  .video-control:active .video-control-face {
+    transform: perspective(var(--video-control-size)) translateZ(-2px);
+  }
+
+  /* Inset the ring so the stage's clipping does not crop it. */
+  .video-control:focus-visible .video-control-face {
+    outline: var(--se-focus-indicator-width) solid var(--video-control-color);
+    outline-offset: -6px;
+  }
+
+  .video-control-icon {
+    inline-size: var(--video-control-icon-size);
+    block-size: var(--video-control-icon-size);
+    pointer-events: none;
+  }
+
+  .video-error {
+    position: absolute;
+    inset-block-start: var(--s2-spacing-300);
+    inset-inline: var(--s2-spacing-300);
+    margin: 0;
+    pointer-events: none;
+
+    &:not(.visually-hidden) {
+      padding: var(--s2-spacing-100) var(--s2-spacing-200);
+      border-radius: var(--s2-corner-radius-300);
+      background-color: var(--se-body-background-color);
+      color: var(--se-body-color);
+      font-size: var(--s2-body-size-s);
+      line-height: var(--s2-body-line-height);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .video-control-face {
+      transition: background-color var(--video-control-transition-duration) linear;
+    }
+  }
+}
+
+.video {
+  /*
+   * Everything inside the player is sized in percentages, so a parent that
+   * sizes to content — a centred column, an inline-block, a flex item that
+   * is not stretched — would leave those percentages nothing to resolve
+   * against and collapse the whole thing to zero. Claim the width instead
+   * of inheriting it; the size cap below still applies.
+   */
+  inline-size: 100%;
+
+  /*
+   * Only where the video is a block
+   * in its own right: dropped into another block by the auto-block, it takes
+   * that block's spacing rather than adding its own on top.
+   */
+  .block-content > &,
+  .default-content > & {
+    margin-block: var(--s2-spacing-500) var(--s2-spacing-600);
+  }
+
+  /* Follows the `columns` width scale; small is already 316px there. */
+  &.small {
+    max-inline-size: 316px;
+  }
+
+  &.medium {
+    max-inline-size: 799px;
+  }
+
+  &.large {
+    max-inline-size: 1500px;
+  }
+
+  /*
+   * The control sits further in as the player grows, measured against the
+   * player's own width rather than the viewport's: a large video in a narrow
+   * column needs the same inset a small one does.
+   *
+   * `small` is left out. It is capped at 316px, so it is always in the
+   * narrowest band anyway, and not naming it as a container keeps it on the
+   * 16px default without a query.
+   */
+  &:not(.small) {
+    container: video / inline-size;
+  }
+
+  /* Scoped overrides of the shared stage's default inset. */
+  @container video (width < 450px) {
+    .video-stage {
+      --video-control-inset: var(--s2-spacing-300);
+    }
+  }
+
+  @container video (width >= 450px) and (width < 900px) {
+    .video-stage {
+      --video-control-inset: var(--s2-spacing-400);
+    }
+  }
+
+  @container video (width >= 900px) {
+    .video-stage {
+      --video-control-inset: var(--s2-spacing-500);
+    }
+  }
+
+  &.aspect-16-9 .video-stage {
+    aspect-ratio: 16 / 9;
+  }
+
+  &.aspect-4-3 .video-stage {
+    aspect-ratio: 4 / 3;
+  }
+
+  &.aspect-1-1 .video-stage {
+    aspect-ratio: 1 / 1;
+  }
+
+  &.aspect-9-16 .video-stage {
+    aspect-ratio: 9 / 16;
+  }
+
+  .video-figure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2-spacing-100);
+    margin: 0;
+  }
+
+  /* Matches the image caption in `columns`. */
+  .video-caption {
+    margin: 0;
+    max-inline-size: 80ch;
+    color: var(--se-body-color);
+    font-size: var(--s2-body-size-s);
+    line-height: var(--s2-body-line-height);
+    text-align: start;
+    text-wrap: balance;
+  }
+
+  .video-caption :is(p, li) {
+    margin: 0;
+  }
+
+  /* --- Provider-owned player --- */
+
+  .video-player {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .video-player iframe {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+
+  .video-player iframe:focus-visible {
+    outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
+
+    /* Inset, so the stage's clipping does not eat the ring. */
+    outline-offset: -3px;
+  }
+}

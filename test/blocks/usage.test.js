@@ -1,5 +1,20 @@
 import { expect } from '@esm-bundle/chai';
+import { decorateLink, getConfig, setConfig } from '../../scripts/ak.js';
 import init from '../../blocks/usage/usage.js';
+import initVideo from '../../blocks/video/video.js';
+
+setConfig({
+  hostnames: [],
+  linkBlocks: [
+    { video: '.mp4' },
+    { video: 'https://www.youtube' },
+    { video: 'https://video.tv.adobe.com' },
+  ],
+});
+
+const MP4 = '/media/motion/panel-ease.mp4';
+// 1x1 transparent GIF, so a fixture poster never hits the network.
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 function makeEl(html, ...extraClasses) {
   const el = document.createElement('div');
@@ -384,4 +399,162 @@ describe('usage block', () => {
       expect(el.style.getPropertyValue('--usage-panel-count')).to.equal('0');
     });
   });
+});
+
+describe('usage block, panels holding video', () => {
+  let el;
+
+  afterEach(() => {
+    el?.remove();
+    el = null;
+  });
+
+  function makeVideoPanel(mediaHtml, indicator = 'docheck') {
+    return makeEl(`
+      <div>
+        <div><h2>Motion</h2></div>
+        <div>${mediaHtml}</div>
+      </div>
+      <div>
+        <div>Let the panel settle.</div>
+      </div>
+      <div>
+        <div><span class="icon icon-${indicator}"></span></div>
+      </div>
+    `);
+  }
+
+  const posterLink = `<p><a href="${MP4}"><picture><img src="${PIXEL}" alt="Panel settles softly"></picture></a></p>`;
+
+  async function autoBlockVideos() {
+    const links = [...el.querySelectorAll('a[href]')]
+      .map((link) => decorateLink(getConfig(), link)).filter(Boolean);
+    await Promise.all(links.map(initVideo));
+  }
+
+  it('preserves the auto-blocked player and its playback state', async () => {
+    el = makeVideoPanel(posterLink);
+    await autoBlockVideos();
+    const player = el.querySelector('.video');
+    expect(player).to.exist;
+    const video = player.querySelector('video');
+    video.dispatchEvent(new Event('play'));
+
+    await init(el);
+
+    const panel = el.querySelector('.usage-panel');
+    expect(panel.querySelector('.video')).to.equal(player);
+    expect(panel.querySelector('video')).to.equal(video);
+    expect(panel.querySelector('.video-control').dataset.state).to.equal('playing');
+    expect(panel.querySelector('a[href$=".mp4"]') === null).to.equal(true);
+  });
+
+  it('names the control from the poster alt', async () => {
+    el = makeVideoPanel(posterLink);
+
+    await autoBlockVideos();
+    await init(el);
+
+    expect(el.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal('Play Panel settles softly');
+  });
+
+  it('names the control from link text when the link carries text', async () => {
+    el = makeVideoPanel(`<p><a href="${MP4}">Panel settles softly</a></p>`);
+
+    await autoBlockVideos();
+    await init(el);
+
+    expect(el.querySelector('.video-control').getAttribute('aria-label'))
+      .to.equal('Play Panel settles softly');
+  });
+
+  it('uses a picture wrapped in the link as the poster', async () => {
+    el = makeVideoPanel(posterLink);
+
+    await autoBlockVideos();
+    await init(el);
+
+    expect(el.querySelector('video').getAttribute('poster')).to.equal(PIXEL);
+  });
+
+  it('keeps the indicator badge', async () => {
+    el = makeVideoPanel(posterLink, 'dontcross');
+
+    await autoBlockVideos();
+    await init(el);
+
+    const panel = el.querySelector('.usage-panel');
+    expect(panel.classList.contains('usage-panel-dont')).to.equal(true);
+    expect(panel.querySelector('.usage-indicator') === null).to.equal(false);
+  });
+
+  it('keeps the panel caption', async () => {
+    el = makeVideoPanel(posterLink);
+
+    await autoBlockVideos();
+    await init(el);
+
+    expect(el.querySelector('.usage-panel figcaption').textContent).to.equal('Let the panel settle.');
+  });
+
+  it('leaves an image panel untouched', () => {
+    el = makeVideoPanel(`<picture><img src="${PIXEL}" alt="A still"></picture>`);
+
+    init(el);
+
+    const panel = el.querySelector('.usage-panel');
+    expect(panel.querySelector('picture') === null).to.equal(false);
+    expect(panel.querySelector('video') === null).to.equal(true);
+  });
+
+  it('leaves a link that is not a video alone', () => {
+    el = makeVideoPanel('<p><a href="/guidelines/motion">Read the guidance</a></p>');
+
+    init(el);
+
+    const panel = el.querySelector('.usage-panel');
+    expect(panel.querySelector('video') === null).to.equal(true);
+    expect(panel.querySelector('a[href="/guidelines/motion"]') === null).to.equal(false);
+  });
+
+  it('preserves a player per panel when panels sit side by side', async () => {
+    el = makeEl(`
+      <div>
+        <div>${posterLink}</div>
+        <div><p><a href="${MP4}"><picture><img src="${PIXEL}" alt="Panel snaps shut"></picture></a></p></div>
+      </div>
+      <div>
+        <div>Settles.</div>
+        <div>Snaps.</div>
+      </div>
+      <div>
+        <div><span class="icon icon-docheck"></span></div>
+        <div><span class="icon icon-dontcross"></span></div>
+      </div>
+    `);
+
+    await autoBlockVideos();
+    await init(el);
+
+    expect(el.querySelectorAll('.usage-panel .video-stage').length).to.equal(2);
+    expect([...el.querySelectorAll('.video-control')].map((b) => b.getAttribute('aria-label')))
+      .to.deep.equal(['Play Panel settles softly', 'Play Panel snaps shut']);
+  });
+
+  ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://video.tv.adobe.com/v/3503885/']
+    .forEach((href) => {
+      it(`preserves the provider iframe for ${new URL(href).hostname}`, async () => {
+        el = makeVideoPanel(`<a href="${href}"><img src="${PIXEL}" alt="Panel settles softly"></a>`);
+        await autoBlockVideos();
+        const player = el.querySelector('iframe');
+        expect(player).to.exist;
+
+        await init(el);
+        expect(el.querySelector('.usage-panel iframe')).to.equal(player);
+
+        expect(el.querySelector('.usage-panel iframe').title).to.equal('Panel settles softly');
+        expect(el.querySelector('.usage-caption').textContent).to.equal('Let the panel settle.');
+      });
+    });
 });

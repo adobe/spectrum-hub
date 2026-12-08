@@ -16,10 +16,15 @@ const linkBlocks = [
   { profile: '/tools/widgets/profile' },
   { fragment: '/fragments/' },
   { schedule: '/schedules/' },
-  { youtube: 'https://www.youtube' },
+  // An uploaded video is matched by extension, not by path: every asset in DA
+  // shares the /media/ prefix, so a path pattern would catch images too.
+  { video: '.mp4' },
+  { video: 'https://www.youtube' },
+  { video: 'https://youtu.be' },
+  { video: 'https://video.tv.adobe.com' },
 ];
 
-// Blocks that do not need their own styles
+// Blocks that do not need their own styles.
 const components = ['fragment', 'profile'];
 
 // Setup state of the environment

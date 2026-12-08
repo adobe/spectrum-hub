@@ -262,7 +262,10 @@ decoration and surrounding styles can change the result.
 | `/tools/widgets/search-bar` | `search` |
 | `/tools/widgets/profile` | `profile` |
 | `/fragments/` | `fragment` |
-| `https://www.youtube` | `youtube` |
+| A link ending in `.mp4` | `video` |
+| `https://www.youtube` | `video` |
+| `https://youtu.be` | `video` |
+| `https://video.tv.adobe.com` | `video` |
 
 The first class added to the link becomes the block name. Add a new pattern only
 for a link-driven feature; ordinary authored blocks need no registry entry.

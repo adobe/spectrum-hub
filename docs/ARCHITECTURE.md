@@ -132,6 +132,9 @@ The example loads:
 The additional `vertical` class is a variant and does not affect module
 resolution. The `fragment` and `profile` blocks are CSS opt-outs in
 `scripts.js`; all other blocks load a matching stylesheet automatically.
+Video links inside columns and usage panels are auto-blocked first, then preserved
+by their containing block. Video uses automatic stylesheet loading and the normal
+section-loading sequence rather than requesting its own CSS.
 
 See [Blocks](./BLOCKS.md) for the complete contract.
 

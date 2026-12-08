@@ -31,14 +31,15 @@ export default function init(el) {
 </div>
 ```
 
-`loadBlock()` imports the JavaScript and CSS in parallel, waits for both, then
-calls the default export. An initializer may be synchronous or return a promise.
+`loadBlock()` loads JavaScript and CSS in parallel and waits for both the
+stylesheet and initializer to finish. An initializer may be synchronous or return a promise.
 Initialization failures are logged as block errors rather than silently
 reported as success.
 
-`loadBlock()` requests matching CSS for every block except `fragment` and
-`profile`, which are listed as CSS opt-outs in the `components` array in
-`scripts/scripts.js`.
+`loadBlock()` requests matching CSS for every block except `fragment` and `profile`,
+which are listed as CSS opt-outs in the `components` array in `scripts/scripts.js`.
+Concurrent `loadStyle()` calls share the pending request, so an initializer can
+wait for CSS before changing the DOM without requesting the stylesheet twice.
 
 ## Authored DOM shape
 
@@ -121,7 +122,9 @@ This project has a central block registry spreadsheet in DA at `docs/library/blo
 | `/tools/widgets/profile` | `profile` |
 | `/fragments/` | `fragment` |
 | `/schedules/` | Reserved `schedule` block name; no local block implementation is currently present |
-| YouTube URLs | `youtube` |
+| Links ending in `.mp4` | `video` |
+| YouTube URLs | `video` |
+| Adobe Video Publishing Cloud URLs | `video` |
 
 Use this mechanism only when the content contract is naturally a link.
 
@@ -142,6 +145,10 @@ module evaluation time.
 global surface.
 - Reuse helpers from `scripts/ak.js` and `scripts/utils/` rather than copying
 loading, metadata, icon, or focus behavior.
+- No block imports another. Video links inside `columns` and `usage`
+are auto-blocked before their containing block initializes. Those blocks preserve
+the decorated video rather than constructing their own players. The video block
+owns player behavior and sizing. The standard block loader loads its stylesheet.
 - Await required asynchronous work so `loadBlock()` reflects the block's real
 readiness.
 - Surface invalid required input rather than manufacturing success-shaped
@@ -203,8 +210,8 @@ Block styles are unlayered, so [they override the global styles](https://develop
 | `status-table` | Tabular component status presentation |
 | `table` | General authored table decoration |
 | `tabs` | SWC tab groups built from labels and the following page or fragment sections |
-| `usage` | Recommended/not-recommended media guidance panels |
-| `youtube` | Link-triggered embedded YouTube player |
+| `usage` | Recommended/not-recommended guidance panels, holding images or videos |
+| `video` | Uploaded MP4 with its own play/pause control, or a lazy-loaded YouTube or Adobe Video Publishing Cloud player with the provider's own poster and controls |
 
 Read the implementation before changing an authored contract. Some blocks
 support multiple shapes or infer behavior from row counts, icons, and variant

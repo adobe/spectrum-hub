@@ -10,36 +10,114 @@
 <body>
   <main id="main-content">
     <div class="section">
-      <!-- single stacked panel: [content + media], [caption], [indicator] -->
-      <div class="usage">
-        <div>
+      <!--
+        ak.js wraps a block in .block-content, and usage.css puts its
+        container query there, so the fixture needs it for the side-by-side
+        layout to apply at all.
+      -->
+      <div class="block-content">
+        <!-- single stacked panel: [content + media], [caption], [indicator] -->
+        <div class="usage">
           <div>
-            <h2>Do</h2>
-            <p>Use a single primary action per view.</p>
+            <div>
+              <h2>Do</h2>
+              <p>Use a single primary action per view.</p>
+            </div>
+            <div>
+              <picture>
+                <img
+                  src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                  alt="Example of correct usage"
+                  width="180"
+                  height="120"
+                >
+              </picture>
+            </div>
           </div>
           <div>
-            <picture>
-              <img
-                src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-                alt="Example of correct usage"
-                width="180"
-                height="120"
-              >
-            </picture>
+            <div>Keep the primary action visually distinct.</div>
+          </div>
+          <div>
+            <div><span class="icon icon-docheck"></span></div>
           </div>
         </div>
-        <div>
-          <div>Keep the primary action visually distinct.</div>
-        </div>
-        <div>
-          <div><span class="icon icon-docheck"></span></div>
+      </div>
+
+      <div class="block-content">
+        <!-- side-by-side motion comparison, each panel holding a video -->
+        <div class="usage motion">
+          <div>
+            <div>
+              <p>
+                <a href="/media/motion/settle.mp4">
+                  <picture>
+                    <img
+                      src="data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
+                      alt="Panel settles softly"
+                      width="320"
+                      height="180"
+                    >
+                  </picture>
+                </a>
+              </p>
+            </div>
+            <div>
+              <p>
+                <a href="/media/motion/snap.mp4">
+                  <picture>
+                    <img
+                      src="data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
+                      alt="Panel snaps shut"
+                      width="320"
+                      height="180"
+                    >
+                  </picture>
+                </a>
+              </p>
+            </div>
+          </div>
+          <div>
+            <div>Let the panel settle into place.</div>
+            <div>Do not snap the panel shut.</div>
+          </div>
+          <div>
+            <div><span class="icon icon-docheck"></span></div>
+            <div><span class="icon icon-dontcross"></span></div>
+          </div>
         </div>
       </div>
     </div>
   </main>
   <script type="module">
+    import { decorateLink, loadBlock, setConfig } from '/scripts/ak.js';
     import init from '/blocks/usage/usage.js';
-    document.querySelectorAll('.usage').forEach(init);
+    const config = setConfig({
+      components: ['fragment', 'profile'],
+      hostnames: [],
+      linkBlocks: [
+        { video: '.mp4' },
+        { video: 'https://www.youtube' },
+        { video: 'https://video.tv.adobe.com' },
+      ],
+    });
+    if (new URLSearchParams(location.search).has('images-only')) {
+      document.querySelector('.motion').remove();
+      const picture = document.querySelector('.usage picture');
+      const link = document.createElement('a');
+      link.href = '/guidelines/buttons';
+      picture.replaceWith(link);
+      link.append(picture);
+    }
+    if (new URLSearchParams(location.search).has('providers')) {
+      const links = document.querySelectorAll('.motion a');
+      links[0].href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+      links[1].href = 'https://video.tv.adobe.com/v/3503885/';
+    }
+    const blocks = [...document.querySelectorAll('.usage')];
+    const links = [...document.querySelectorAll('.usage a[href]')]
+      .map((link) => decorateLink(config, link)).filter(Boolean);
+    await Promise.all(links.map(loadBlock));
+    blocks.forEach(init);
   </script>
 </body>
 </html>
