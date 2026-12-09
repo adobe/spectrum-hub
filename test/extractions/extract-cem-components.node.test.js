@@ -11,6 +11,7 @@ import {
 } from '../../deps/swc/extract-cem-components.js';
 import { propKind } from '../../deps/shared/prop-contract.js';
 import { cdnUrlsForCanonicalPath, clearManifestCache } from '../../deps/swc/locate-published-files.js';
+import { resolvePickerOptions } from '../../blocks/playground/playground-data.js';
 
 // fetchCEM/fetchResolvedVersion share the same unpkg-then-jsdelivr CDN fallback
 // (fetchFromCdns) — real global.fetch is stubbed per test and restored after.
@@ -129,6 +130,78 @@ describe('applyResolvedTypes', () => {
 });
 
 describe('collectComponentData', () => {
+  function parsedAttributes(attributes) {
+    return collectComponentData({
+      modules: [{
+        declarations: [{ tagName: 'swc-button', attributes }],
+      }],
+    }, 'swc-button');
+  }
+
+  it('keeps the CEM alias for display and builds picker options from parsedType', () => {
+    const rows = parsedAttributes([{
+      name: 'size',
+      fieldName: 'size',
+      type: { text: 'ElementSize' },
+      parsedType: { text: "'s' | 'm' | 'l' | 'xl'" },
+      inheritedFrom: { name: 'SizedMixin', module: '../core/mixins/sized-mixin.ts' },
+    }]);
+
+    assert.equal(rows[0].type, 'ElementSize');
+    assert.equal(rows[0].kind, 'enum');
+    assert.equal(rows[0].optional, false);
+    assert.deepEqual(resolvePickerOptions('size', rows), ['s', 'm', 'l', 'xl']);
+  });
+
+  it('preserves declaration order and numeric values from parsedType', () => {
+    const rows = parsedAttributes([{
+      name: 'level',
+      fieldName: 'level',
+      type: { text: 'AccordionHeadingLevel' },
+      parsedType: { text: '3 | 2 | 4 | 5 | 6' },
+    }]);
+
+    assert.deepEqual(rows[0].values, [3, 2, 4, 5, 6]);
+    assert.equal(rows[0].kind, 'enum');
+  });
+
+  it('uses undefined for optionality without offering nullish picker values', () => {
+    const rows = parsedAttributes([{
+      name: 'size',
+      fieldName: 'size',
+      type: { text: 'ElementSize | undefined' },
+      parsedType: { text: "'s' | 'm' | 'l' | undefined | null" },
+    }]);
+
+    assert.equal(rows[0].optional, true);
+    assert.deepEqual(rows[0].values, ['s', 'm', 'l']);
+  });
+
+  it('does not turn a mixed open type into a partial picker', () => {
+    const rows = parsedAttributes([{
+      name: 'variant',
+      fieldName: 'variant',
+      type: { text: 'Variant' },
+      parsedType: { text: "'primary' | (string & {})" },
+    }]);
+
+    assert.equal(rows[0].kind, 'unknown');
+    assert.deepEqual(rows[0].values, []);
+  });
+
+  it('classifies a nullable primitive from parsedType without changing its display', () => {
+    const rows = parsedAttributes([{
+      name: 'progress',
+      fieldName: 'progress',
+      type: { text: 'number | null' },
+      parsedType: { text: 'null | number' },
+    }]);
+
+    assert.equal(rows[0].type, 'number | null');
+    assert.equal(rows[0].kind, 'number');
+    assert.deepEqual(rows[0].values, []);
+  });
+
   it('filters one 2nd-gen CEM by tagName and formats declaration attributes', () => {
     const cem = {
       modules: [

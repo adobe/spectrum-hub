@@ -3,8 +3,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "Size delegated from the parent field. Defaults to medium when no parent sets it, though standalone usage is not supported.",

@@ -27,9 +27,14 @@
     "attribute": "size",
     "property": "size",
     "type": "AccordionSize | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
+    "optional": true,
     "description": "The size of the item. Inherited from the parent accordion; controls which\nchevron icon is displayed. Has no effect when the item is used standalone.\nInvalid values are kept as set, warn in dev mode, and render the default.",
     "inheritedFrom": "AccordionItemBase",
     "since": "2.0.0-beta.1"

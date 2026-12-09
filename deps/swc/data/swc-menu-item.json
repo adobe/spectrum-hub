@@ -3,8 +3,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",

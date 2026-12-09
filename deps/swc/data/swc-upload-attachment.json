@@ -3,8 +3,11 @@
     "attribute": "type",
     "property": "type",
     "type": "'card' | 'media'",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "card",
+      "media"
+    ],
     "optional": false,
     "default": "'card'",
     "description": "Visual treatment type for this attachment.",
@@ -14,8 +17,11 @@
     "attribute": "size",
     "property": "size",
     "type": "'m' | 'l'",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "m",
+      "l"
+    ],
     "optional": false,
     "default": "'m'",
     "description": "Tile size for `type=\"media\"` (64px `m`, 96px `l`). Has no effect on `type=\"card\"`.",

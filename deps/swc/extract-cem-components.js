@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { fetchManifest, findCorePackageName } from './locate-published-files.js';
-import { collectResolutionTargets, resolveTargets } from './resolve-attribute-types.js';
+import { collectResolutionTargets, resolveParsedAttributeTypes, resolveTargets } from './resolve-attribute-types.js';
 import { propKind } from '../shared/prop-contract.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -86,14 +86,14 @@ export function applyResolvedTypes(rows, resolvedTypes, tag) {
   return rows;
 }
 
-function formatAttr(a, componentStatus, componentSince) {
+function formatAttr(a, componentStatus, componentSince, parsed) {
   const entry = {
     attribute: a.name,
     property: a.fieldName,
     type: a.type?.text,
-    kind: propKind(a.type?.text, []),
-    values: [],
-    optional: false,
+    kind: propKind(parsed?.type ?? a.type?.text, parsed?.values ?? []),
+    values: parsed?.values ?? [],
+    optional: parsed?.optional ?? false,
   };
   if (a.default) entry.default = a.default;
   if (a.description) entry.description = a.description;
@@ -122,8 +122,10 @@ export function collectComponentData(cem, tag) {
   if (!found) return null;
   const { decl: componentDecl } = found;
 
-  const attrs = (componentDecl.attributes || [])
-    .map((attr) => formatAttr(attr, componentDecl.status, componentDecl.since));
+  const rawAttrs = componentDecl.attributes || [];
+  const parsed = resolveParsedAttributeTypes(rawAttrs);
+  const attrs = rawAttrs
+    .map((attr) => formatAttr(attr, componentDecl.status, componentDecl.since, parsed.get(attr)));
 
   // Deduplicate by attribute name (first wins)
   const seen = new Set();
@@ -192,7 +194,7 @@ async function main() {
   }
 
   // Resolution needs a concrete version to pin the crawl to, which only the daily/CI
-  // path has; the manual `<cem-path>` workflow writes bare alias names instead. A
+  // path has; the manual `<cem-path>` workflow uses only CEM parsedType metadata. A
   // failure degrades to "no resolution this run" rather than aborting — every
   // attribute is still written, with its original type.
   let resolvedTypes = new Map();

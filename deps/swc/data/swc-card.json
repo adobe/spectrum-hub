@@ -3,8 +3,14 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "xs",
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
@@ -15,8 +21,13 @@
     "attribute": "variant",
     "property": "variant",
     "type": "CardVariant",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "primary",
+      "secondary",
+      "tertiary",
+      "quiet"
+    ],
     "optional": false,
     "default": "'primary'",
     "description": "The visual variant of the card.",
@@ -27,8 +38,12 @@
     "attribute": "density",
     "property": "density",
     "type": "CardDensity",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "compact",
+      "regular",
+      "spacious"
+    ],
     "optional": false,
     "default": "'regular'",
     "description": "The density of the card, controlling internal spacing and gaps.",

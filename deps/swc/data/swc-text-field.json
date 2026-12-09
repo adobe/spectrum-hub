@@ -3,8 +3,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
@@ -72,8 +77,14 @@
     "attribute": "type",
     "property": "type",
     "type": "TextFieldType",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "text",
+      "url",
+      "tel",
+      "email",
+      "password"
+    ],
     "optional": false,
     "default": "'text'",
     "description": "Native input type. Unsupported values fall back to `text`.",
@@ -163,9 +174,14 @@
     "attribute": "field-status",
     "property": "fieldStatus",
     "type": "TextFieldStatus | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "disabled",
+      "invalid",
+      "valid",
+      "readonly"
+    ],
+    "optional": true,
     "description": "Sets one interaction or validation status. `undefined` clears authored status.\nAn eligible field with `invalid` fails validation; `valid` does not override\nnative constraints.",
     "inheritedFrom": "TextFieldBase",
     "since": "2.0.0-beta.1"
@@ -174,8 +190,11 @@
     "attribute": "label-position",
     "property": "labelPosition",
     "type": "TextFieldLabelPosition",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "top",
+      "side"
+    ],
     "optional": false,
     "default": "'top'",
     "description": "Position of the visible label relative to the control.",
@@ -186,8 +205,11 @@
     "attribute": "necessity-indicator",
     "property": "necessityIndicator",
     "type": "TextFieldNecessityIndicator",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "icon",
+      "label"
+    ],
     "optional": false,
     "default": "'icon'",
     "description": "Necessity marker added to a visible label. `icon` shows an asterisk only\nwhen required; `label` shows `(required)` or `(optional)`.",

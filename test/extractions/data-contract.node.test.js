@@ -67,10 +67,9 @@ for (const impl of ['rsp', 'swc']) {
 // Each pipeline degrades silently in its own way, so each gets the canary for its own
 // failure mode. A single shared assertion would only ever catch one of them.
 describe('deps/swc/data pipeline canary', () => {
-  // The CEM records a bare alias ("ButtonVariant") for anything not inline in the
-  // source, and a separate pass expands it. One left behind means that pass missed the
-  // row — invisible except as a control with no options.
-  it('leaves no unexpanded CEM alias behind a row with no kind', () => {
+  // Display aliases may remain, but parsedType (or the legacy declaration fallback)
+  // must still supply control metadata. An unknown alias loses its playground control.
+  it('leaves no CEM alias without resolved control metadata', () => {
     const unresolved = allRows('swc').filter((row) => row.kind === 'unknown'
       && /^[A-Z][A-Za-z0-9_$]*$/.test(String(row.type ?? '').trim()));
     assert.deepEqual(unresolved.map((row) => `${row.id}=${row.type}`), []);

@@ -1,8 +1,8 @@
 /**
- * Resolves a SWC attribute's declared type through the TypeScript compiler over
- * CDN-fetched .d.ts files, because the CEM records an unexpanded alias name.
+ * Builds control metadata from the CEM's expanded parsedType expressions locally.
+ * Older manifests fall back to the TypeScript compiler over CDN-fetched .d.ts files.
  *
- * Rungs, most to least authoritative — the CEM misdescribes types in three known
+ * Legacy rungs, most to least authoritative — older CEMs misdescribe types in three known
  * ways, so a later rung is not reliably better:
  *   1. the component's own `static readonly VALID_<MEMBER>S`
  *   2. the direct superclass's declared member
@@ -37,6 +37,31 @@ export function needsResolution(typeText) {
   return BARE_ALIAS_RE.test(trimmed) || LITERAL_UNION_RE.test(trimmed);
 }
 
+// Newer manifests already expand aliases in parsedType, including component-specific
+// size ranges. Compile those expressions locally instead of crawling declarations.
+export function resolveParsedAttributeTypes(rawAttrs) {
+  const attrs = rawAttrs.filter((attr) => attr.parsedType?.text?.trim());
+  if (!attrs.length) return new Map();
+
+  const path = 'cem-attributes.d.ts';
+  const source = attrs.map((attr, index) => `type Attribute${index} = ${attr.parsedType.text};`).join('\n');
+  const { program, checker } = buildProgram(new Map([[path, source]]), new Map(), [path], {
+    noLib: true,
+    strictNullChecks: true,
+  });
+  return new Map(program.getSourceFile(path).statements.map((node, index) => {
+    const type = checker.getTypeAtLocation(node);
+    const nonNullable = checker.getNonNullableType(type);
+    // eslint-disable-next-line no-bitwise
+    const optional = (type.isUnion() ? type.types : [type]).some((member) => Boolean(member.flags & ts.TypeFlags.Undefined));
+    return [attrs[index], {
+      type: typeToDisplayString(checker, nonNullable),
+      values: typeToValues(nonNullable, declaredValueOrder(checker, node)),
+      optional,
+    }];
+  }));
+}
+
 /**
  * Pure — no network/filesystem. Figures out, for each of a component's raw CEM
  * attributes, whether its type needs resolving and which file(s) to look in.
@@ -63,6 +88,7 @@ export function collectResolutionTargets(rawAttrs, {
 
   // eslint-disable-next-line no-restricted-syntax
   for (const attr of rawAttrs) {
+    if (attr.parsedType?.text?.trim()) continue;
     const typeText = attr.type?.text;
     if (!needsResolution(typeText)) continue;
 

@@ -62,8 +62,11 @@
     "attribute": "label-position",
     "property": "labelPosition",
     "type": "LinearProgressLabelPosition",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "top",
+      "side"
+    ],
     "optional": false,
     "default": "'top'",
     "description": "Position of the label relative to the bar.",
@@ -74,9 +77,12 @@
     "attribute": "static-color",
     "property": "staticColor",
     "type": "LinearProgressStaticColor | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "white",
+      "black"
+    ],
+    "optional": true,
     "description": "Static color override for use on images or colored backgrounds.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
@@ -85,8 +91,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
