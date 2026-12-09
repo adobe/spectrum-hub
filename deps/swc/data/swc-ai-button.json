@@ -1,0 +1,52 @@
+[
+  {
+    "attribute": "size",
+    "property": "size",
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "m",
+    "description": "The size of the button: `m`, `l`, or `xl`. Given the intended use cases of the AI button, there's no small size, and `s` renders as `m`.",
+    "inheritedFrom": "SizedMixin",
+    "status": "preview",
+    "since": "2.0.0-beta.7"
+  },
+  {
+    "attribute": "icon",
+    "property": "icon",
+    "type": "AiButtonIcon",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "'ai-mark'",
+    "description": "The icon shown before the label: `ai-mark` (the AI mark),\n`ai-chat-conversation`, `ai-expand`, `ai-fill`, `ai-image`,\n`ai-image-generate`, `ai-layer`, or `ai-search`. An unknown name shows\nthe AI mark.",
+    "status": "preview",
+    "since": "2.0.0-beta.7"
+  },
+  {
+    "attribute": "disabled",
+    "property": "disabled",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "Whether the button is disabled. Removes focusability and prevents\ninteraction.",
+    "inheritedFrom": "ButtonBase",
+    "status": "preview",
+    "since": "2.0.0-beta.7"
+  },
+  {
+    "attribute": "accessible-label",
+    "property": "accessibleLabel",
+    "type": "string | undefined",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "description": "Accessible label forwarded to the internal `<button>` element as\n`aria-label`. Required for icon-only buttons, which have no visible text.",
+    "inheritedFrom": "ButtonBase",
+    "status": "preview",
+    "since": "2.0.0-beta.7"
+  }
+]

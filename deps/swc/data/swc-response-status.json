@@ -2,13 +2,9 @@
   {
     "attribute": "status",
     "property": "status",
-    "type": "\"active\" | \"complete\" | \"stopped\"",
-    "kind": "enum",
-    "values": [
-      "active",
-      "complete",
-      "stopped"
-    ],
+    "type": "ResponseStatusStatus",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'active'",
     "description": "Whole response lifecycle status.",
@@ -44,7 +40,7 @@
     "values": [],
     "optional": false,
     "default": "'mega'",
-    "description": "Status loader artwork shown while `status=\"active\"`, matching\n`swc-prompt-field`'s `loader` attribute for the same underlying control:\na preset name (`cc`, `dc`, `exp`, `analyze`, `mega`) cycles a themed icon\nsequence; an icon name shows a single static icon. Invalid values fall\nback to the `mega` preset.",
+    "description": "Status loader artwork shown while `status=\"active\"`, matching\n`swc-prompt-field`'s `loader` attribute for the same underlying control:\na preset name (`cc`, `dc`, `exp`, `analyze`, `mega`) cycles a themed icon\nsequence; an icon name shows a single static icon. Invalid values are\nkept as set, warn in dev mode, and render the `mega` preset.",
     "since": "2.0.0-beta.3"
   }
 ]

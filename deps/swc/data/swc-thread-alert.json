@@ -1,0 +1,10 @@
+[
+  {
+    "attribute": "variant",
+    "type": "'informative' | 'positive' | 'notice' | 'negative' | 'neutral'",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "description": "Visual status. Defaults to informative when omitted."
+  }
+]

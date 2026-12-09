@@ -2,16 +2,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the divider.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
@@ -30,13 +26,10 @@
   {
     "attribute": "static-color",
     "property": "staticColor",
-    "type": "\"white\" | \"black\"",
-    "kind": "enum",
-    "values": [
-      "white",
-      "black"
-    ],
-    "optional": true,
+    "type": "DividerStaticColor | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
     "description": "The static color variant to use for the divider.",
     "inheritedFrom": "DividerBase",
     "since": "2.0.0-beta.1"

@@ -2,13 +2,9 @@
   {
     "attribute": "variant",
     "property": "variant",
-    "type": "\"informative\" | \"neutral\" | \"negative\"",
-    "kind": "enum",
-    "values": [
-      "neutral",
-      "informative",
-      "negative"
-    ],
+    "type": "TooltipVariant",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'neutral'",
     "description": "The semantic variant of the tooltip.",
@@ -18,16 +14,9 @@
   {
     "attribute": "placement",
     "property": "placement",
-    "type": "\"start\" | \"end\" | \"top\" | \"bottom\" | \"left\" | \"right\"",
-    "kind": "enum",
-    "values": [
-      "top",
-      "bottom",
-      "left",
-      "right",
-      "start",
-      "end"
-    ],
+    "type": "TooltipPlacement",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'top'",
     "description": "Preferred placement of the tooltip relative to its trigger. This is always\nthe consumer's requested side; the resolved physical side (after any\nviewport-driven flip) is reflected as `actual-placement`.",
@@ -49,7 +38,7 @@
   {
     "attribute": "for",
     "property": "for",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
     "optional": false,

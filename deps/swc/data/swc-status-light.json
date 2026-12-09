@@ -2,29 +2,9 @@
   {
     "attribute": "variant",
     "property": "variant",
-    "type": "\"neutral\" | \"positive\" | \"notice\" | \"negative\" | \"fuchsia\" | \"indigo\" | \"magenta\" | \"purple\" | \"seafoam\" | \"yellow\" | \"chartreuse\" | \"celery\" | \"cyan\" | \"pink\" | \"turquoise\" | \"brown\" | \"cinnamon\" | \"silver\" | \"info\"",
-    "kind": "enum",
-    "values": [
-      "neutral",
-      "info",
-      "positive",
-      "negative",
-      "notice",
-      "fuchsia",
-      "indigo",
-      "magenta",
-      "purple",
-      "seafoam",
-      "yellow",
-      "chartreuse",
-      "celery",
-      "cyan",
-      "pink",
-      "turquoise",
-      "brown",
-      "cinnamon",
-      "silver"
-    ],
+    "type": "string",
+    "kind": "text",
+    "values": [],
     "optional": false,
     "default": "'neutral'",
     "description": "Semantic or non-semantic color variant for the status dot.",
@@ -33,16 +13,11 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
-    "description": "The size of the status light.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   }

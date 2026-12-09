@@ -2,13 +2,9 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l"
-    ],
+    "type": "IllustratedMessageSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'m'",
     "description": "The size of the message",
@@ -18,12 +14,9 @@
   {
     "attribute": "orientation",
     "property": "orientation",
-    "type": "\"horizontal\" | \"vertical\"",
-    "kind": "enum",
-    "values": [
-      "vertical",
-      "horizontal"
-    ],
+    "type": "IllustratedMessageOrientation",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'vertical'",
     "description": "The layout orientation",

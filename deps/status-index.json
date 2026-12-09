@@ -159,6 +159,24 @@
       }
     },
     {
+      "name": "AiButton",
+      "label": "Ai Button",
+      "platforms": {
+        "web": {
+          "figma": {
+            "status": "not-available"
+          },
+          "rsp": {
+            "status": "not-available"
+          },
+          "swc": {
+            "status": "available",
+            "context": "Preview"
+          }
+        }
+      }
+    },
+    {
       "name": "AIButton",
       "label": "AI Button",
       "platforms": {
@@ -1424,6 +1442,17 @@
       "name": "MenuSeparator",
       "label": "Menu Separator",
       "platforms": {
+        "web": {
+          "figma": {
+            "status": "not-available"
+          },
+          "rsp": {
+            "status": "not-available"
+          },
+          "swc": {
+            "status": "available"
+          }
+        },
         "ios": {
           "figma": {
             "status": "available",
@@ -1705,6 +1734,24 @@
       }
     },
     {
+      "name": "Radio",
+      "label": "Radio",
+      "platforms": {
+        "web": {
+          "figma": {
+            "status": "not-available"
+          },
+          "rsp": {
+            "status": "not-available"
+          },
+          "swc": {
+            "status": "available",
+            "context": "Stable"
+          }
+        }
+      }
+    },
+    {
       "name": "RadioButton",
       "label": "Radio Button",
       "platforms": {
@@ -1743,7 +1790,8 @@
             "context": "Stable"
           },
           "swc": {
-            "status": "not-available"
+            "status": "available",
+            "context": "Stable"
           }
         }
       }
@@ -2394,6 +2442,23 @@
           "swc": {
             "status": "available",
             "context": "Stable"
+          }
+        }
+      }
+    },
+    {
+      "name": "ThreadAlert",
+      "label": "Thread Alert",
+      "platforms": {
+        "web": {
+          "figma": {
+            "status": "not-available"
+          },
+          "rsp": {
+            "status": "not-available"
+          },
+          "swc": {
+            "status": "available"
           }
         }
       }

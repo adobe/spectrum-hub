@@ -2,12 +2,9 @@
   {
     "attribute": "type",
     "property": "type",
-    "type": "\"card\" | \"media\"",
-    "kind": "enum",
-    "values": [
-      "card",
-      "media"
-    ],
+    "type": "'card' | 'media'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'card'",
     "description": "Visual treatment type for this attachment.",
@@ -16,12 +13,9 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"m\" | \"l\"",
-    "kind": "enum",
-    "values": [
-      "m",
-      "l"
-    ],
+    "type": "'m' | 'l'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'m'",
     "description": "Tile size for `type=\"media\"` (64px `m`, 96px `l`). Has no effect on `type=\"card\"`.",
@@ -46,7 +40,7 @@
     "values": [],
     "optional": false,
     "default": "''",
-    "description": "Accessible label for the dismiss/remove attachment button. When unset, derives\n\"Remove [file name].[file type]\" from the `title` slot's text content, falling\nback to \"Remove attachment\" when no title text is available.",
+    "description": "Accessible label for the dismiss/remove attachment button. When unset, derives\n\"Remove [title]\" from the `title` slot, falling back to \"Remove attachment\".\nAppends nonempty `badge` slot text for media attachments.",
     "since": "2.0.0-beta.3"
   },
   {
@@ -74,10 +68,10 @@
   {
     "attribute": "progress",
     "property": "progress",
-    "type": "number",
+    "type": "number | undefined",
     "kind": "number",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Upload progress percentage (0-100), shown as a `swc-progress-circle`\noverlay on the `type=\"media\"` preview. Hidden when unset or at 100\n(complete); update as the upload advances to show it mid-transfer.\nThe thumbnail itself stays hidden for the whole transfer so a partially\nuploaded asset is never shown; the progress-circle overlay is delayed by\n1s after upload starts, so a fast upload doesn't flash the loading state.",
     "since": "2.0.0-beta.3"
   }

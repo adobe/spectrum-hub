@@ -2,12 +2,9 @@
   {
     "attribute": "type",
     "property": "type",
-    "type": "\"system\" | \"user\"",
-    "kind": "enum",
-    "values": [
-      "system",
-      "user"
-    ],
+    "type": "'system' | 'user'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'user'",
     "description": "`user` — end-aligned; `system` — start-aligned, full width of the column.\nDrives the accessible name of the turn (`User message` vs `System message`).",

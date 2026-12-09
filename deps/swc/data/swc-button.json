@@ -2,14 +2,9 @@
   {
     "attribute": "variant",
     "property": "variant",
-    "type": "\"accent\" | \"negative\" | \"primary\" | \"secondary\"",
-    "kind": "enum",
-    "values": [
-      "primary",
-      "secondary",
-      "accent",
-      "negative"
-    ],
+    "type": "ButtonVariant",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'primary'",
     "description": "The visual variant of the button.\n\n`outline` fill-style is only supported with `primary` and `secondary`.\n`static-color` is only supported with `primary` and `secondary`.",
@@ -18,12 +13,9 @@
   {
     "attribute": "fill-style",
     "property": "fillStyle",
-    "type": "\"fill\" | \"outline\"",
-    "kind": "enum",
-    "values": [
-      "fill",
-      "outline"
-    ],
+    "type": "ButtonFillStyle",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'fill'",
     "description": "The fill style of the button.\n\n`outline` is only supported with `primary` and `secondary` variants.",
@@ -32,13 +24,10 @@
   {
     "attribute": "static-color",
     "property": "staticColor",
-    "type": "\"white\" | \"black\"",
-    "kind": "enum",
-    "values": [
-      "white",
-      "black"
-    ],
-    "optional": true,
+    "type": "ButtonStaticColor | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
     "description": "Static color treatment for display over colored or image backgrounds.\nOnly supported with `primary` and `secondary` variants.",
     "since": "2.0.0-beta.1"
   },
@@ -79,10 +68,10 @@
   {
     "attribute": "pending-label",
     "property": "pendingLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Custom accessible label used during the pending state. When omitted, the\npending label is derived from the resolved non-busy accessible name plus\na busy suffix (e.g. \"Save, busy\").",
     "inheritedFrom": "PendingMixin",
     "since": "2.0.0-beta.1"
@@ -90,17 +79,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the button.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
@@ -119,10 +103,10 @@
   {
     "attribute": "accessible-label",
     "property": "accessibleLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Accessible label forwarded to the internal `<button>` element as\n`aria-label`. Required for icon-only buttons, which have no visible text.",
     "inheritedFrom": "ButtonBase",
     "since": "2.0.0-beta.1"

@@ -24,13 +24,9 @@
   {
     "attribute": "variant",
     "property": "variant",
-    "type": "\"subtle\" | \"balanced\" | \"prominent\"",
-    "kind": "enum",
-    "values": [
-      "subtle",
-      "balanced",
-      "prominent"
-    ],
+    "type": "'subtle' | 'balanced' | 'prominent'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'balanced'",
     "description": "Visual intensity of the AI brand treatment.",
@@ -39,15 +35,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m"
-    ],
+    "type": "'s' | 'm'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'m'",
-    "description": "Size of the prompt field.",
+    "description": "Size of the prompt field. An invalid value is kept as set, warns in dev\nmode, and renders the default (`m`).",
     "since": "2.0.0-beta.3"
   },
   {
@@ -174,20 +167,20 @@
   {
     "attribute": "min-rows",
     "property": "minRows",
-    "type": "number",
+    "type": "number | undefined",
     "kind": "number",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Minimum visible textarea rows before growth; unset relies on the natural single-line height.",
     "since": "2.0.0-beta.3"
   },
   {
     "attribute": "max-rows",
     "property": "maxRows",
-    "type": "number",
+    "type": "number | undefined",
     "kind": "number",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Maximum visible textarea rows before internal scrolling; unset relies on max-block-size alone.",
     "since": "2.0.0-beta.3"
   }

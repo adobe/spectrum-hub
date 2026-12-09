@@ -1,0 +1,142 @@
+[
+  {
+    "attribute": "size",
+    "property": "size",
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
+    "inheritedFrom": "SizedMixin",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "accessible-describedby",
+    "property": "accessibleDescribedby",
+    "type": "string | undefined",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "description": "Space-separated description IDs in the field's document or shadow root.\nCombines with the visible description or error text.",
+    "inheritedFrom": "FieldDescriptionMixin",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "accessible-label",
+    "property": "accessibleLabel",
+    "type": "string",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "default": "''",
+    "description": "Accessible name supplied as `aria-label`.\n`accessible-labelledby` takes precedence when both are set.",
+    "inheritedFrom": "LabellingMixin",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "accessible-labelledby",
+    "property": "accessibleLabelledby",
+    "type": "string | undefined",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "description": "Space-separated label IDs in the field's document or shadow root.\nTakes precedence over `accessible-label` and the visible label.",
+    "inheritedFrom": "LabellingMixin",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "emphasized",
+    "property": "emphasized",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "Emphasis applied to all items' checked indicator.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "field-status",
+    "property": "fieldStatus",
+    "type": "RadioGroupStatus | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "description": "Sets one interaction or validation status; `undefined` clears it.\n`disabled` cascades to every slotted item and blocks form participation.\n`invalid` sets a custom error that blocks form submission even when an\nitem is selected. `readonly` blocks selection changes while keeping focus\nmovement working. `required` is separate.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "name",
+    "property": "name",
+    "type": "string",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "default": "''",
+    "description": "The form control name submitted with the group's selected value.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "selected",
+    "property": "selected",
+    "type": "string",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "default": "''",
+    "description": "The `value` of the currently-selected item. On first update, a slotted\nitem's own declarative `checked` takes precedence over this attribute.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "required",
+    "property": "required",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "Requires a selection for form submission.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "label-position",
+    "property": "labelPosition",
+    "type": "RadioGroupLabelPosition",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "'top'",
+    "description": "Position of the group's label relative to its items.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "orientation",
+    "property": "orientation",
+    "type": "RadioGroupOrientation",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "'vertical'",
+    "description": "Layout direction of the managed items.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "necessity-indicator",
+    "property": "necessityIndicator",
+    "type": "RadioGroupNecessityIndicator",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "'icon'",
+    "description": "How the group's necessity is marked in the visible label. `icon` shows an\nasterisk only when `required`. `label` appends `(required)` when required\nand `(optional)` when not required. Requires a visible label to show.",
+    "inheritedFrom": "RadioGroupBase",
+    "since": "2.0.0-beta.8"
+  }
+]

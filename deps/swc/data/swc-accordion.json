@@ -2,16 +2,11 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
-    "description": "Size applied to all items.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
@@ -28,31 +23,21 @@
   {
     "attribute": "level",
     "property": "level",
-    "type": "4 | 5 | 2 | 3 | 6",
-    "kind": "enum",
-    "values": [
-      2,
-      3,
-      4,
-      5,
-      6
-    ],
+    "type": "AccordionHeadingLevel",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "3",
-    "description": "Heading level applied to every item header (2–6). Defaults to 3.\nValues outside that range are clamped.",
+    "description": "Heading level applied to every item header (2–6). Defaults to 3.\nOther values are kept as set and warn in dev mode. Other numbers render\nthe nearest level, rounded and then clamped (`1` renders `h2`, `7` renders\n`h6`, `4.6` renders `h5`), so the page outline keeps the intended depth;\nnon-numbers render the default.",
     "inheritedFrom": "AccordionBase",
     "since": "2.0.0-beta.1"
   },
   {
     "attribute": "density",
     "property": "density",
-    "type": "\"compact\" | \"regular\" | \"spacious\"",
-    "kind": "enum",
-    "values": [
-      "compact",
-      "regular",
-      "spacious"
-    ],
+    "type": "AccordionDensity",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'regular'",
     "description": "Controls vertical spacing between items.",

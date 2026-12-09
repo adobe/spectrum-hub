@@ -2,29 +2,21 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the button group and its children.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
   {
     "attribute": "orientation",
     "property": "orientation",
-    "type": "\"horizontal\" | \"vertical\"",
-    "kind": "enum",
-    "values": [
-      "horizontal",
-      "vertical"
-    ],
+    "type": "ButtonGroupOrientation",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'horizontal'",
     "description": "The layout direction of the button group.\n\nNote: this property does NOT set `aria-orientation` on the host because\n`aria-orientation` is only meaningful for roles that manage arrow-key\nnavigation (e.g. `toolbar`, `listbox`). Since button-group uses\nsequential Tab navigation (not roving tabindex), the attribute would\nbe invalid.",
@@ -46,13 +38,9 @@
   {
     "attribute": "align",
     "property": "align",
-    "type": "\"start\" | \"center\" | \"end\"",
-    "kind": "enum",
-    "values": [
-      "start",
-      "center",
-      "end"
-    ],
+    "type": "ButtonGroupAlignment",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'start'",
     "description": "The alignment of buttons within the group along the main axis.",

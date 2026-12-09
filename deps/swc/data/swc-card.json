@@ -2,32 +2,21 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\" | \"xs\"",
-    "kind": "enum",
-    "values": [
-      "xs",
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the card.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0"
   },
   {
     "attribute": "variant",
     "property": "variant",
-    "type": "\"primary\" | \"secondary\" | \"tertiary\" | \"quiet\"",
-    "kind": "enum",
-    "values": [
-      "primary",
-      "secondary",
-      "tertiary",
-      "quiet"
-    ],
+    "type": "CardVariant",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'primary'",
     "description": "The visual variant of the card.",
@@ -37,13 +26,9 @@
   {
     "attribute": "density",
     "property": "density",
-    "type": "\"compact\" | \"regular\" | \"spacious\"",
-    "kind": "enum",
-    "values": [
-      "compact",
-      "regular",
-      "spacious"
-    ],
+    "type": "CardDensity",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'regular'",
     "description": "The density of the card, controlling internal spacing and gaps.",

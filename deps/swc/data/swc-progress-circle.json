@@ -2,29 +2,22 @@
   {
     "attribute": "static-color",
     "property": "staticColor",
-    "type": "\"white\" | \"black\"",
-    "kind": "enum",
-    "values": [
-      "white",
-      "black"
-    ],
-    "optional": true,
+    "type": "ProgressCircleStaticColor | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
     "description": "Static color variant for use on different backgrounds.\n\nWhen set to 'white', the component uses white styling for images with a dark tinted background.\n\nWhen set to 'black', the component uses black styling for images with a light tinted background.",
     "since": "2.0.0-beta.1"
   },
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the progress circle.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
@@ -48,7 +41,7 @@
     "values": [],
     "optional": false,
     "default": "null",
-    "description": "Progress value from 0 to 100.\n\nWhen `null` (indeterminate), the component shows a loading animation.\nSetting a number switches to determinate mode. Removing the `progress`\nattribute or setting this property to `null` returns to indeterminate.\nValues outside 0–100 or non-finite numbers are clamped (non-finite becomes 0).\n\nReflected to the `progress` attribute when set; the attribute is omitted when indeterminate.",
+    "description": "Progress value from 0 to 100.\n\nWhen `null` (indeterminate), the component shows a loading animation.\nSetting a number switches to determinate mode. Removing the `progress`\nattribute or setting this property to `null` returns to indeterminate.\nValues outside 0–100, non-finite numbers, and non-numeric text are kept\nas set, warn in dev mode, and render clamped (anything that isn't a\nfinite number renders as 0).\n\nReflected to the `progress` attribute when set; the attribute is omitted when indeterminate.",
     "inheritedFrom": "ProgressCircleBase",
     "since": "2.0.0-beta.1"
   }
