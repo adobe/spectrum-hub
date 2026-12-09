@@ -1,0 +1,26 @@
+[
+  {
+    "attribute": "size",
+    "property": "size",
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
+    "default": "m",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
+    "inheritedFrom": "SizedMixin",
+    "since": "2.0.0-beta.7"
+  },
+  {
+    "attribute": "disabled",
+    "property": "disabled",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "Whether the row is unavailable for interaction.\n\nExposed as `aria-disabled`, never the native `disabled` attribute, so the\nrow keeps its place in the menu's roving tabindex and stays reachable by\narrow keys. A row a user cannot find is a row they cannot be told about.",
+    "inheritedFrom": "MenuItemBase",
+    "since": "2.0.0-beta.7"
+  }
+]

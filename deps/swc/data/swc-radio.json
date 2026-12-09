@@ -1,0 +1,38 @@
+[
+  {
+    "attribute": "value",
+    "property": "value",
+    "type": "string",
+    "kind": "text",
+    "values": [],
+    "optional": false,
+    "default": "''",
+    "description": "Identifies this option as the group's selected value. Plain content\nattribute, not ARIA.",
+    "inheritedFrom": "RadioBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "checked",
+    "property": "checked",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "Kept in sync with the enclosing group's `selected`; never emits `\"mixed\"`.",
+    "inheritedFrom": "RadioBase",
+    "since": "2.0.0-beta.8"
+  },
+  {
+    "attribute": "disabled",
+    "property": "disabled",
+    "type": "boolean",
+    "kind": "boolean",
+    "values": [],
+    "optional": false,
+    "default": "false",
+    "description": "The item's own disabled state. A disabled group also disables the item\nwithout changing this property, so the item's own state returns when the\ngroup is enabled.",
+    "inheritedFrom": "RadioBase",
+    "since": "2.0.0-beta.8"
+  }
+]

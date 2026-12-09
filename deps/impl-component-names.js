@@ -216,6 +216,9 @@ export default {
     "color-handle-and-loupe": {
       "docs": "ColorHandle"
     },
+    "ai-button": {
+      "docsSection": "patterns-ai-toolkit"
+    },
     "conversation-thread": {
       "docsSection": "patterns-ai-toolkit"
     },
@@ -249,6 +252,9 @@ export default {
       "docsSection": "patterns-ai-toolkit"
     },
     "system-message": {
+      "docsSection": "patterns-ai-toolkit"
+    },
+    "thread-alert": {
       "docsSection": "patterns-ai-toolkit"
     },
     "upload-attachment": {

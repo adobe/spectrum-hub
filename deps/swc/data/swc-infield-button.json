@@ -2,14 +2,9 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
     "description": "Size delegated from the parent field. Defaults to medium when no parent sets it, though standalone usage is not supported.",
@@ -43,10 +38,10 @@
   {
     "attribute": "accessible-label",
     "property": "accessibleLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Accessible label forwarded to the internal `<button>` element as\n`aria-label`. Required for icon-only buttons, which have no visible text.",
     "inheritedFrom": "ButtonBase",
     "since": "2.0.0"

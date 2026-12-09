@@ -35,16 +35,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "Controls the illustrated icon scale and container dimensions.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0"
   },
@@ -75,16 +71,11 @@
   {
     "attribute": "drop-effect",
     "property": "dropEffect",
-    "type": "\"copy\" | \"move\" | \"link\" | \"none\"",
-    "kind": "enum",
-    "values": [
-      "copy",
-      "move",
-      "link",
-      "none"
-    ],
+    "type": "'copy' | 'move' | 'link' | 'none'",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
-    "default": "'copy'",
+    "default": "copy",
     "description": "The OS drag-cursor feedback shown while a file is held over the zone.\nMaps directly to `DataTransfer.dropEffect`. Settable via the `drop-effect`\nattribute, but property changes do not reflect back to the attribute\nbecause it controls browser chrome, not component state.",
     "inheritedFrom": "DropzoneBase",
     "since": "2.0.0"

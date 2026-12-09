@@ -7,7 +7,7 @@
     "values": [],
     "optional": false,
     "default": "0",
-    "description": "Current value. Sanitized via `clampedValue` for rendering and\n`aria-valuenow`.",
+    "description": "Current value. Sanitized via `clampedValue` for rendering and\n`aria-valuenow`. Non-numeric text is kept as set, warns in dev mode,\nand renders as the minimum; a removed attribute resets to `0`.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
   },
@@ -19,7 +19,7 @@
     "values": [],
     "optional": false,
     "default": "0",
-    "description": "Bottom of the value range.",
+    "description": "Bottom of the value range. Non-numeric text is kept as set, warns in\ndev mode, and renders as `0`; a removed attribute resets to `0`.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
   },
@@ -31,7 +31,7 @@
     "values": [],
     "optional": false,
     "default": "100",
-    "description": "Top of the value range.",
+    "description": "Top of the value range. Non-numeric text is kept as set, warns in dev\nmode, and renders as `100`; a removed attribute resets to `100`.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
   },
@@ -50,10 +50,10 @@
   {
     "attribute": "value-label",
     "property": "valueLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Custom value text (e.g. `\"1 of 4\"`). Overrides the auto-formatted\nvalue in both rendered text and `aria-valuetext`.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
@@ -61,12 +61,9 @@
   {
     "attribute": "label-position",
     "property": "labelPosition",
-    "type": "\"top\" | \"side\"",
-    "kind": "enum",
-    "values": [
-      "top",
-      "side"
-    ],
+    "type": "LinearProgressLabelPosition",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'top'",
     "description": "Position of the label relative to the bar.",
@@ -76,13 +73,10 @@
   {
     "attribute": "static-color",
     "property": "staticColor",
-    "type": "\"white\" | \"black\"",
-    "kind": "enum",
-    "values": [
-      "white",
-      "black"
-    ],
-    "optional": true,
+    "type": "LinearProgressStaticColor | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
     "description": "Static color override for use on images or colored backgrounds.",
     "inheritedFrom": "LinearProgressMixin",
     "since": "2.0.0-beta.2"
@@ -90,17 +84,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\"",
-    "kind": "enum",
-    "values": [
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the progress bar.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.2"
   },

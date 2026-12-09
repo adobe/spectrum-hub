@@ -34,13 +34,10 @@
   {
     "attribute": "static-color",
     "property": "staticColor",
-    "type": "\"white\" | \"black\"",
-    "kind": "enum",
-    "values": [
-      "white",
-      "black"
-    ],
-    "optional": true,
+    "type": "ActionButtonStaticColor | undefined",
+    "kind": "unknown",
+    "values": [],
+    "optional": false,
     "description": "Static color treatment for display over colored or image backgrounds.",
     "since": "2.0.0-beta.1"
   },
@@ -59,10 +56,10 @@
   {
     "attribute": "pending-label",
     "property": "pendingLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Custom accessible label used during the pending state. When omitted, the\npending label is derived from the resolved non-busy accessible name plus\na busy suffix (e.g. \"Save, busy\").",
     "inheritedFrom": "PendingMixin",
     "since": "2.0.0-beta.1"
@@ -70,18 +67,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\" | \"xs\"",
-    "kind": "enum",
-    "values": [
-      "xs",
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "The size of the button.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.1"
   },
@@ -100,10 +91,10 @@
   {
     "attribute": "accessible-label",
     "property": "accessibleLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
-    "optional": true,
+    "optional": false,
     "description": "Accessible label forwarded to the internal `<button>` element as\n`aria-label`. Required for icon-only buttons, which have no visible text.",
     "inheritedFrom": "ButtonBase",
     "since": "2.0.0-beta.1"

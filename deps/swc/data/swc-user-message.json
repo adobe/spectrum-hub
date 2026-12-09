@@ -2,16 +2,12 @@
   {
     "attribute": "type",
     "property": "type",
-    "type": "\"copy\" | \"card\" | \"media\"",
-    "kind": "enum",
-    "values": [
-      "copy",
-      "card",
-      "media"
-    ],
+    "type": "UserMessageType",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'copy'",
-    "description": "Visual content type for the user message bubble.",
+    "description": "Visual content type. Defaults to `copy` for message text.",
     "since": "2.0.0-beta.3"
   }
 ]

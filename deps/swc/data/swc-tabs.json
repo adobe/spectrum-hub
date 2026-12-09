@@ -2,12 +2,9 @@
   {
     "attribute": "keyboard-activation",
     "property": "keyboardActivation",
-    "type": "\"manual\" | \"automatic\"",
-    "kind": "enum",
-    "values": [
-      "manual",
-      "automatic"
-    ],
+    "type": "KeyboardActivation",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "automatic",
     "description": "Whether selection follows keyboard focus (`automatic`, default) or the\nuser must press Enter or Space to activate (`manual`). Prefer `manual`\nwhen tab panels are expensive to render or not fully present in the DOM.",
@@ -17,12 +14,9 @@
   {
     "attribute": "density",
     "property": "density",
-    "type": "\"compact\" | \"regular\"",
-    "kind": "enum",
-    "values": [
-      "regular",
-      "compact"
-    ],
+    "type": "TabDensity",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "regular",
     "description": "Layout density: `regular` (default) or `compact` (reduced tab spacing).",
@@ -32,14 +26,11 @@
   {
     "attribute": "direction",
     "property": "direction",
-    "type": "\"horizontal\" | \"vertical\"",
-    "kind": "enum",
-    "values": [
-      "horizontal",
-      "vertical"
-    ],
+    "type": "TabsDirection",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
-    "default": "'horizontal'",
+    "default": "horizontal",
     "description": "The layout direction of the tab list: `horizontal` (default) or `vertical`.",
     "inheritedFrom": "TabsBase",
     "since": "2.0.0-beta.1"

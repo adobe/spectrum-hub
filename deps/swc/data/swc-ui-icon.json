@@ -2,20 +2,9 @@
   {
     "attribute": "icon",
     "property": "icon",
-    "type": "\"arrow\" | \"add\" | \"asterisk\" | \"checkmark\" | \"chevron\" | \"corner-triangle\" | \"cross\" | \"dash\" | \"drag-handle\" | \"link-out\"",
-    "kind": "enum",
-    "values": [
-      "arrow",
-      "add",
-      "asterisk",
-      "checkmark",
-      "chevron",
-      "corner-triangle",
-      "cross",
-      "dash",
-      "drag-handle",
-      "link-out"
-    ],
+    "type": "UiIconName",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "description": "The logical UI icon to render, matching a key in the icon-set registry (for\nexample `chevron` or `corner-triangle`). Reflected so RTL mirroring can key off\nthe host attribute regardless of whether a consumer sets `icon` via markup or a\nproperty binding.",
     "since": "2.0.0-beta.5"
@@ -23,18 +12,12 @@
   {
     "attribute": "size",
     "property": "size",
-    "type": "\"s\" | \"m\" | \"l\" | \"xl\" | \"xs\"",
-    "kind": "enum",
-    "values": [
-      "xs",
-      "s",
-      "m",
-      "l",
-      "xl"
-    ],
+    "type": "ElementSize",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "m",
-    "description": "T-shirt icon size.",
+    "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
     "since": "2.0.0-beta.5"
   },

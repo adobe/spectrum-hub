@@ -2,7 +2,7 @@
   {
     "attribute": "aspect-ratio",
     "property": "aspectRatio",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
     "optional": false,
@@ -13,7 +13,7 @@
   {
     "attribute": "width",
     "property": "width",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
     "optional": false,
@@ -24,7 +24,7 @@
   {
     "attribute": "height",
     "property": "height",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
     "optional": false,
@@ -35,12 +35,9 @@
   {
     "attribute": "fit",
     "property": "fit",
-    "type": "\"cover\" | \"contain\"",
-    "kind": "enum",
-    "values": [
-      "cover",
-      "contain"
-    ],
+    "type": "AssetFit",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'cover'",
     "description": "How slotted image/SVG content fits within the asset's box.",
@@ -62,7 +59,7 @@
   {
     "attribute": "accessible-label",
     "property": "accessibleLabel",
-    "type": "string",
+    "type": "string | undefined",
     "kind": "text",
     "values": [],
     "optional": false,
@@ -73,13 +70,9 @@
   {
     "attribute": "background",
     "property": "background",
-    "type": "\"transparent\" | \"solid\" | \"checkerboard\"",
-    "kind": "enum",
-    "values": [
-      "transparent",
-      "solid",
-      "checkerboard"
-    ],
+    "type": "AssetBackground",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'transparent'",
     "description": "The background shown behind slotted content: `transparent` (no\nbackground), a `solid` color, or an opacity `checkerboard`.",
@@ -89,13 +82,9 @@
   {
     "attribute": "load-state",
     "property": "loadState",
-    "type": "\"loading\" | \"loaded\" | \"error\"",
-    "kind": "enum",
-    "values": [
-      "loading",
-      "loaded",
-      "error"
-    ],
+    "type": "AssetLoadState",
+    "kind": "unknown",
+    "values": [],
     "optional": false,
     "default": "'loading'",
     "description": "The load status of the slotted `<img>`: `'loading'` while its request is\nin flight, `'loaded'` on success, `'error'` on failure. Immediately\n`'loaded'` for a slotted `<svg>` or no slotted content, since there's\nnothing asynchronous to wait for. Set internally by Asset; a consumer\ninfluences it only by changing what's slotted, not by setting it\ndirectly.",
