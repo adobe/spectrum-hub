@@ -34,7 +34,7 @@ export default {
     "help-text": {
       "docs": "Form"
     },
-    "in-line-message": {
+    "inline-message": {
       "docs": "Alert",
       "export": "Alert",
       "package": "ai"
@@ -216,6 +216,10 @@ export default {
     "color-handle-and-loupe": {
       "docs": "ColorHandle"
     },
+    "inline-message": {
+      "docs": "ThreadAlert",
+      "docsSection": "patterns-ai-toolkit"
+    },
     "radio-button": {
       "docs": "Radio"
     },
@@ -257,9 +261,6 @@ export default {
     "system-message": {
       "docsSection": "patterns-ai-toolkit"
     },
-    "thread-alert": {
-      "docsSection": "patterns-ai-toolkit"
-    },
     "upload-attachment": {
       "docsSection": "patterns-ai-toolkit"
     },
@@ -293,8 +294,12 @@ export default {
     "snackbars-and-toasts": {
       "canonical": "Toast"
     },
+    "toggle-button-same-labels": {
+      "docs": "ToggleButton"
+    },
     "toggle-buttons": {
-      "canonical": "ToggleButton"
+      "canonical": "ToggleButtonSameLabels",
+      "docs": "ToggleButton"
     }
   },
   "android": {

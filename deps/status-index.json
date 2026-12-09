@@ -164,7 +164,10 @@
       "platforms": {
         "web": {
           "figma": {
-            "status": "not-available"
+            "status": "available",
+            "figmaSource": "s2-web",
+            "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
+            "figmaPageId": "36942:1997"
           },
           "rsp": {
             "status": "available",
@@ -1167,8 +1170,8 @@
       }
     },
     {
-      "name": "InLineMessage",
-      "label": "In Line Message",
+      "name": "InlineMessage",
+      "label": "Inline Message",
       "platforms": {
         "web": {
           "figma": {
@@ -1184,7 +1187,9 @@
             "secondary": "Use alert"
           },
           "swc": {
-            "status": "not-available"
+            "status": "available",
+            "upstreamName": "ThreadAlert",
+            "secondary": "Use thread alert"
           }
         }
       }
@@ -1863,9 +1868,10 @@
         "web": {
           "figma": {
             "status": "available",
+            "figmaPageSource": "Select box group",
             "figmaSource": "s2-web",
             "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
-            "figmaPageId": "9966:49777"
+            "figmaPageId": "39222:105831"
           },
           "rsp": {
             "status": "available",
@@ -2403,23 +2409,6 @@
       }
     },
     {
-      "name": "ThreadAlert",
-      "label": "Thread Alert",
-      "platforms": {
-        "web": {
-          "figma": {
-            "status": "not-available"
-          },
-          "rsp": {
-            "status": "not-available"
-          },
-          "swc": {
-            "status": "available"
-          }
-        }
-      }
-    },
-    {
       "name": "Thumbnail",
       "label": "Thumbnail",
       "platforms": {
@@ -2473,21 +2462,6 @@
       }
     },
     {
-      "name": "ToggleButton",
-      "label": "Toggle Button",
-      "platforms": {
-        "ios": {
-          "figma": {
-            "status": "available",
-            "figmaSource": "s2-ios",
-            "figmaFile": "OQExiy8bX0pRqee71eAWX6",
-            "figmaPageId": "5703:13400"
-          },
-          "page": "toggle-buttons"
-        }
-      }
-    },
-    {
       "name": "ToggleButtonDistinctContent",
       "label": "Toggle Button (distinct Content)",
       "platforms": {
@@ -2502,6 +2476,20 @@
       }
     },
     {
+      "name": "ToggleButtonDistinctLabels",
+      "label": "Toggle Button (distinct Labels)",
+      "platforms": {
+        "ios": {
+          "figma": {
+            "status": "available",
+            "figmaSource": "s2-ios",
+            "figmaFile": "OQExiy8bX0pRqee71eAWX6",
+            "figmaPageId": "5703:13400"
+          }
+        }
+      }
+    },
+    {
       "name": "ToggleButtonSameContent",
       "label": "Toggle Button (same Content)",
       "platforms": {
@@ -2511,6 +2499,22 @@
             "figmaSource": "s2-android",
             "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
             "figmaPageId": "3987:38598"
+          },
+          "page": "toggle-buttons",
+          "upstreamName": "ToggleButton"
+        }
+      }
+    },
+    {
+      "name": "ToggleButtonSameLabels",
+      "label": "Toggle Button (same Labels)",
+      "platforms": {
+        "ios": {
+          "figma": {
+            "status": "available",
+            "figmaSource": "s2-ios",
+            "figmaFile": "OQExiy8bX0pRqee71eAWX6",
+            "figmaPageId": "19252:41159"
           },
           "page": "toggle-buttons",
           "upstreamName": "ToggleButton"

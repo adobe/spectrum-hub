@@ -7,5 +7,6 @@
   { "name": "Standard Dialog", "context": "Use dialog" },
   { "name": "Standard Panel",  "context": "Use UEC" },
   { "name": "Takeover Dialog", "context": "Use dialog" },
-  { "name": "Text Area",       "context": "Use text field" }
+  { "name": "Text Area",       "context": "Use text field" },
+  { "name": "Inline Message",       "context": "Use thread alert" }
 ]
