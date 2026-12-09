@@ -1,15 +1,4 @@
 {
-  "web": {
-    "figma": {
-      "status": "not-available"
-    },
-    "rsp": {
-      "status": "not-available"
-    },
-    "swc": {
-      "status": "available"
-    }
-  },
   "ios": {
     "figma": {
       "status": "available",

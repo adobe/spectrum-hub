@@ -216,6 +216,9 @@ export default {
     "color-handle-and-loupe": {
       "docs": "ColorHandle"
     },
+    "radio-button": {
+      "docs": "Radio"
+    },
     "ai-button": {
       "docsSection": "patterns-ai-toolkit"
     },
