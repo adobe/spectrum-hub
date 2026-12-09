@@ -154,27 +154,55 @@ describe('action-button block', () => {
   });
 
   describe('#chat — ask ai', () => {
-    it('replaces the anchor with a <button>', () => {
+    it('replaces the anchor with a <button>', async () => {
       const a = makeAnchor({ href: '/tools/widgets/ask-ai#chat' });
       document.body.append(a);
-      actionButton(a);
+      await actionButton(a);
       expect(document.body.querySelector('button')).to.not.be.null;
     });
 
-    it('click calls the configured log function', () => {
+    it('identifies the chat launcher as a dialog action without eagerly creating chat', async () => {
       const a = makeAnchor({ href: '/tools/widgets/ask-ai#chat' });
       document.body.append(a);
-      actionButton(a);
-      document.body.querySelector('button').click();
-      expect(logStub.calledOnce).to.be.true;
+      await actionButton(a);
+      const button = document.body.querySelector('button');
+      expect(button.getAttribute('aria-haspopup')).to.equal('dialog');
+      expect(document.querySelector('.chat')).to.be.null;
     });
 
-    it('click passes the expected message to log', () => {
-      const a = makeAnchor({ href: '/tools/widgets/ask-ai#chat' });
+    it('opens one chat dialog on repeated activation', async () => {
+      const a = makeAnchor({ href: '/tools/widgets/action-button#chat' });
+      const fetchStub = sinon.stub(window, 'fetch').callThrough();
+      fetchStub.withArgs('/fragments/private/ai-chat.plain.html')
+        .resolves(new Response('<div><h1>Hello.</h1></div><div><ul><li>Question?</li></ul></div>'));
       document.body.append(a);
-      actionButton(a);
-      document.body.querySelector('button').click();
-      expect(logStub.calledWith('You asked AI something')).to.be.true;
+      await actionButton(a);
+      const button = document.body.querySelector('button');
+      try {
+        button.click();
+        button.click();
+        for (let i = 0; i < 100 && !document.querySelector('.chat se-dialog[data-state]'); i += 1) {
+          await new Promise((resolve) => { setTimeout(resolve, 10); });
+        }
+        expect(document.querySelectorAll('.chat se-dialog[open]')).to.have.length(1);
+        expect(document.querySelector('.chat se-dialog').dataset.state).to.equal('ready');
+        document.querySelector('.chat se-dialog').close();
+      } finally {
+        fetchStub.restore();
+      }
+    });
+
+    it('removes the chat widget for anonymous CDN visitors', async () => {
+      setConfig({ log: logStub, cdnEnv: true });
+      const a = makeAnchor({ href: '/tools/widgets/action-button#chat' });
+      document.body.append(a);
+      try {
+        await actionButton(a);
+        expect(document.querySelector('a, button')).to.be.null;
+        expect(document.querySelector('.chat')).to.be.null;
+      } finally {
+        setConfig({ log: logStub });
+      }
     });
   });
 

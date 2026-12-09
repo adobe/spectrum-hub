@@ -1,4 +1,6 @@
-import { getScheme, getConfig, setScheme } from '../../scripts/ak.js';
+import {
+  getScheme, getConfig, setScheme, removeForAudience,
+} from '../../scripts/ak.js';
 import { SEARCH_ANNOUNCE_EVENT } from '../../scripts/utils/nav-events.js';
 import { setColorScheme as setSectionScheme } from '../section-metadata/section-metadata.js';
 
@@ -6,6 +8,7 @@ const { log } = getConfig();
 const LAZY_TIMEOUT = 3000;
 
 const loadSearch = () => import('../search/search.js');
+const chatLoading = new WeakSet();
 
 function handleColorScheme() {
   const scheme = getScheme() === 'dark-scheme' ? 'light-scheme' : 'dark-scheme';
@@ -46,8 +49,27 @@ const handleSearch = async (e) => {
   });
 };
 
-function handleAi() {
-  log('You asked AI something');
+async function handleAi(event) {
+  const button = event.currentTarget;
+  if (chatLoading.has(button)) { return; }
+  chatLoading.add(button);
+  button.setAttribute('aria-busy', 'true');
+  try {
+    const { openChat } = await import('../chat/chat.js');
+    chatLoading.delete(button);
+    await openChat(button);
+  } catch (error) {
+    log(error);
+    const notice = document.createElement('span');
+    notice.className = 'chat-launch-error';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = 'Chat could not load. Reload the page to try again.';
+    button.parentElement.querySelector('.chat-launch-error')?.remove();
+    button.after(notice);
+  } finally {
+    button.removeAttribute('aria-busy');
+    chatLoading.delete(button);
+  }
 }
 
 function handleSettings() {
@@ -86,10 +108,19 @@ export default async function actionButton(a) {
   // Hash-based widgets (#action, #scheme, ...) key off the hash; path-based
   // widgets (e.g. search) carry no hash and key off the widget name.
   const buttonProps = BUTTONS[a.hash.replace('#', '')] ?? BUTTONS[widget];
+  if (buttonProps?.click === handleAi) {
+    await removeForAudience({ privateEl: a });
+    if (!a.isConnected) { return; }
+  }
   if (buttonProps) {
     const button = document.createElement('button');
     button.className = a.className;
     button.dataset.widget = widget;
+    if (buttonProps.click === handleAi) {
+      button.type = 'button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-expanded', 'false');
+    }
     if (buttonProps.click) {
       button.addEventListener('click', buttonProps.click);
     }

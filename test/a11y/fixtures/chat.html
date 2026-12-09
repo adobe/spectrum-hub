@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" class="spectrum-edge">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Header chat fixture</title>
+  <meta name="header-path" content="/fragments/nav/ai-chat-header">
+  <link rel="stylesheet" href="/styles/styles.css">
+  <link rel="stylesheet" href="/blocks/header/header.css">
+  <link rel="stylesheet" href="/blocks/action-button/action-button.css">
+  <script type="importmap">{"imports":{"lit":"/deps/lit/dist/index.js"}}</script>
+</head>
+<body>
+  <header class="header"></header>
+  <main id="main-content">
+    <div class="section">
+      <h1>Header chat fixture</h1>
+      <a href="#main-content">Background link</a>
+    </div>
+  </main>
+  <script type="module">
+    import { setConfig, setScheme } from '/scripts/ak.js';
+    import initHeader from '/blocks/header/header.js';
+    import '/deps/components/dist/swc-tooltip/index.js';
+
+    setConfig({
+      components: [],
+      hostnames: [window.location.hostname],
+      linkBlocks: [{ 'action-button': '/tools/widgets/action-button' }],
+      cdnEnv: new URL(window.location).searchParams.has('cdn'),
+    });
+    setScheme(document.body);
+    await initHeader(document.querySelector('header'));
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

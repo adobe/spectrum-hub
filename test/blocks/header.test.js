@@ -46,11 +46,11 @@ describe('header block', () => {
     it('calls fetch with the metadata override path when header metadata is set', async () => {
       const meta = document.createElement('meta');
       meta.name = 'header-path';
-      meta.content = '/custom/nav';
+      meta.content = '/fragments/nav/ai-chat-header';
       document.head.append(meta);
       const stub = stubFetch(sandbox);
       await init(el);
-      expect(stub.calledOnceWith('/custom/nav')).to.be.true;
+      expect(stub.calledOnceWith('/fragments/nav/ai-chat-header')).to.be.true;
     });
 
     it('does nothing when the fragment fetch fails', async () => {

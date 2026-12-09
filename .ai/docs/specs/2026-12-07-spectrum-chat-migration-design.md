@@ -1,7 +1,36 @@
 # Spectrum chat migration
 
-Status: Discovery. This records questions and recommendations, not an approved
-design or implementation plan.
+Status: The user approved starting the header-to-chat UI implementation on
+`algolia-chat`. Production engine selection, agent access, and persistence remain
+unresolved. The right-aligned, non-modal panel direction and nearly full-width
+mobile presentation were confirmed on 2026-12-08 and are implemented in the
+disconnected shell.
+
+## First implementation slice
+
+The first slice wires the existing auto-blocked action-button widget to one
+`se-dialog` from `deps/se/se.js`, reusing
+the current shared SWC AI Toolkit bundle. It loads only on activation and reads
+welcome content from `/fragments/private/ai-chat`, with locale
+prefixes. Missing or invalid content produces a non-blocking notice and retry.
+
+Development pages use existing `header-path` metadata with
+`/fragments/nav/ai-chat-header`. The normal header default is unchanged. Chat is
+created on activation and is never authored as a block on a page.
+
+This feature follows existing private-content audience rules, including private
+visibility off CDN in local, authoring, and preview environments. The server
+owns authorization and private-path protection. Public-documentation retrieval
+does not make the chat feature public.
+
+This slice is explicitly disconnected. SWC suggestion buttons preview the
+selected question in the disabled composer. No agent requests or simulated
+answers are shipped. Sending messages, streamed answers, citations, feedback,
+and same-tab conversation retention still belong to the later engine integration.
+
+The code does not add a header link or publish the welcome fragment in DA.
+See the [implementation plan](../plans/2026-12-08-header-chat-flow.md) and
+[chat block documentation](../../../blocks/chat/README.md).
 
 ## Goal and confirmed decisions
 
@@ -11,6 +40,11 @@ design or implementation plan.
 - The first release uses a site-wide launcher, not placement limited to an
   authored chat page or selected pages. Exact page exclusions remain undecided.
 - The launcher is a shared header action, not a floating control.
+- The launcher is the `/tools/widgets/action-button#chat` widget. Chat itself
+  is never page-authored. Use `/fragments/nav/ai-chat-header` through existing
+  `header-path` metadata during development.
+- Chat is available only under existing private-content access rules, not a
+  separate IMS profile, email-domain, or group check.
 - Generated follow-up suggestions are the only POC extra selected for launch.
   The proposed basic controls remain the working baseline.
 - Keep the conversation across navigation and reloads within the same tab.
@@ -18,8 +52,9 @@ design or implementation plan.
   behavior before selecting storage or making privacy claims.
 - Authors can edit the greeting and sample prompts through one shared DA
   fragment. This decision does not authorize publishing or changing DA content.
-- The shared fragment uses a greeting paragraph followed by bulleted sample
-  questions. Each question's text is its label and submitted prompt.
+- The shared `/fragments/private/ai-chat` fragment uses an H1 welcome message,
+  an EDS section divider, and a bulleted list of suggested prompts in the next
+  section. Each question's text is its label and submitted prompt.
 - Recommend three concise sample questions to authors, but display all authored
   questions in order without silently truncating the list.
 - If welcome content cannot load or is invalid, keep chat usable, show a
@@ -29,8 +64,85 @@ design or implementation plan.
 - Reuse existing elements and behavior where practical. Prefer simple code over
   new frameworks, generic adapter systems, or unnecessary configuration.
 - Plan in this checkout. Do not switch to or modify the AI Toolkit worktree.
-- No implementation, deployment, content publication, or commits are authorized
-  by this discovery document.
+- The user authorized the first UI implementation slice after this discovery.
+  Deployment, content publication, and commits have not been authorized.
+
+## DA behavior reference and panel design
+
+The user selected DA's simpler chat as a behavior reference and supplied a
+rough visual design on 2026-12-08. Borrow its interactions, not its backend,
+editor context, panel registry, or controller stack.
+
+The source comparison used `adobe/da-nx` revision
+`74ba803a91d2f73420a88d8bfa380063469d5940`:
+
+- [Chat UI](https://github.com/adobe/da-nx/blob/74ba803a91d2f73420a88d8bfa380063469d5940/nx2/blocks/chat/chat.js):
+  prompt prefilling, near-bottom scrolling, clear/stop behavior, and separation
+  between presentation and conversation state.
+- [Chat controller](https://github.com/adobe/da-nx/blob/74ba803a91d2f73420a88d8bfa380063469d5940/nx2/blocks/chat/chat-controller.js):
+  a DA-specific service protocol, not an interchangeable Algolia client.
+- [Persistence](https://github.com/adobe/da-nx/blob/74ba803a91d2f73420a88d8bfa380063469d5940/nx2/blocks/chat/utils/persistence.js):
+  IndexedDB history outlives the selected same-tab requirement. Do not copy it.
+- `chat-ao` adds episodes, artifacts, permissions, plan approvals, and
+  Coworker/CMA integrations. These remain outside Hub's selected scope.
+
+### Presentation
+
+- Keep `deps/se/se.js`'s `se-dialog`, opened non-modally through its public API.
+  The page stays interactive and scrollable. Do not add a backdrop, focus trap,
+  docked app-frame layout, or resizable-panel infrastructure.
+- Position the panel over the right side of the page, below the site header,
+  with a bounded desktop width and viewport gutters. It does not reflow the
+  documentation.
+- On narrow screens, use the same panel nearly full-width below the header.
+  Do not introduce a full-screen view or bottom-sheet interaction.
+- Keep the panel's header and composer in place while the conversation scrolls.
+  Follow the mock's assistant title, Beta badge, New chat action, and close
+  control. Do not reproduce its simulated responses or test-scenario controls.
+- Use a short slide/fade from the right when opening and closing. Honor
+  `prefers-reduced-motion` by removing the motion.
+- Opening moves focus into chat. Closing restores focus to the launcher when
+  focus belongs to chat, without pulling focus from someone using the page.
+  Escape within the panel closes it; unrelated page interactions keep their
+  own keyboard behavior.
+- Closing hides the panel without destroying its conversation or draft.
+  Reopening reuses the same instance and does not automatically send a prompt.
+
+### Connected conversation behavior
+
+- Use the [SWC conversational playground](https://spectrum-web-components.adobe.com/?path=/story/patterns-ai-toolkit-conversational-pattern-playground--playground)
+  as the component-composition and event reference: one suggestion group,
+  a heading slot, and suggestion items emitting `swc-suggestion` with
+  `detail.label`. The user confirmed prefilling rather than the playground's
+  immediate-submit behavior.
+- Selecting a suggested prompt fills the composer for review, rather than
+  submitting immediately. The disconnected shell can already preview the
+  selection, but its composer remains disabled and it cannot send.
+- New chat stops any active generation and resets the conversation through
+  the engine's supported API, returning to the authored welcome content.
+- Stop interrupts generation through the engine. Streamed messages follow
+  incoming content only while the visitor is near the bottom of the transcript.
+- Keep message history, streaming, cancellation, and reset in one Algolia
+  conversation engine. Add only the UI connection it actually requires.
+- Sending, reset, stop, and streaming remain gated on the engine integration.
+  The current shell must not enable nonfunctional engine controls, send real
+  requests, or simulate answers to imitate the mock.
+
+### Integration constraints
+
+Existing private-content rules, header metadata, the action-button widget,
+private welcome fragment, and activation-only loading remain unchanged.
+Same-tab continuity must not become cross-session IndexedDB history.
+
+The generated toolkit stylesheet includes document-root defaults. Chat imports
+it through a block-owned cascade layer and resets those defaults within that
+layer, preserving tokens and registered properties without changing the
+generated bundle. Opening and closing chat must preserve the page's root font
+sizing, color scheme, and background. Browser regressions cover that invariant
+alongside non-modal interaction, focus, reduced motion, and narrow viewports.
+
+The production guideline destination and other privacy requirements remain
+under Q10. Do not infer a production policy URL from the mock.
 
 ## Evidence from the initial inspection
 
@@ -48,7 +160,8 @@ describe local source, not a verified production service.
 | `spectrum-chat/scripts/sync-adapter.mjs` | Copies built files from a separate `algolia-chat` checkout. | Establish upstream revision, permission to distribute, and update ownership before treating copied bundles as a supported dependency. |
 | `spectrum-chat/README.md` | Warns that the development setup used an admin key. Agent configuration is referenced by hosted IDs. | Do not copy `.env`. Verify browser-safe access and hosted configuration separately. |
 | Hub `package.json` | Pins Spectrum WC to `2.0.0-beta.6`; the POC declares `^2.0.0-beta.7`. | Resolve compatibility deliberately. Do not assume the existing imports are sufficient. |
-| Hub `deps/components/build.js` and AI Toolkit checkpoint `c0fc6cc5` | The checkpoint adds component imports and tests, but records unresolved duplicate registration and shared-dependency identity failures. | Treat it as reusable groundwork, not a finished prerequisite. |
+| Initial Hub AI Toolkit checkpoint `c0fc6cc5` | This historical checkpoint recorded duplicate registration and shared-dependency identity failures. | Do not treat those historical failures as the current shared bundle's status. |
+| Current Hub `deps/components/dist/patterns/ai-toolkit/index.js` | The user's new branch provides a shared AI Toolkit entry and combined-import regression tests. | Reuse this bundle rather than the earlier individual toolkit bundles. |
 | Hub `blocks/search/search.js` | References the same Algolia application and `spectrum-docs-public` index as the POC. | Verify existing retrieval before proposing another indexer. |
 | Hub `docs/ARCHITECTURE.md` | Blocks load on demand from document-authored content. | Keep chat behavior in its feature boundary and decide authored versus shared placement explicitly. |
 
@@ -164,7 +277,7 @@ focused checks wherever possible instead of asking the user to guess.
 | Q6 | Can the existing hosted agent be used for production, with a browser-safe restricted key and acceptable usage limits? | Verify agent configuration, ownership, permissions, quotas, and origin restrictions with the service owner. Do not read or copy secret values. | Official integration docs specify search-only authentication. Actual agent and key restrictions remain unverified. |
 | Q7 | Does the existing public index provide suitable coverage and complete citation fields? | Inspect record and agent contracts, then use an authorized, focused live evaluation. Do not rebuild or publish the index during discovery. | Open. |
 | Q8 | What is the smallest reliable Spectrum dependency build for the selected template? | Inspect beta.6/beta.7 compatibility and shared dependency registration. Reuse viable checkpoint work without importing its known failures. | Open. |
-| Q9 | What should authors configure, and what should remain fixed in code? | Derive the minimum contract from Q2 and Q3. Avoid an author-facing agent or theme configuration system by default. | Confirmed: greeting paragraph and bulleted questions; content failure shows a notice without blocking chat. Path remains open. |
+| Q9 | What should authors configure, and what should remain fixed in code? | Derive the minimum contract from Q2 and Q3. Avoid an author-facing agent or theme configuration system by default. | Confirmed: `/fragments/private/ai-chat`, H1 welcome message, section divider, and three suggested prompts. Display all authored questions. Content failure shows a non-blocking notice. |
 | Q10 | What privacy notice, feedback destination, transcript retention, and usage controls are required? | Inspect engine behavior and existing site policy; obtain product/service-owner decisions where needed. Public retrieval does not make visitor prompts non-sensitive. | Open. |
 | Q11 | What evidence is required before rollout, and who enables it on the site? | Agree on acceptance cases, preview placement, production approval, and a simple disable path. | Open. |
 
@@ -205,20 +318,28 @@ Status: Content format and non-blocking failure behavior confirmed.
   approach for reading fragment data without decorating other blocks. Follow
   this approach, not its silent empty-result fallback.
 - `blocks/header/header.js` shows how shared fragment paths use the configured
-  locale prefix. Confirm the chat fragment's actual path and locale policy
-  before implementing it.
+  locale prefix and already supports `header-path` metadata.
+- `scripts/ak.js` exposes `removeForAudience()`. Reuse it for launcher and
+  chat-entry gating without changing the existing private-content rules.
+- `deps/se/se.js` supplies `se-dialog`. Use its native-dialog behavior rather
+  than owning a second dialog implementation. Manual activation, an accessible
+  label, and CSS parts let the mounted chat reuse it without private shadow-DOM
+  access. Existing auto-opening consumers retain their behavior.
 
 ### Confirmed format
 
-One shared DA document containing a single content section:
+One shared DA document at `/fragments/private/ai-chat` containing two sections:
 
-- One paragraph containing the welcome greeting.
-- One unordered list containing the sample questions, in display order.
+- An H1 containing the welcome message in the first section.
+- An EDS section divider.
+- An unordered list containing three suggested prompts in the next section.
 
 For example:
 
 ```text
-Ask me about Spectrum components, foundations, and accessibility.
+# Ask me about Spectrum components, foundations, and accessibility.
+
+---
 
 - What states does the Slider support?
 - How is the Spectrum typography scale defined?
@@ -244,7 +365,11 @@ Set the engine's per-group count from the parsed list rather than exposing a
 configurable cap. Handle an empty list without setting a zero-valued count,
 which the supplied engine rejects.
 
-Fragment path and rich-text handling are not yet approved.
+Localized requests use the configured prefix and `.plain.html`, for example
+`/fr/fragments/private/ai-chat.plain.html`. Its two top-level section wrappers
+represent the EDS section divider. Extract the H1 and list as plain text. Do not
+render denied response bodies or substitute a `/public/` fragment.
+
 The user confirmed that unavailable or invalid welcome content does not block
 chat. On fetch or validation failure, show a non-blocking notice and omit the
 unavailable content. Log the failure explicitly and keep the composer available.
@@ -264,10 +389,11 @@ without a new adapter framework:
   `hasSection` is false.
 - The engine accepts welcome copy through its `strings` configuration. Its
   welcome payload reads `strings.empty.helper`, which the POC template renders
-  with `data-algolia-text="helper"`. Map the authored paragraph to this existing
-  field rather than inventing a greeting API or calling `engage()`.
+  with `data-algolia-text="helper"`. Map the authored H1 text to this existing
+  field and render that binding as the welcome heading in Hub's template,
+  rather than inventing a greeting API or calling `engage()`.
 - These JSON values are implementation details built from parsed plain text.
-  Authors still edit a paragraph and list, not JSON.
+  Authors still edit an H1 and a list in separate sections, not JSON.
 - Configure the clone before insertion, preserving the POC's initialization
   order. On content failure, omit authored copy and sample questions rather
   than accidentally retaining the POC's example content.
@@ -282,11 +408,14 @@ These findings come from source inspection, not a browser integration test.
 
 ## Launcher integration options
 
-Status: Shared header action selected. Exact authored link and header content
-changes still need verification.
+Status: Shared header action selected. The development header is
+`/fragments/nav/ai-chat-header`, selected through `header-path` metadata.
+Its chat link is `/tools/widgets/action-button#chat`. DA placement remains
+unpublished by this implementation.
 
 `blocks/action-button/action-button.js` already defines a `chat` action, but
-its `handleAi()` only logs a placeholder message. Its search action demonstrates
+its `handleAi()` only logged a placeholder message at initial inspection.
+The first UI slice replaces it with a lazy import. Its search action demonstrates
 loading a feature module on interaction. Reuse the existing action mechanism
 if the launcher belongs in shared navigation.
 
@@ -317,7 +446,7 @@ external clarification, but independent Hub decisions can proceed.
 The user selected one shared DA fragment for the greeting and sample prompts.
 Recommend keeping the engine configuration and UI template in code, with a
 straightforward enable/disable setting. Do not require authors to add a chat
-block on every page or expose agent IDs, extension selection, and theme JSON
+block anywhere or expose agent IDs, extension selection, and theme JSON
 as content controls. Reuse Hub's fragment fetching and parsing patterns before
 introducing a new content format.
 
@@ -336,7 +465,7 @@ questions displayed. Next define panel behavior across full-page navigation
 without weakening activation-only loading or assuming unresolved persistence
 support.
 Code-owned settings remain a recommendation, not approved design.
-External-agent readiness, component compatibility, fragment path, and privacy
+External-agent readiness, component compatibility, and privacy
 requirements remain separate open items.
 
 ## Proposed acceptance areas

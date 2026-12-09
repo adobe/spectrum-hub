@@ -1,0 +1,186 @@
+@import url("../../deps/components/dist/patterns/ai-toolkit/index.css") layer(spectrum-chat-toolkit);
+
+@layer spectrum-chat-toolkit {
+  /* Keep toolkit tokens and registrations, not its document-wide defaults. */
+  :root {
+    all: revert-layer;
+  }
+}
+
+.chat {
+  --chat-gutter: var(--s2-spacing-300);
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: clip;
+  pointer-events: none;
+
+  se-dialog::part(dialog) {
+    position: fixed;
+    inset: calc(var(--sh-header-height) + var(--chat-gutter)) var(--chat-gutter) auto auto;
+    box-sizing: border-box;
+    inline-size: min(34rem, calc(100% - 2 * var(--chat-gutter)));
+    block-size: calc(100dvh - var(--sh-header-height) - 2 * var(--chat-gutter));
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--s2-gray-300);
+    border-radius: var(--s2-corner-radius-800);
+    background: var(--s2-gray-25);
+    color: var(--s2-gray-900);
+    font-family: var(--s2-font-family);
+    font-size: var(--s2-body-size-s);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateX(var(--s2-spacing-500));
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
+  }
+
+  se-dialog[open]::part(dialog) {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-delay: 0s;
+
+    @starting-style {
+      opacity: 0;
+      transform: translateX(var(--s2-spacing-500));
+    }
+  }
+
+  se-dialog::part(content) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    max-block-size: none;
+    padding: var(--s2-spacing-300);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2-spacing-100);
+    overflow: hidden;
+  }
+
+  .chat-heading,
+  .chat-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s2-spacing-75);
+  }
+
+  .chat-heading {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+
+  .chat-actions {
+    flex-shrink: 0;
+  }
+
+  .chat-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2-spacing-300);
+  }
+
+  .chat-title {
+    margin: 0;
+    font-size: var(--s2-heading-size-s);
+    font-weight: var(--s2-heading-font-weight);
+  }
+
+  .chat-beta {
+    padding: var(--s2-spacing-50) var(--s2-spacing-100);
+    border-radius: var(--s2-corner-radius-100);
+    background: var(--s2-gray-100);
+    font-size: var(--s2-body-size-xs);
+  }
+
+  h1 {
+    margin-block-start: 0;
+    font-size: var(--s2-heading-size-m);
+  }
+
+  h2 {
+    font-size: var(--s2-heading-size-s);
+  }
+
+  .chat-status {
+    margin: 0 0 var(--s2-spacing-300);
+    font-size: var(--s2-body-size-s);
+    overflow-wrap: anywhere;
+  }
+
+  .chat-body {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+
+  swc-suggestion-item {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  swc-prompt-field {
+    flex-shrink: 0;
+    min-inline-size: 0;
+  }
+
+  button {
+    min-block-size: 44px;
+    padding-inline: var(--s2-spacing-200);
+    border: 1px solid var(--s2-gray-500);
+    border-radius: var(--s2-corner-radius-500);
+    background: var(--s2-gray-75);
+    color: var(--s2-gray-900);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled,
+  button[aria-disabled="true"] {
+    color: var(--s2-gray-600);
+    cursor: default;
+  }
+
+  .chat-close {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  button:focus-visible,
+  .chat-body:focus-visible {
+    outline: 2px solid var(--s2-blue-900);
+    outline-offset: calc(-1 * var(--s2-spacing-50));
+  }
+}
+
+@media (width >= 800px) {
+  .chat {
+    --chat-gutter: var(--s2-spacing-500);
+
+    se-dialog::part(content) {
+      padding: var(--s2-spacing-400);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat {
+    se-dialog::part(dialog) {
+      transition: none;
+    }
+  }
+}

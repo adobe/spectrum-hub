@@ -23,7 +23,7 @@
 
     &:hover,
     &:focus-visible {
-        background-color: rgb(from var(--s2-gray-1000) r g b / 12%);
+      background-color: rgb(from var(--s2-gray-1000) r g b / 12%);
     }
   }
 
@@ -44,4 +44,23 @@
 
 sh-search + .action-button {
   display: none;
+}
+
+.action-button[aria-haspopup] {
+  gap: 6px;
+  padding-inline: var(--s2-spacing-300);
+  border-color: var(--se-button-border-color);
+  border-width: var(--se-border-width-200);
+  border-style: solid;
+  border-radius: var(--s2-corner-radius-800);
+  font-family: var(--s2-font-family);
+  font-weight: var(--button-font-weight);
+  line-height: var(--s2-component-m-bold-line-height);
+  outline-offset: 0;
+  transition: outline-offset 0.2s;
+
+  &:focus-visible {
+    outline: var(--se-focus-indicator-width) solid var(--s2-blue-900);
+    outline-offset: var(--s2-spacing-50);
+  }
 }

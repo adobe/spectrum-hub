@@ -574,7 +574,9 @@ class SEDisclosure extends LitElement {
 
 class SEDialog extends LitElement {
   static properties = {
-    open: { type: Boolean },
+    open: { type: Boolean, reflect: true },
+    manual: { type: Boolean },
+    accessibleLabel: { type: String, attribute: 'accessible-label' },
     overflow: { type: String },
     heading: { type: String },
     closedby: { type: String },
@@ -585,7 +587,9 @@ class SEDialog extends LitElement {
     super.connectedCallback();
     this.shadowRoot.adoptedStyleSheets = styles;
     // Automatically show if added to the dom
-    setTimeout(() => { this.showModal(); }, 20);
+    if (!this.manual) {
+      setTimeout(() => { this.showModal(); }, 20);
+    }
   }
 
   updated() {
@@ -603,6 +607,7 @@ class SEDialog extends LitElement {
       return;
     }
     this._dialog.showModal();
+    this.open = true;
     this.findCloseButtons();
   }
 
@@ -618,13 +623,16 @@ class SEDialog extends LitElement {
 
   show() {
     this._dialog.show();
+    this.open = true;
   }
 
   close() {
     this._dialog.close();
+    this.open = false;
   }
 
   onClose(e) {
+    this.open = this._dialog.open;
     this.dispatchEvent(new Event('close', e));
   }
 
@@ -635,10 +643,12 @@ class SEDialog extends LitElement {
   render() {
     return html`
       <dialog
+        part="dialog"
+        aria-label=${this.accessibleLabel || nothing}
         closedby=${this.closedby || nothing}
         class="se-dialog ${this.overflow ? `overflow-${this.overflow}` : ''}"
         @close=${this.onClose}>
-        <div class="se-dialog-inner">
+        <div class="se-dialog-inner" part="content">
           ${this.heading ? html`<p class="heading-size-m">${this.heading}</p>` : nothing}
           <slot></slot>
         </div>
