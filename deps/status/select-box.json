@@ -2,9 +2,10 @@
   "web": {
     "figma": {
       "status": "available",
+      "figmaPageSource": "Select box group",
       "figmaSource": "s2-web",
       "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
-      "figmaPageId": "9966:49777"
+      "figmaPageId": "39222:105831"
     },
     "rsp": {
       "status": "available",

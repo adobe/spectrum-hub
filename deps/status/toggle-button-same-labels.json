@@ -4,8 +4,9 @@
       "status": "available",
       "figmaSource": "s2-ios",
       "figmaFile": "OQExiy8bX0pRqee71eAWX6",
-      "figmaPageId": "5703:13400"
+      "figmaPageId": "19252:41159"
     },
-    "page": "toggle-buttons"
+    "page": "toggle-buttons",
+    "upstreamName": "ToggleButton"
   }
 }

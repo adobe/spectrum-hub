@@ -13,7 +13,9 @@
       "secondary": "Use alert"
     },
     "swc": {
-      "status": "not-available"
+      "status": "available",
+      "upstreamName": "ThreadAlert",
+      "secondary": "Use thread alert"
     }
   }
 }

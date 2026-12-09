@@ -41,6 +41,15 @@
       }
     }
   },
+  "SelectBox": {
+    "web": {
+      "figma": {
+        "status": "available",
+        "figmaSource": "s2-web",
+        "figmaPageSource": "Select box group"
+      }
+    }
+  },
   "Slider": {
     "web": {
       "figma": {
@@ -157,9 +166,10 @@
       "package": "snackbar"
     }
   },
-  "ToggleButton": {
+  "ToggleButtonSameLabels": {
     "ios": {
-      "page": "toggle-buttons"
+      "page": "toggle-buttons",
+      "upstreamName": "ToggleButton"
     }
   },
   "ToggleButtonSameContent": {

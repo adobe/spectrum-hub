@@ -304,8 +304,15 @@
     "source": "s2-ios",
     "platform": "ios",
     "figmaFile": "OQExiy8bX0pRqee71eAWX6",
-    "name": "Toggle button",
+    "name": "Toggle button (distinct labels)",
     "figmaPageId": "5703:13400"
+  },
+  {
+    "source": "s2-ios",
+    "platform": "ios",
+    "figmaFile": "OQExiy8bX0pRqee71eAWX6",
+    "name": "Toggle button (same labels)",
+    "figmaPageId": "19252:41159"
   },
   {
     "source": "ai-toolkit",
@@ -332,7 +339,7 @@
     "source": "ai-toolkit",
     "platform": "web",
     "figmaFile": "3WdX799d7ptEVA6RuTESXs",
-    "name": "In-line message",
+    "name": "Inline message",
     "figmaPageId": "23851:4051"
   },
   {
@@ -509,6 +516,13 @@
     "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
     "name": "Button",
     "figmaPageId": "9308:53906"
+  },
+  {
+    "source": "s2-web",
+    "platform": "web",
+    "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
+    "name": "Button (AI)",
+    "figmaPageId": "36942:1997"
   },
   {
     "source": "s2-web",
@@ -873,6 +887,13 @@
     "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
     "name": "Select box",
     "figmaPageId": "9966:49777"
+  },
+  {
+    "source": "s2-web",
+    "platform": "web",
+    "figmaFile": "xHBWBBIe2eo5vwoCeNrC4Q",
+    "name": "Select box group",
+    "figmaPageId": "39222:105831"
   },
   {
     "source": "s2-web",
