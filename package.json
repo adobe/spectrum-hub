@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Powerfully simple experiences.",
   "scripts": {
+    "chat:configure": "node --env-file=.env tools/chat/configure.js",
     "lint:js": "eslint .",
     "lint:css": "stylelint blocks/**/*.css styles/*.css",
     "lint": "npm run lint:js && npm run lint:css",

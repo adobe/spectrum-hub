@@ -77,14 +77,16 @@ async function loadWelcome(region) {
     paragraph.textContent = 'Welcome content could not load. You can still close and reopen chat.';
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'chat-welcome-retry';
     button.textContent = 'Retry welcome content';
-    button.addEventListener('click', () => loadWelcome(region));
     notice.append(paragraph, button);
     content = notice;
   }
   const restoreFocus = retry === document.activeElement;
   region.replaceChildren(content);
   const dialog = region.closest('se-dialog');
+  const template = dialog.querySelector('template[slot="welcome"]');
+  if (template) { template.content.replaceChildren(region.cloneNode(true)); }
   if (restoreFocus && dialog.open) {
     (region.querySelector('button') || dialog.querySelector('.chat-close')).focus();
   }
@@ -110,6 +112,10 @@ async function populate(el, state) {
     region.addEventListener('swc-suggestion', ({ detail }) => { prompt.value = detail.label; });
     status.textContent = 'Chat is not connected yet. Sending messages will be available after the Algolia integration is configured.';
     await loadWelcome(region);
+    if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+      const { default: connectLocal } = await import('./local.js');
+      await connectLocal(state.dialog);
+    }
     state.dialog.dataset.state = 'ready';
   } catch (error) {
     getConfig().log(error);
@@ -157,6 +163,10 @@ async function init(el) {
   el.append(dialog);
   const state = { dialog, opener: null, ready: null };
   instances.set(el, state);
+  dialog.addEventListener('click', (event) => {
+    const retry = event.target instanceof Element && event.target.closest('.chat-welcome-retry');
+    if (retry) { loadWelcome(retry.closest('.chat-welcome-region')); }
+  });
   const close = () => {
     const restoreFocus = dialog.contains(document.activeElement);
     dialog.close();

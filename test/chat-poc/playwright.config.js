@@ -6,7 +6,7 @@ export default defineConfig({
   reporter: 'list',
   workers: 1,
   use: {
-    baseURL: 'https://chat-poc.test',
+    baseURL: 'http://localhost:3000',
     serviceWorkers: 'block',
   },
   projects: [

@@ -25,3 +25,5 @@ test-results/
 .superpowers/
 tools/indexer/out/
 workers/website-lambda/env.json
+blocks/chat/chat.local.json
+blocks/chat/chat.local.example.json

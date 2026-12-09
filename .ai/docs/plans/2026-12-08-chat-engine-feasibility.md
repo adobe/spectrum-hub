@@ -48,8 +48,8 @@ deterministic responses. Production modules remain unchanged.
   separate from normal CI and accessibility suites.
 - `test/chat-poc/chat-poc.spec.js`: local route isolation, fake streaming
   transport, real-engine behavioral assertions, and runtime fingerprint evidence.
-- `test/chat-poc/mount.js`: test-only inline engine and minimal SWC template,
-  configured before insertion into the existing dialog.
+- `test/chat-poc/mount.js`: original test-only inline mounting module. The
+  approved localhost milestone below moves it to `blocks/chat/engine.js`.
 - `blocks/chat/README.md`: opt-in command, required artifact, and limitations.
 - `.ai/docs/specs/2026-12-07-spectrum-chat-migration-design.md`: confirmed
   decisions and observed results, separate from unverified requirements.
@@ -146,13 +146,18 @@ and send/stop actions remain engine-bound. Recheck whether this projection is
 necessary against beta.8 rather than carrying a version-specific workaround
 forward without evidence.
 
-The fixture uses an intercepted HTTPS origin because the engine requires
-secure-context `crypto.randomUUID()`. No HTTPS server, certificate bypass,
-development proxy, or live backend is used. Known Typekit font requests are
-blocked and use fallback fonts. Unexpected external requests fail the suite.
+The original fixture used an intercepted HTTPS origin because the engine
+requires secure-context `crypto.randomUUID()`. The localhost suite now uses
+intercepted HTTP loopback, which is also a secure context. No test server,
+certificate bypass, development proxy, or live backend is used by this suite.
+Known Typekit font requests are blocked and use fallback fonts. Unexpected
+external requests fail the suite.
 
 ## Remaining work outside this slice
 
+- The user approved a separate localhost live integration on 2026-12-09.
+  The steps below extend this plan; the feasibility results above remain
+  historical mocked-transport evidence.
 - Rerun compatibility and interaction stability after the automated beta.8
   dependency update. Keep the approved editable-draft behavior even if the
   component implementation changes.
@@ -164,3 +169,139 @@ blocked and use fallback fonts. Unexpected external requests fail the suite.
   records. The local test uses a complete absolute URL, not an assumed docs base.
 - Complete generated-content safety, connected accessibility, error-state copy,
   live-answer evaluation, and the remaining controlled-preview acceptance work.
+
+## Next milestone: localhost live connection
+
+**Goal:** Send real prompts from Hub's existing panel to the working POC's
+Algolia application and primary agent without deploying Hub or vendoring the
+engine.
+
+**Files and responsibilities:**
+
+- `blocks/chat/chat.js`: invoke the local connector only after activation and
+  only on loopback hostnames.
+- `blocks/chat/local.js`: fetch and validate optional
+  `/blocks/chat/chat.local.json`; report malformed configuration or load failures.
+- `blocks/chat/engine.js`: configure the external engine and reuse the supported
+  template bindings already exercised by feasibility tests.
+- `tools/chat/configure.js` and `.gitignore`: generate the ignored local
+  configuration without committing a key.
+- `test/chat-poc/chat-poc.spec.js`: exercise the actual shell-to-engine route,
+  configuration failures, remote-host isolation, and conversation behavior.
+- `test/a11y/blocks/chat.spec.js`: isolate disconnected-shell checks from any
+  developer's live configuration.
+- `blocks/chat/README.md`: local setup and manual live-proof procedure.
+
+**Execution:**
+
+- [x] Change the opt-in behavioral suite to use the real localhost connector.
+  First observe the enabled-composer assertion fail without an explicit test
+  mounting function.
+- [x] Add checks for missing/invalid configuration, a failed runtime load, and
+  no configuration or runtime requests on a remote hostname.
+- [x] Extract the tested templates into the real adapter. The local connector
+  must use the configured application, key, primary agent, index, and local
+  runtime URL. Missing configuration leaves the existing disconnected shell.
+  Invalid configuration must produce a visible error, never a mocked answer.
+- [x] Run the opt-in suite, disconnected-shell accessibility checks, ESLint,
+  and whitespace validation. Do not claim these establish live retrieval.
+- [x] Use the user-supplied, confirmed search key only in ignored local
+  configuration. Verify the local runtime URL. Never inspect `.env` or print keys.
+- [ ] Configure the existing agent's retrieval tool for the five indices listed
+  in the design. Verify key access and public-only contents.
+- [ ] Verify a real completion request and source evidence for each intended
+  index. Do not capture credentials in screenshots, traces, or committed files.
+
+Use the existing verification commands above. There is no authorization to
+commit, push, publish DA content, or deploy this new milestone.
+
+### Live access evidence (2026-12-09)
+
+The user supplied the generated integration snippet and confirmed its key is
+the search API key. That key was used only in ignored local configuration for
+the initial demonstration, not in tracked files.
+
+The user subsequently approved sourcing the local key from the repository's
+`.env` variable `ALGOLIA_SEARCH_API_KEY` instead of the integration snippet.
+`npm run chat:configure` uses Node's built-in environment-file support to
+generate ignored `blocks/chat/chat.local.json` using non-secret defaults in the
+generator. The example JSON was removed at the user's request; both local JSON
+paths are ignored to prevent accidental additions if the example is recreated.
+It rejects a missing or blank search key and includes no other environment
+variables. Tests use dummy credentials and temporary files. Neither actual key
+belongs in documentation, tests, or commits. The browser still receives the
+search key for direct requests. This does not authorize an admin key or reading
+the sibling POC's `.env`.
+
+The generator's three Node tests passed, including missing/blank-key rejection
+without overwriting an existing configuration and credential-free output.
+Run them with `node --test test/chat-poc/configure.node.test.js`.
+ESLint also passed for the generator, its tests, and the chat integration files.
+After the user corrected Hub's `.env`, configuration generation succeeded.
+The ignored local configuration now uses `ALGOLIA_SEARCH_API_KEY` rather than
+the earlier documentation-supplied key. Both values were checked against all
+pending tracked changes and nonignored new files without printing either key.
+The `.env` file and generated configuration remain ignored and untracked.
+The replacement key has not yet been verified in a live conversation.
+
+A real read-only multi-index search against application `464UXSQJQC` returned
+HTTP 200, with records from all five requested indices:
+
+| Index | Matches in the observed empty-query response |
+| --- | ---: |
+| `spectrum-docs-public` | 205 |
+| `crawled-react-spectrum-docs` | 1182 |
+| `crawled-react-aria-docs` | 852 |
+| `crawled-design-data` | 3543 |
+| `crawled-spectrum-web-components` | 53 |
+
+These are observed counts, not fixed expectations or answer-quality metrics.
+This confirms live index access, not that the chat agent currently retrieves
+from all five. No agent configuration was changed.
+
+The existing runtime URL on localhost port 5199 returned HTTP 200.
+Unauthenticated shell requests to the Hub root and authored fragments returned
+HTTP 401. The browser canvas also initially displayed `401 Unauthorized` at the
+Hub root. This does not establish that the normal homepage is usable.
+
+The browser then successfully opened the existing static header fixture at
+`http://localhost:3000/test/a11y/fixtures/chat.html`, displayed the real header
+and authored welcome content, and opened the panel through **Ask AI**. No
+Playwright routes, fetch overrides, mock transport, or fallback content were
+installed for this browser session.
+
+Submitting “What are Spectrum design tokens, and which documentation pages
+explain them? Cite your sources.” produced a live answer in Hub's panel.
+Browser resource timing recorded the completion endpoint on
+`464uxsqjqc.algolia.net` for agent
+`b951d96f-46a1-471e-8e14-77b8b0bd381f`. The response described design tokens and
+the rendered source component contained 12 documentation paths.
+
+Those paths are relative, such as
+`/foundations/design-data/design-tokens#design-tokens`. Citation URL/title
+mapping is now an observed integration issue, not just an untested risk:
+raw relative links resolve against localhost. Do not assume one docs origin
+for all five indices without verifying their record contracts.
+
+### Local connector verification
+
+- The first selected run failed because the real shell kept Send disabled
+  and did not report invalid connection configuration.
+- Cloning the welcome region into an engine template lost its direct retry
+  listener. A focused regression test reproduced the failure. Retry handling
+  now delegates from the existing dialog and refreshes the authored template
+  for subsequent New chat resets.
+- A native welcome-slot experiment did not work within the engine's composite
+  thread template. The implementation uses the verified template route, not
+  private rendering state or mutation observers.
+- `SPECTRUM_CHAT_RUNTIME=../spectrum-chat/public/widget-bundles/algolia-chat.js npx playwright test --config=test/chat-poc/playwright.config.js`:
+  final run, 30 passed across desktop/mobile.
+- `npx playwright test test/a11y/blocks/chat.spec.js --workers=2`:
+  final run after the welcome-retry adjustment, 47 passed with one intentional
+  mobile snapshot skip.
+- `npx eslint blocks/chat/*.js test/chat-poc/*.js test/a11y/blocks/chat.spec.js`
+  and `git diff --check`: passed.
+
+Beta.8 compatibility, final connected accessibility, correct multi-index
+citation mapping, published agent source configuration, and demonstrated chat
+retrieval from each of the five sources remain outstanding.

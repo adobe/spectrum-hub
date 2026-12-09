@@ -155,7 +155,55 @@ not part of this milestone.
   final beta.8 evidence.
 - No DA publication, deployment, push, or commit is authorized by this milestone.
 
-### Local feasibility evidence
+### Approved localhost live integration (2026-12-09)
+
+The user clarified that a real live connection, not just mocked feasibility,
+is the next deliverable. Connecting a local Hub checkout to the live Algolia
+application is distinct from releasing chat on the deployed Hub site.
+Restoration and long-term runtime distribution do not block this local demo.
+
+The user approved loading the existing engine from a locally running
+`spectrum-chat` server, with an ignored local configuration file holding a
+browser-safe search key. Do not copy the engine into Hub, read the POC's `.env`,
+upgrade SWC dependencies, or enable this connection on remote preview URLs.
+Keep the existing panel, authored welcome, and engine-owned conversation.
+No mocked service transport or fallback answers belong in this integration.
+
+The user requested these five indices as sources for the existing agent:
+
+- `spectrum-docs-public`
+- `crawled-react-spectrum-docs`
+- `crawled-react-aria-docs`
+- `crawled-design-data`
+- `crawled-spectrum-web-components`
+
+Configure the agent's retrieval sources in Agent Studio. The browser widget's
+`index-name` is not proof of the agent's retrieval configuration. Check source
+permissions, record/citation fields, and public-only content before live use.
+Changing the shared agent also affects clients such as the working POC.
+
+For local credentials, the user approved `npm run chat:configure` to load
+`ALGOLIA_SEARCH_API_KEY` from Hub's ignored `.env` and generate ignored
+`blocks/chat/chat.local.json`. Non-secret defaults live in the generator;
+there is no example JSON dependency. Both local JSON paths are ignored. Do not
+commit either the environment key or the earlier documentation-supplied key.
+Missing or blank credentials fail configuration explicitly. The browser
+receives the search key for direct Algolia requests; `.env` is not a
+server-side credential boundary.
+
+Acceptance requires a real completion request to the intended application and
+agent, verified source configuration, and retrieval evidence for each intended
+index. A successful answer alone does not demonstrate five-index coverage.
+Local connection code and deterministic tests are not live verification.
+
+Live evidence on 2026-12-09 confirms search access to all five indices and a
+real agent answer rendered through Hub's header fixture. The agent's
+five-source configuration has not been changed or verified. Returned citation
+paths were relative and still need correct origin/title mapping. See the
+[live access evidence](../plans/2026-12-08-chat-engine-feasibility.md#live-access-evidence-2026-12-09)
+for the distinction between actual service requests and deterministic tests.
+
+### Local feasibility evidence (2026-12-08)
 
 The opt-in suite uses the external `spectrum-chat` runtime without modifying or
 vendoring it. Fourteen desktop/mobile cases passed in the final run. They cover

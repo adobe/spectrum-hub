@@ -28,6 +28,13 @@ const block = {
   ],
 };
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/blocks/chat/chat.local.json', (route) => route.fulfill({
+    status: 404,
+    body: 'Local live configuration is intentionally unavailable in shell tests.',
+  }));
+});
+
 async function openChat(page) {
   await gotoBlock(page, block);
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();

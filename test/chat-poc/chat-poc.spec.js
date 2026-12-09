@@ -12,7 +12,15 @@ if (!runtimePath) {
 const runtime = readFileSync(resolve(runtimePath));
 const runtimeHash = createHash('sha256').update(runtime).digest('hex');
 const root = new URL('../../', import.meta.url);
-const origin = 'https://chat-poc.test';
+const localOrigin = 'http://localhost:3000';
+const runtimeUrl = 'http://localhost:5173/widget-bundles/algolia-chat.js';
+const localConfig = {
+  appId: 'local-poc',
+  apiKey: 'fake-local-search-key',
+  indexName: 'local-public-docs',
+  agentId: 'local-agent',
+  runtimeUrl,
+};
 const fixture = readFileSync(new URL('../a11y/fixtures/chat.html', import.meta.url));
 const welcome = '<div><h1>Ask about Spectrum.</h1></div><div><ul>'
   + '<li>What is Spectrum?</li><li>How do I use tokens?</li>'
@@ -29,11 +37,23 @@ const contentTypes = {
 let unexpected;
 let runtimeRequests;
 let pageErrors;
+let origin;
+let configRequests;
+let configBody;
+let configStatus;
+let runtimeStatus;
+let welcomeStatus;
 
 test.beforeEach(async ({ page }, testInfo) => {
   unexpected = [];
   runtimeRequests = [];
   pageErrors = [];
+  origin = localOrigin;
+  configRequests = [];
+  configBody = JSON.stringify(localConfig);
+  configStatus = 200;
+  runtimeStatus = 200;
+  welcomeStatus = 200;
   page.on('pageerror', (error) => pageErrors.push(error.message));
   testInfo.annotations.push({ type: 'runtime-sha256', description: runtimeHash });
   await page.addInitScript(() => {
@@ -112,6 +132,15 @@ test.beforeEach(async ({ page }, testInfo) => {
       });
       return;
     }
+    if (url.href === runtimeUrl) {
+      runtimeRequests.push(url.href);
+      await route.fulfill({
+        status: runtimeStatus,
+        contentType: 'text/javascript',
+        body: runtimeStatus === 200 ? runtime : 'Runtime not available',
+      });
+      return;
+    }
     if (url.origin !== origin) {
       unexpected.push(url.href);
       await route.abort('blockedbyclient');
@@ -119,9 +148,11 @@ test.beforeEach(async ({ page }, testInfo) => {
     }
     if (url.pathname === '/test/chat-poc/fixture.html') {
       await route.fulfill({ contentType: 'text/html', body: fixture });
-    } else if (url.pathname === '/__poc/algolia-chat.js') {
-      runtimeRequests.push(url.pathname);
-      await route.fulfill({ contentType: 'text/javascript', body: runtime });
+    } else if (url.pathname === '/blocks/chat/chat.local.json') {
+      configRequests.push(url.pathname);
+      await route.fulfill({
+        status: configStatus, contentType: 'application/json', body: configBody,
+      });
     } else if (url.pathname === '/fragments/nav/ai-chat-header') {
       await route.fulfill({
         contentType: 'text/html',
@@ -130,7 +161,11 @@ test.beforeEach(async ({ page }, testInfo) => {
           + 'Ask Spectrum AI</a></li></ul></div></main>',
       });
     } else if (url.pathname === '/fragments/private/ai-chat.plain.html') {
-      await route.fulfill({ contentType: 'text/html', body: welcome });
+      await route.fulfill({
+        status: welcomeStatus,
+        contentType: 'text/html',
+        body: welcomeStatus === 200 ? welcome : 'Private welcome response must not be rendered',
+      });
     } else {
       const file = new URL(`.${url.pathname}`, root);
       const extension = url.pathname.slice(url.pathname.lastIndexOf('.'));
@@ -155,10 +190,6 @@ test.afterEach(() => {
 async function openPoc(page) {
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');
-  await page.evaluate(async (path) => {
-    const { default: mount } = await import(path);
-    await mount();
-  }, '/test/chat-poc/mount.js');
 }
 
 async function ask(page, text, count) {
@@ -186,15 +217,96 @@ async function answer(page, index, text, { finish = true, sources = [] } = {}) {
 
 test('embeds one real inline engine after activation without a nested dialog', async ({ page }) => {
   expect(runtimeRequests).toEqual([]);
+  expect(configRequests).toEqual([]);
   expect(await page.evaluate(() => Boolean(customElements.get('algolia-chat')))).toBe(false);
   await openPoc(page);
   await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeEnabled();
   await expect(page.locator('algolia-chat')).toHaveCount(1);
   await expect(page.locator('algolia-chat')).toHaveAttribute('default-open-mode', 'inline');
+  await expect(page.locator('algolia-chat')).toHaveAttribute('app-id', localConfig.appId);
+  await expect(page.locator('algolia-chat')).toHaveAttribute('api-key', localConfig.apiKey);
+  await expect(page.locator('algolia-chat')).toHaveAttribute('index-name', localConfig.indexName);
+  await expect(page.locator('algolia-agent[role="primary"]'))
+    .toHaveAttribute('agent-id', localConfig.agentId);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
   expect(runtimeRequests).toHaveLength(1);
+});
+
+test('keeps the disconnected shell when local configuration is absent', async ({ page }) => {
+  configStatus = 404;
+  await openPoc(page);
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
+  await expect(page.locator('.chat-status')).toContainText('Chat is not connected yet.');
+  expect(configRequests).toHaveLength(1);
+  expect(runtimeRequests).toEqual([]);
+});
+
+test('preserves welcome retry controls across connection and New chat', async ({ page }) => {
+  welcomeStatus = 401;
+  await openPoc(page);
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeEnabled();
+  await expect(page.getByRole('dialog')).not.toContainText('Private welcome response');
+  welcomeStatus = 200;
+  await page.getByRole('button', { name: 'Retry welcome content' }).click();
+  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
+  await ask(page, 'Check the recovered welcome.', 1);
+  await answer(page, 0, 'Welcome recovered.');
+  await expect(page.locator('.chat-answer')).toHaveText('Welcome recovered.');
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
+  await page.getByRole('button', { name: 'What is Spectrum?', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('What is Spectrum?');
+  expect(await page.evaluate(() => window.pocTransport.requests.length)).toBe(1);
+});
+
+[
+  ['invalid JSON', '{'],
+  ['a missing key', JSON.stringify({ ...localConfig, apiKey: '' })],
+  ['a nonlocal runtime', JSON.stringify({ ...localConfig, runtimeUrl: 'https://example.com/engine.js' })],
+].forEach(([label, body]) => {
+  test(`shows a configuration error for ${label} without loading the engine`, async ({ page }) => {
+    configBody = body;
+    await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
+    await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByRole('alert')).toContainText('Chat could not load.');
+    await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
+    expect(configRequests).toHaveLength(1);
+    expect(runtimeRequests).toEqual([]);
+  });
+});
+
+test('does not silently treat a configuration service failure as missing configuration', async ({ page }) => {
+  configStatus = 503;
+  await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
+  await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByRole('alert')).toContainText('Chat could not load.');
+  expect(runtimeRequests).toEqual([]);
+});
+
+test('shows a runtime load failure without enabling Send', async ({ page }) => {
+  runtimeStatus = 404;
+  await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
+  await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByRole('alert')).toContainText('Chat could not load.');
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
+  expect(runtimeRequests).toHaveLength(1);
+});
+
+test('never requests local configuration or the engine on a remote host', async ({ page }) => {
+  origin = 'https://chat-poc.test';
+  const modules = [];
+  page.on('request', (request) => {
+    if (/\/blocks\/chat\/(?:local|engine)\.js$/.test(request.url())) { modules.push(request.url()); }
+  });
+  await page.goto(`${origin}/test/chat-poc/fixture.html`);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await openPoc(page);
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
+  expect(configRequests).toEqual([]);
+  expect(runtimeRequests).toEqual([]);
+  expect(modules).toEqual([]);
 });
 
 test('prefills suggestions and streams answers with citations and engine-owned context', async ({ page }) => {
@@ -209,7 +321,7 @@ test('prefills suggestions and streams answers with citations and engine-owned c
       objectID: 'color', title: 'Color', url: 'https://spectrum.adobe.com/page/color/',
     }],
   });
-  await expect(page.locator('.poc-answer')).toHaveText('Spectrum uses design tokens.');
+  await expect(page.locator('.chat-answer')).toHaveText('Spectrum uses design tokens.');
   await expect(page.getByRole('button', { name: 'Stop generating', exact: true })).toBeVisible();
   await page.evaluate(() => window.pocTransport.finish(0));
   await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeVisible();
@@ -221,14 +333,14 @@ test('prefills suggestions and streams answers with citations and engine-owned c
   expect(messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
   expect(messages[1].parts).toEqual([{ type: 'text', text: 'Spectrum uses **design tokens**.' }]);
   await answer(page, 1, 'They name reusable design decisions.');
-  await expect(page.locator('.poc-answer').last()).toHaveText('They name reusable design decisions.');
+  await expect(page.locator('.chat-answer').last()).toHaveText('They name reusable design decisions.');
 });
 
 test('keeps streaming while hidden and reopens the same engine without another request', async ({ page }) => {
   await openPoc(page);
   await ask(page, 'Explain tokens.', 1);
   await answer(page, 0, 'First part', { finish: false });
-  await expect(page.locator('.poc-answer')).toHaveText('First part');
+  await expect(page.locator('.chat-answer')).toHaveText('First part');
   await page.getByRole('textbox', { name: 'Message Spectrum AI' }).fill('Keep this draft.');
   await page.getByRole('button', { name: 'Close chat' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -236,7 +348,7 @@ test('keeps streaming while hidden and reopens the same engine without another r
   expect(await page.evaluate(() => window.pocTransport.requests[0].aborted)).toBe(false);
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.locator('.poc-answer')).toHaveText('First part and the rest.');
+  await expect(page.locator('.chat-answer')).toHaveText('First part and the rest.');
   await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('Keep this draft.');
   await expect(page.locator('algolia-chat')).toHaveCount(1);
   expect(await page.evaluate(() => window.pocTransport.requests.length)).toBe(1);
@@ -247,7 +359,7 @@ test('Stop cancels the real engine request and leaves the partial answer usable'
   await openPoc(page);
   await ask(page, 'Explain tokens.', 1);
   await answer(page, 0, 'Partial answer.', { finish: false });
-  await expect(page.locator('.poc-answer')).toHaveText('Partial answer.');
+  await expect(page.locator('.chat-answer')).toHaveText('Partial answer.');
   const prompt = page.getByRole('textbox', { name: 'Message Spectrum AI' });
   await expect(prompt).toBeEnabled();
   await prompt.fill('A draft for later.');
@@ -258,24 +370,24 @@ test('Stop cancels the real engine request and leaves the partial answer usable'
   await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeVisible();
   await expect(prompt).toBeEnabled();
   await expect(prompt).toHaveValue('A draft for later.');
-  await expect(page.locator('.poc-answer')).toHaveText('Partial answer.');
+  await expect(page.locator('.chat-answer')).toHaveText('Partial answer.');
 });
 
 test('New chat cancels generation and clears engine context before another question', async ({ page }) => {
   await openPoc(page);
   await ask(page, 'Discard this question.', 1);
   await answer(page, 0, 'Discard this partial answer.', { finish: false });
-  await expect(page.locator('.poc-answer')).toHaveText('Discard this partial answer.');
+  await expect(page.locator('.chat-answer')).toHaveText('Discard this partial answer.');
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.pocTransport.requests[0].aborted)).toBe(true);
-  await expect(page.locator('.poc-answer')).toHaveCount(0);
+  await expect(page.locator('.chat-answer')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
   await ask(page, 'Start fresh.', 2);
   expect(await page.evaluate(() => window.pocTransport.requests[1].messages)).toEqual([
     { role: 'user', parts: [{ type: 'text', text: 'Start fresh.' }] },
   ]);
   await answer(page, 1, 'A fresh answer.');
-  await expect(page.locator('.poc-answer')).toHaveText('A fresh answer.');
+  await expect(page.locator('.chat-answer')).toHaveText('A fresh answer.');
 });
 
 test('renders a service failure and retries through the engine action', async ({ page }) => {
@@ -286,7 +398,7 @@ test('renders a service failure and retries through the engine action', async ({
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.pocTransport.requests.length)).toBe(2);
   await answer(page, 1, 'Recovered answer.');
-  await expect(page.locator('.poc-answer').last()).toHaveText('Recovered answer.');
+  await expect(page.locator('.chat-answer').last()).toHaveText('Recovered answer.');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
