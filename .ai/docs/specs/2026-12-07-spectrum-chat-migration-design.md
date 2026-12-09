@@ -1,5 +1,10 @@
 # Spectrum chat migration
 
+Related research: [History, context management, deterministic answers, and Slack
+escalation](./2026-12-09-chat-history-context-tools-research.md) records the
+2026-12-09 findings, conditional effort estimates, and new decisions. These are
+recommendations, not approval to expand retention or enable external actions.
+
 Status: The user approved starting the header-to-chat UI implementation on
 `algolia-chat`. Production engine selection, agent access, and persistence remain
 unresolved. The right-aligned, non-modal panel direction and nearly full-width
@@ -384,9 +389,12 @@ The following pages were read on 2026-12-07:
 - That reference distinguishes `resume` for an in-flight generation from
   restoring a conversation. Stream resumption is not part of the confirmed
   first-release requirement.
-- The integration guide separately documents server-side conversation storage
-  when conversation and message IDs are supplied. Do not enable that additional
-  retention merely to satisfy tab-session continuity.
+- Updated research on 2026-12-09 found that current documentation describes
+  automatic server-side storage even without supplied conversation/message IDs.
+  Browser persistence and service retention are separate. Verify the actual
+  application's retention policy; do not assume prompts are unretained just
+  because Hub does not restore history. See the
+  [research correction](./2026-12-09-chat-history-context-tools-research.md#important-correction-service-side-retention).
 
 These are contracts of the current official API and InstantSearch widget, not
 proof that the supplied POC's custom `<algolia-chat>` wrapper exposes them.
@@ -428,7 +436,7 @@ focused checks wherever possible instead of asking the user to guess.
 | Q1 | Should the first release retrieve public documentation only, or private content too? | User decision. | Confirmed: public documentation only. |
 | Q2 | Where should visitors encounter chat: a dedicated page, selected authored pages, or a site-wide launcher? | User decision. This determines placement and loading scope. | Confirmed: site-wide launcher. |
 | Q3 | Is the proposed basic feature set sufficient, and are any deferred features essential for launch? | User decision after placement. | Selected extra: generated follow-up suggestions only. |
-| Q4 | Does the first release need conversation continuity across page navigation or reloads? | User decision. Inspect engine storage behavior before proposing persistence code. | Confirmed: continuity within the same tab across navigation and reloads, not cross-session history. |
+| Q4 | Does the first release need conversation continuity across page navigation or reloads? | User decision. Inspect engine storage behavior before proposing persistence code. | Confirmed: same-tab continuity. Same-day recovery after closing a tab is a new research question, not an approved scope change. |
 | Q5 | Who owns the upstream engine, which revision can Hub distribute, and how should updates arrive? | Use supplied POC artifacts and official docs. Confirm provenance, distribution terms, update ownership, and wrapper compatibility with documented persistence. | Owner unknown to user. Official widget supports tab persistence; supplied wrapper support remains unresolved. |
 | Q6 | Can the existing hosted agent be used for production, with a browser-safe restricted key and acceptable usage limits? | Verify agent configuration, ownership, permissions, quotas, and origin restrictions with the service owner. Do not read or copy secret values. | Official integration docs specify search-only authentication. Actual agent and key restrictions remain unverified. |
 | Q7 | Does the existing public index provide suitable coverage and complete citation fields? | Inspect record and agent contracts, then use an authorized, focused live evaluation. Do not rebuild or publish the index during discovery. | Open. |

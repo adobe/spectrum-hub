@@ -155,6 +155,11 @@ external requests fail the suite.
 
 ## Remaining work outside this slice
 
+- The [2026-12-09 research](../specs/2026-12-09-chat-history-context-tools-research.md)
+  documents history/context options, deterministic tools, Slack escalation, and
+  conditional effort estimates. A synthetic live trim probe succeeded, but
+  context management is not attached to the chat request path. Supported
+  restore/pre-request contracts and product/privacy decisions remain gates.
 - The user approved a separate localhost live integration on 2026-12-09.
   The steps below extend this plan; the feasibility results above remain
   historical mocked-transport evidence.
