@@ -36,8 +36,12 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
@@ -72,8 +76,13 @@
     "attribute": "drop-effect",
     "property": "dropEffect",
     "type": "'copy' | 'move' | 'link' | 'none'",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "copy",
+      "move",
+      "link",
+      "none"
+    ],
     "optional": false,
     "default": "copy",
     "description": "The OS drag-cursor feedback shown while a file is held over the zone.\nMaps directly to `DataTransfer.dropEffect`. Settable via the `drop-effect`\nattribute, but property changes do not reflect back to the attribute\nbecause it controls browser chrome, not component state.",

@@ -3,8 +3,12 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
@@ -27,9 +31,12 @@
     "attribute": "static-color",
     "property": "staticColor",
     "type": "DividerStaticColor | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "white",
+      "black"
+    ],
+    "optional": true,
     "description": "The static color variant to use for the divider.",
     "inheritedFrom": "DividerBase",
     "since": "2.0.0-beta.1"

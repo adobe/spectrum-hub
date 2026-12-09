@@ -3,9 +3,12 @@
     "attribute": "static-color",
     "property": "staticColor",
     "type": "ProgressCircleStaticColor | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "white",
+      "black"
+    ],
+    "optional": true,
     "description": "Static color variant for use on different backgrounds.\n\nWhen set to 'white', the component uses white styling for images with a dark tinted background.\n\nWhen set to 'black', the component uses black styling for images with a light tinted background.",
     "since": "2.0.0-beta.1"
   },
@@ -13,8 +16,12 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",

@@ -3,8 +3,12 @@
     "attribute": "type",
     "property": "type",
     "type": "UserMessageType",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "copy",
+      "card",
+      "media"
+    ],
     "optional": false,
     "default": "'copy'",
     "description": "Visual content type. Defaults to `copy` for message text.",

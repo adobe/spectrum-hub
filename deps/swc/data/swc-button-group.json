@@ -3,8 +3,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "default": "m",
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
@@ -15,8 +20,11 @@
     "attribute": "orientation",
     "property": "orientation",
     "type": "ButtonGroupOrientation",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "horizontal",
+      "vertical"
+    ],
     "optional": false,
     "default": "'horizontal'",
     "description": "The layout direction of the button group.\n\nNote: this property does NOT set `aria-orientation` on the host because\n`aria-orientation` is only meaningful for roles that manage arrow-key\nnavigation (e.g. `toolbar`, `listbox`). Since button-group uses\nsequential Tab navigation (not roving tabindex), the attribute would\nbe invalid.",
@@ -39,8 +47,12 @@
     "attribute": "align",
     "property": "align",
     "type": "ButtonGroupAlignment",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "start",
+      "end",
+      "center"
+    ],
     "optional": false,
     "default": "'start'",
     "description": "The alignment of buttons within the group along the main axis.",

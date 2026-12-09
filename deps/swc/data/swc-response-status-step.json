@@ -3,8 +3,12 @@
     "attribute": "status",
     "property": "status",
     "type": "ResponseStatusStepStatus",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "active",
+      "complete",
+      "stopped"
+    ],
     "optional": false,
     "default": "'active'",
     "description": "Timeline state for connector icons.",

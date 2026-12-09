@@ -3,8 +3,13 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
@@ -60,9 +65,13 @@
     "attribute": "field-status",
     "property": "fieldStatus",
     "type": "RadioGroupStatus | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "disabled",
+      "invalid",
+      "readonly"
+    ],
+    "optional": true,
     "description": "Sets one interaction or validation status; `undefined` clears it.\n`disabled` cascades to every slotted item and blocks form participation.\n`invalid` sets a custom error that blocks form submission even when an\nitem is selected. `readonly` blocks selection changes while keeping focus\nmovement working. `required` is separate.",
     "inheritedFrom": "RadioGroupBase",
     "since": "2.0.0-beta.8"
@@ -107,8 +116,11 @@
     "attribute": "label-position",
     "property": "labelPosition",
     "type": "RadioGroupLabelPosition",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "top",
+      "side"
+    ],
     "optional": false,
     "default": "'top'",
     "description": "Position of the group's label relative to its items.",
@@ -119,8 +131,11 @@
     "attribute": "orientation",
     "property": "orientation",
     "type": "RadioGroupOrientation",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "horizontal",
+      "vertical"
+    ],
     "optional": false,
     "default": "'vertical'",
     "description": "Layout direction of the managed items.",
@@ -131,8 +146,11 @@
     "attribute": "necessity-indicator",
     "property": "necessityIndicator",
     "type": "RadioGroupNecessityIndicator",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "icon",
+      "label"
+    ],
     "optional": false,
     "default": "'icon'",
     "description": "How the group's necessity is marked in the visible label. `icon` shows an\nasterisk only when `required`. `label` appends `(required)` when required\nand `(optional)` when not required. Requires a visible label to show.",

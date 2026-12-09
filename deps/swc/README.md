@@ -30,7 +30,7 @@ The CEM is published with `@adobe/spectrum-wc` at `dist/custom-elements.json`, s
 | **`extract-cem-components.js`** | Reads a local CEM path when provided, otherwise fetches `@adobe/spectrum-wc` `custom-elements.json` (with CDN fallbacks). Formats each declaration's `attributes` array, including inherited attributes already present on the component in the CEM. |
 | **`discover-components.js`** | Regenerates `components.json` from the CEM: maps every `tagName` (bare name, no `swc-` prefix) to the module subpath it ships from, derived from the declaration's module `path` (dedupe + sort, no status filter). `components.json` is a generated artifact — do not hand-edit it. |
 
-Unlike RSP, SWC has a structured CEM. Attribute *names* come directly from manifest `attributes` entries, but their **types do not** — the CEM records unexpanded alias names and misdescribes types in three known ways, so `resolve-attribute-types.js` re-resolves each one through the real TypeScript compiler over CDN-fetched `.d.ts` files. See [Attribute type resolution](#attribute-type-resolution).
+Unlike RSP, SWC has a structured CEM. Attribute names and display types come from its `attributes` entries. Newer manifests also provide `parsedType.text`, which expands aliases into component-specific values. The extractor compiles those expressions locally to produce playground metadata. Older manifests fall back to resolving published declarations. See [Attribute type resolution](#attribute-type-resolution).
 
 ### Parallel with RSP extraction
 
@@ -41,17 +41,20 @@ Each package builds one JSON array per component. The per-component step in `ext
 Each row in `data/swc-{tag}.json` maps a CEM attribute to:
 
 - `attribute`, `property`, optional `default`, `description`
-- `type` — the resolved type as a display string. Human-readable only; **nothing may branch on it.** `blocks/table/table.js` renders it.
+- `type` — the CEM's display type, such as `ElementSize`, when `parsedType` is available. The legacy fallback writes its resolved display string instead. Human-readable only; **nothing may branch on it.** `blocks/table/table.js` renders it.
 - `kind` — one of `enum`, `boolean`, `text`, `number`, `unknown`. Says what control the row can back.
 - `values` — the selectable options as real JSON (numbers stay numbers), empty unless `kind` is `enum`. The playground builds pickers from this rather than parsing `type`.
+- `optional` — whether the expanded type includes `undefined`, or the legacy declaration marks the property optional.
 - `inheritedFrom` when the CEM marks the attribute as inherited from a base class or mixin (for example `SizedMixin`, `ButtonBase`)
 - `status` and `since` from the component declaration (`@status`, `@since` in source)
 
-`kind` is `enum` if and only if `values` is non-empty; `test/extractions/swc-data-contract.node.test.js` enforces that over the committed catalog. `kind: "unknown"` draws no control and warns when an authored control depends on it. Consult the current catalog for types that could not be resolved.
+`kind` is `enum` if and only if `values` is non-empty; `test/extractions/data-contract.node.test.js` enforces that over the committed catalog. `kind: "unknown"` draws no control and warns when an authored control depends on it. Consult the current catalog for types that could not be resolved.
 
 ### Attribute type resolution
 
-`resolve-attribute-types.js` resolves each attribute's real type, trying three sources in order, most authoritative first:
+`resolve-attribute-types.js` first uses the CEM's `parsedType.text` when present. For example, a button's `type.text` can remain `ElementSize` while its parsed type supplies `'s' | 'm' | 'l' | 'xl'`. The extractor preserves the display type and writes `kind: "enum"` plus `values: ["s", "m", "l", "xl"]` for the picker. Values retain declaration order and numeric types. Nullish members are not offered as options, and a union containing an open type does not produce a partial picker.
+
+This path needs no declaration downloads and also runs when extracting a local CEM. A published-declaration fallback is only attempted for attributes without `parsedType.text`, trying three sources in order:
 
 1. the component's own `static readonly VALID_<MEMBER>S`
 2. the direct superclass's declared member
@@ -65,7 +68,7 @@ Rungs 1 and 2 exist because **the CEM misdescribes attribute types in three ways
 | Mixin-widened `size` | `ElementSize` (7 values) for 12 of 16 size-bearing components | None accepts all 7 — `SizedMixin` takes the real range as a runtime argument |
 | JSDoc over declaration | `swc-status-light`'s `variant` as `string` | A 19-value union; a lazy `@property {string}` wins over the real declaration |
 
-These rungs are compensation, not the fix — the manifest is wrong, and correcting it belongs upstream in Spectrum Web Components. Each rung becomes a no-op once that lands, so check the table above against a new release before assuming a rung is still earning its place.
+These rungs support older manifests. A supplied `parsedType.text` takes precedence over all three, including the component's static size list.
 
 ### Component metadata (`status`, `since`)
 
@@ -97,6 +100,8 @@ node deps/swc/discover-components.js /absolute/path/to/custom-elements.json
 node deps/swc/extract-cem-components.js /absolute/path/to/custom-elements.json
 npm run test:extractions
 ```
+
+Local extraction uses `parsedType.text` when supplied. Without a concrete published version, it does not run the legacy declaration fallback.
 
 **In GitHub Actions:** The `Update Component Properties` workflow runs on a daily schedule and on manual dispatch. It first regenerates the allow list (`discover-components.js`), then extracts properties (`extract-cem-components.js`), both against the published CEM from the CDN, and commits any changes to `components.json` and `data/`. Newly published components flow in automatically.
 

@@ -36,9 +36,12 @@
     "attribute": "static-color",
     "property": "staticColor",
     "type": "ActionGroupStaticColor | undefined",
-    "kind": "unknown",
-    "values": [],
-    "optional": false,
+    "kind": "enum",
+    "values": [
+      "white",
+      "black"
+    ],
+    "optional": true,
     "description": "The static color variant to apply when the group is placed over an image\nor colored background. Propagated to all slotted children.\n\n- `\"white\"`: use on dark or colored backgrounds.\n- `\"black\"`: use on light backgrounds.",
     "since": "2.0.0"
   },
@@ -46,8 +49,14 @@
     "attribute": "size",
     "property": "size",
     "type": "ElementSize",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "xs",
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
     "optional": false,
     "description": "The size of the element. An invalid value is kept as set, warns in dev\nmode, and renders at the default size.",
     "inheritedFrom": "SizedMixin",
@@ -57,8 +66,11 @@
     "attribute": "orientation",
     "property": "orientation",
     "type": "ActionGroupOrientation",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "horizontal",
+      "vertical"
+    ],
     "optional": false,
     "default": "'horizontal'",
     "description": "The layout direction of the action group.\n\nWhen set to `\"vertical\"`, the group stacks children vertically and\n`FocusgroupNavigationController` moves focus with the Up/Down arrow\nkeys instead of Left/Right.\n\nNote: this property does NOT set `aria-orientation` on the host. The\nhost's role is fixed to `role=\"group\"`, and `aria-orientation` is only\na supported ARIA attribute on roles that expose it (`toolbar`,\n`listbox`, `menu`, etc.), not `group`, regardless of this component's\nroving-tabindex keyboard model. Setting it anyway fails axe's\n`aria-allowed-attr` rule.",

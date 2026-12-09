@@ -71,6 +71,20 @@ describe('collectResolutionTargets', () => {
 
   const ownEntryPath = makeCanonicalPath('@adobe/spectrum-wc', '2.0.0-beta.2', 'dist/components/button/Button.d.ts');
 
+  it('does not re-resolve an authoritative parsedType from the CEM', () => {
+    const targets = collectResolutionTargets([{
+      name: 'size',
+      fieldName: 'size',
+      type: { text: 'ElementSize' },
+      parsedType: { text: "'s' | 'm' | 'l' | 'xl'" },
+      inheritedFrom: { name: 'SizedMixin', module: '../core/mixins/sized-mixin.ts' },
+    }], {
+      modPath: 'components/button/Button.ts', wcVersion, corePkgName, coreVersion,
+    });
+
+    assert.deepEqual(targets, []);
+  });
+
   it('targets the component\'s own entry file for an own (non-inherited) attribute', () => {
     const rawAttrs = [{ name: 'variant', fieldName: 'variant', type: { text: 'ButtonVariant' } }];
     const targets = collectResolutionTargets(rawAttrs, {

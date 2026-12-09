@@ -36,8 +36,11 @@
     "attribute": "fit",
     "property": "fit",
     "type": "AssetFit",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "cover",
+      "contain"
+    ],
     "optional": false,
     "default": "'cover'",
     "description": "How slotted image/SVG content fits within the asset's box.",
@@ -71,8 +74,12 @@
     "attribute": "background",
     "property": "background",
     "type": "AssetBackground",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "transparent",
+      "solid",
+      "checkerboard"
+    ],
     "optional": false,
     "default": "'transparent'",
     "description": "The background shown behind slotted content: `transparent` (no\nbackground), a `solid` color, or an opacity `checkerboard`.",
@@ -83,8 +90,12 @@
     "attribute": "load-state",
     "property": "loadState",
     "type": "AssetLoadState",
-    "kind": "unknown",
-    "values": [],
+    "kind": "enum",
+    "values": [
+      "loading",
+      "loaded",
+      "error"
+    ],
     "optional": false,
     "default": "'loading'",
     "description": "The load status of the slotted `<img>`: `'loading'` while its request is\nin flight, `'loaded'` on success, `'error'` on failure. Immediately\n`'loaded'` for a slotted `<svg>` or no slotted content, since there's\nnothing asynchronous to wait for. Set internally by Asset; a consumer\ninfluences it only by changing what's slotted, not by setting it\ndirectly.",
