@@ -99,16 +99,20 @@ test(`${block.name} block in dark mode has no WCAG 2.2 AA violations`, async ({ 
   expect(results.violations, formatViolations(results.violations)).toHaveLength(0);
 });
 
-test('extracted autocomplete type stays complete inside its own responsive disclosure', async ({ page, makeAxeBuilder }) => {
-  await gotoBlock(page, { ...block, path: `${block.path}?data` });
+test('long extracted types stay complete inside their own responsive disclosure', async ({ page, makeAxeBuilder }) => {
+  const actualType = Array.from({ length: 2500 }, (_, i) => `"value-${i}"`).join(' | ');
+  await gotoBlock(page, {
+    ...block,
+    path: `${block.path}?data`,
+    routes: [{
+      url: '**/deps/swc/data/swc-text-field.json',
+      contentType: 'application/json',
+      body: JSON.stringify([{ attribute: 'autocomplete', type: actualType }]),
+    }],
+  });
   const disclosure = page.locator('se-disclosure[label="View more about autocomplete"]');
   const trigger = disclosure.getByRole('button');
   await expect(trigger).toBeVisible();
-  const actualType = await page.evaluate(async () => {
-    const data = await (await fetch('/deps/swc/data/swc-text-field.json')).json();
-    return data.find((prop) => prop.attribute === 'autocomplete').type;
-  });
-  expect(actualType.length).toBeGreaterThan(30000);
   expect(await disclosure.textContent()).toBe(actualType);
   const preview = disclosure.locator('.se-disclosure-preview');
   const fourLines = await preview.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) * 4);
