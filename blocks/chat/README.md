@@ -89,3 +89,40 @@ can be retried without reloading the page.
 
 See the [migration design](../../.ai/docs/specs/2026-12-07-spectrum-chat-migration-design.md)
 for the confirmed release requirements and unresolved external questions.
+
+## Local-only engine feasibility
+
+The opt-in suite mounts the real sibling POC engine inside this panel in isolated
+test pages. It does not change the shipped disconnected widget, copy or modify
+the Algolia runtime, or connect to a live agent.
+
+From the repository root, provide the external runtime explicitly:
+
+```sh
+SPECTRUM_CHAT_RUNTIME=../spectrum-chat/public/widget-bundles/algolia-chat.js \
+  npx playwright test --config=test/chat-poc/playwright.config.js
+```
+
+The suite uses the existing raw header fixture, real Hub modules, and shared
+vendored SWC bundle. Playwright fulfills local resources from disk and mocks
+search and streaming completion responses. Known external font requests are
+blocked; other unexpected external requests fail the suite. No development
+server, `.env`, or real credentials are needed. A missing runtime path fails
+explicitly. This suite is separate from normal CI because it requires the
+unvendored sibling artifact.
+
+Coverage includes inline embedding, prompt prefilling, streamed answers,
+absolute citation links, conversation context, hidden-panel continuation, draft
+preservation, Stop, reset, service-error retry, host styles, and focus/Escape.
+The runtime SHA-256 is recorded in test annotations.
+
+The target component version is beta.8. The dependency pin and vendor build
+remain unchanged for the automated dependency update; rerun the suite against
+that build before claiming beta.8 compatibility. These tests do not establish
+runtime distribution rights, supported restoration, real retrieval quality,
+production authorization, complete generated-content safety, or accessibility
+of the final connected design. Relative citation URL/title mapping still needs
+evaluation against real public-index records.
+
+See the [feasibility plan](../../.ai/docs/plans/2026-12-08-chat-engine-feasibility.md)
+for scope, implementation steps, and recorded results.

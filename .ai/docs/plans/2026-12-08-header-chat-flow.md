@@ -27,6 +27,33 @@
   manual activation, an accessible label, and public sizing parts.
 - Production engine distribution remains unresolved. Do not vendor it in this slice.
 
+## Next milestone: controlled connected preview
+
+The header-shell tasks below describe the completed disconnected slice.
+On 2026-12-08, the user selected a controlled connected preview next, followed
+by the remaining release requirements. The
+[migration design](../specs/2026-12-07-spectrum-chat-migration-design.md#controlled-connected-preview)
+records its scope, checkpoints, and unresolved gates.
+
+- Keep the existing shell. Prove a single inline POC engine inside `se-dialog`
+  with mocked transport before connecting an approved hosted agent.
+- Target sending, streaming, citations, Stop, retry, New chat, and explicit
+  failures. Keep state and request ownership in the engine.
+- Closing only hides the panel: generation continues on the current page and
+  reopening shows the current response. Stop explicitly cancels generation.
+- Defer generated follow-ups, feedback collection, and broader enablement.
+  Supported same-tab restoration remains required for release and engine
+  selection, even if not demonstrated in the first connected preview.
+- Do not vendor an unapproved runtime, use credentials, or make live requests.
+  Confirm the permitted local feasibility or approved-release route before
+  defining executable engine-integration tasks.
+- This continuation does not authorize commits, pushes, DA publication,
+  deployment, or changes to the excluded separate engine checkout.
+
+The user subsequently authorized local-only feasibility with the sibling runtime,
+without vendoring it. Continue with the
+[chat engine feasibility plan](./2026-12-08-chat-engine-feasibility.md).
+
 ## Files and responsibilities
 
 - `blocks/action-button/action-button.js`: replace the chat logging placeholder with interaction-only import, busy/error status, and retryable activation.

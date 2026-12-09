@@ -40,6 +40,7 @@ CI adds `--with-deps` because Linux runners also need browser system packages.
 | `npm run test:links:unit` | `test/link-check/lib/` Node tests | Link crawler logic without crawling a site |
 | `npm run test:llms` | `test/llms/` Node tests | llms.txt generation and privacy filtering |
 | `npm run test:a11y` | Playwright axe scans and accessibility-tree snapshots | Block, shared page structure, and custom-element accessibility |
+| `SPECTRUM_CHAT_RUNTIME=<file> npx playwright test --config=test/chat-poc/playwright.config.js` | Opt-in real POC engine with mocked transport and the current shared SWC bundle | Local chat feasibility without vendoring the Algolia runtime or making live requests. See [Chat](../blocks/chat/README.md#local-only-engine-feasibility). |
 | `npm run test:e2e` | Pattern Library smoke tests in Chromium, Firefox, and WebKit | Full-page composition and stable route hooks |
 | `npm run test:e2e:ui` | The smoke test suite in Playwright UI mode | Local contract-test authoring and debugging |
 | `PLAYWRIGHT_BASE_URL=<url> npm run test:e2e` | The same smoke test suite against a deployed site | Branch preview or production validation |

@@ -67,6 +67,114 @@ See the [implementation plan](../plans/2026-12-08-header-chat-flow.md) and
 - The user authorized the first UI implementation slice after this discovery.
   Deployment, content publication, and commits have not been authorized.
 
+## Controlled connected preview
+
+The user selected a controlled connected preview as the next milestone on
+2026-12-08, followed by completion of the selected release requirements.
+The disconnected header-to-panel shell is already implemented. Do not rebuild
+it or treat the preview as release-ready.
+
+### Scope and ownership
+
+- Reuse the current header action, private-content rules, non-modal `se-dialog`,
+  activation-only loading, shared SWC bundle, and authored welcome fragment.
+- The user confirmed vendored SWC `2.0.0-beta.8` as the integration target.
+  At that confirmation, this checkout's manifest, lockfile, and installed package
+  still reported `2.0.0-beta.6`. Local feasibility results against the current
+  shared bundle are not beta.8 compatibility evidence. The user subsequently
+  directed leaving the dependency update to automation and will correct the
+  pin later. Do not upgrade or regenerate the vendor build in this slice.
+- Prefer one supported POC engine for sending, conversation context, streaming,
+  cancellation, retry, and reset. Do not add a Hub-owned conversation controller,
+  backend, or indexer.
+- Include sending a question, streaming its answer, citations, Stop, retry,
+  New chat, and explicit unavailable/error states.
+- Suggested questions still prefill the composer. They never submit immediately.
+- Closing the panel hides it without stopping an active response on the current
+  page. Reopening shows the current response. Stop explicitly cancels generation.
+  Full-page navigation may interrupt generation; uninterrupted stream resumption
+  is not a requirement.
+- The user selected draft editing while an answer streams. Keep the built-in
+  Stop action usable, prevent Enter from submitting during generation, and
+  preserve the draft when generation stops. Do not disable the entire prompt
+  field merely because a response is streaming.
+- Defer generated follow-up suggestions, feedback collection, and broader
+  enablement to later slices. They remain part of the selected release scope.
+- Same-tab message and conversation-context restoration remains an engine-selection
+  and release requirement. A preview without restoration must disclose that
+  limitation. Do not substitute transcript HTML, private runtime state, or
+  replayed requests for a supported restoration API.
+- Keep trackers, proactive engagement, specialist handoffs, confidence scoring,
+  attachments, and tool forms out of this milestone.
+
+### Sequence and checkpoints
+
+1. **Confirm the integration contract.** Establish the approved runtime version,
+   redistribution and update ownership, supported restoration, agent ownership,
+   browser-safe access, public-only retrieval, data handling, and usage limits.
+   The existing Algolia-contact questions remain unanswered.
+2. **Prove embedding without live requests.** Verify that one inline engine can
+   own the conversation inside the existing dialog. Use deterministic mocked
+   transport only in tests. Preserve focus, page styles, suggestion prefilling,
+   and the shared component bundle. Require supported actions and bindings,
+   not private-state access or a second conversation controller.
+3. **Connect an approved agent.** Only after access and data-handling approval,
+   verify a real question and a context-dependent follow-up, citation destinations,
+   and explicit handling of denied access, rate limits, offline failures, and
+   interrupted responses. Do not read `.env` or reuse an admin key.
+4. **Accept the controlled preview.** Check safe generated-content and link
+   rendering, accessible streaming announcements, mobile interactions, usable
+   recovery, and no chat requests before activation. Evaluate a small agreed
+   question set, including an unsupported question. Record what was actually
+   verified separately from release requirements.
+
+The supplied POC bundle contains a `default-open-mode="inline"` branch.
+The local feasibility suite verifies this route inside Hub's real dialog with
+the current shared SWC bundle and mocked transport. This is not a production
+support guarantee or beta.8 compatibility evidence.
+Its public `stop()` method and template-bound `reset` action are
+different contracts; do not assume a public `reset()` method exists.
+The official Algolia widget is the fallback to compare if POC support,
+restoration, or embedding is unsuitable. A custom client is a last resort,
+not part of this milestone.
+
+### Unresolved implementation gates
+
+- The user authorized local-only feasibility using the sibling runtime on
+  2026-12-08. Runtime redistribution has not been approved. Do not copy the
+  bundle into Hub merely because the preview scope is approved.
+  The [feasibility plan](../plans/2026-12-08-chat-engine-feasibility.md)
+  isolates the external runtime and mock transport in opt-in browser tests.
+- Live requests remain gated on approved agent access and prompt-data handling.
+  Frontend audience gating is not backend authorization or abuse protection.
+- Interrupted-answer presentation, retry semantics, unavailable-storage behavior,
+  and concrete live-evaluation questions still need agreement or verification
+  against the supported engine contract.
+- Rerun compatibility checks when the automated beta.8 update and pin correction
+  reach this checkout. Current checks and beta.6-specific observations are not
+  final beta.8 evidence.
+- No DA publication, deployment, push, or commit is authorized by this milestone.
+
+### Local feasibility evidence
+
+The opt-in suite uses the external `spectrum-chat` runtime without modifying or
+vendoring it. Fourteen desktop/mobile cases passed in the final run. They cover
+one inline engine, prompt prefilling, streaming and absolute citation links,
+engine-owned follow-up context, close/reopen without cancellation, preserved
+drafts, Stop, reset during generation, service-error retry, host styles, and
+scoped Escape/focus behavior. Shipped JavaScript and dependencies are unchanged.
+
+Earlier runs also exposed intermittent mobile action timeouts around citation
+expansion and the next send. Five traced repetitions and the final full run
+passed, but no root cause or fix was established. Keep this as an open stability
+risk and re-evaluate with beta.8. Do not mask it with forced clicks or automatic
+retries.
+
+See the [feasibility plan](../plans/2026-12-08-chat-engine-feasibility.md#results)
+for exact commands, runtime provenance, and limits. Supported restoration,
+relative citation mapping, real retrieval, final connected accessibility,
+complete generated-content safety, and production access remain unverified.
+
 ## DA behavior reference and panel design
 
 The user selected DA's simpler chat as a behavior reference and supplied a
