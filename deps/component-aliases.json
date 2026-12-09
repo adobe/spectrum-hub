@@ -4,6 +4,9 @@
       "canonical": "Cards",
       "upstreamName": "Card"
     },
+    "swc-ai-button": {
+      "canonical": "AIButton"
+    },
     "swc-dropzone": {
       "canonical": "DropZone"
     },
@@ -14,6 +17,10 @@
     "swc-suggestion-item": {
       "canonical": "SuggestionItem",
       "upstreamName": "SuggestionGroupSuggestionItem"
+    },
+    "swc-radio": {
+      "canonical": "RadioButton",
+      "upstreamName": "Radio"
     }
   },
   "rsp": {

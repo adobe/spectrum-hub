@@ -13,7 +13,9 @@
       "note": "A radio button is not a standalone component; it mirrors Radio Group's availability."
     },
     "swc": {
-      "status": "not-available"
+      "status": "available",
+      "context": "Stable",
+      "upstreamName": "Radio"
     }
   }
 }

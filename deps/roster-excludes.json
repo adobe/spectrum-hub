@@ -167,6 +167,7 @@
   "LightboxPickerItem",
   "LightboxTrigger",
   "LightboxTriggerContext",
-  "SliderInput"
+  "SliderInput",
+  "MenuSeparator"
 ]
 
