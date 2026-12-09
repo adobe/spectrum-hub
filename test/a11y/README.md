@@ -174,17 +174,16 @@ they need their own browser installation and development server. Run them with
 
 ### Playground rollout parity
 
-`blocks/playground-parity.spec.js` exercises the phase 5 parent, real SWC shared
-shell, and legacy RSP/native documents with deterministic workbook, catalog,
-image, and CDN responses:
+`blocks/playground-parity.spec.js` exercises the SWC/RSP parent, shared shell,
+and adapters with deterministic workbook, catalog, snippet, and CDN responses:
 
 ```bash
 npm run test:a11y -- test/a11y/blocks/playground-parity.spec.js
 ```
 
 The tests interact with the controls and inspect the props passed to the RSP
-render boundary, the SWC element's attributes/content, or the native image's
-URL/alt text. They cover frame isolation, typed values, overlay prop ownership,
+render boundary or the SWC element's attributes/content.
+They cover frame isolation, typed values, overlay prop ownership,
 unset removal, themes, and controls changed before preview readiness. They do
 not replace the application's frame documents, message listeners, or apply
 helpers.
@@ -195,30 +194,23 @@ attribute observer updates the message, label, description, and timeline while
 the copied markup stays aligned. Repeated state transitions check that messages
 and timeline steps are not duplicated or left behind.
 
-The native variant checks use the controls. Native `staticColor` updates use
-explicit legacy `prop-update` messages to check sorting and unset removal at
-the frame boundary. On `main`, that picker exposes only "None" because the
-unset-option branch does not use curated workbook options without a catalog.
-This baseline does not claim that selecting white or black through the native
-picker works. Native/mobile image playgrounds are no longer in future rollout
-scope. Retain these legacy checks until their cache-gated retirement; do not
-add native activation work to the new shell.
+Phase 8 removes native image canaries, frozen cached-consumer fixtures, and
+legacy compatibility tests. Native metadata remains in the interaction fixture
+to verify its removal without creating a frame. Supported parents must not
+request the deleted documents or helpers. Unit tests also verify unsupported
+implementations are logged and removed before fetching inputs.
 
 The React/RSP stand-ins expose the final render tree, and the SWC stand-ins are
 custom elements. These tests do not validate real-package styles, contexts,
 or component-specific interaction. They supplement the existing axe and ARIA
-checks; they do not replace them. AI is not active in this production baseline.
-Its real-package and nested-target checks belong to the adapter/activation
+checks; they do not replace them. AI's real-package and nested-target checks
+belong to the adapter/activation
 stages of the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md).
 
 The activation checks also cover early shell loading, visible parent errors
-with usable controls/copied code, removal/navigation cleanup, and cached
-legacy SWC and RSP parents using fresh helpers and their real legacy documents.
-The reverse cache combination loads a fresh parent with the frozen pre-activation
-RSP helper, checking initialization and typed controls without requiring new exports
-at the helper's existing URL.
-The RSP compatibility canary checks boolean, text, and numeric controls plus
-theme updates. Runtime-preparation failures are checked against the original
+with usable controls/copied code, and removal/navigation cleanup.
+RSP checks cover boolean, text, and numeric controls plus theme updates.
+Runtime-preparation failures are checked against the original
 fetch or missing-export message in the parent alert.
 `playground.spec.js` uses the real shared shell and adapter with package
 stand-ins, including a dark-mode contrast check while snippet inputs are pending.

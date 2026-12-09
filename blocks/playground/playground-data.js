@@ -19,55 +19,20 @@ import { capitalize } from '../../deps/rsp/playground/pascal-case.js';
 // here — text-keys.js is the shared definition, this is just the local name.
 export { TEXT_KEYS };
 
-// TODO(phase 8): Remove this compatibility cache and its exports only after the
-// cache, open-tab, and rollback gates pass. Cached legacy parents still import it.
-const legacyFetchCache = new Map();
-
-export function cachedFetch(url, run) {
-  if (!legacyFetchCache.has(url)) {
-    legacyFetchCache.set(url, run().catch((err) => {
-      legacyFetchCache.delete(url);
-      throw err;
-    }));
-  }
-  return legacyFetchCache.get(url);
-}
-
-export function clearFetchCache() {
-  legacyFetchCache.clear();
-}
-
 // Reuse normalized rows without extending workbook lifetimes.
 const normalizedSheets = new WeakMap();
 
 // Fetches one tab from an AEM JSON workbook, lowercasing column headers so
 // downstream lookups are case-insensitive.
-//
-// Fresh parents pass the page coordinator for shared representation-aware reads.
-// Cached legacy parents omit it and retain their original normalized-sheet cache.
-function fetchSheet(url, sheet, resources) {
+async function fetchSheet(url, sheet, resources) {
   const sheetUrl = `${url}?sheet=${sheet}`;
-  const readSheet = async () => {
-    let workbook;
-    if (resources) {
-      workbook = await resources.json(sheetUrl);
-    } else {
-      // TODO(phase 8): Remove this one-argument compatibility path only after the
-      // cache, open-tab, and rollback gates pass.
-      const response = await fetch(sheetUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch sheet "${sheet}" from ${url}: ${response.status}`);
-      }
-      workbook = await response.json();
-    }
-    if (!normalizedSheets.has(workbook)) {
-      normalizedSheets.set(workbook, workbook.data.map((row) => Object.fromEntries(
-        Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
-      )));
-    }
-    return normalizedSheets.get(workbook);
-  };
-  return resources ? readSheet() : cachedFetch(sheetUrl, readSheet);
+  const workbook = await resources.json(sheetUrl);
+  if (!normalizedSheets.has(workbook)) {
+    normalizedSheets.set(workbook, workbook.data.map((row) => Object.fromEntries(
+      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+    )));
+  }
+  return normalizedSheets.get(workbook);
 }
 
 // Fetches both playground tabs (components + controls) from the workbook.
@@ -189,11 +154,6 @@ export function resolvePickerOptions(property, propRows) {
   return row.values ?? [];
 }
 
-// Implementations that ship a deps/<impl>/data catalog. ios/android are authored
-// entirely from the workbook (images, no prop data), so a missing row there is
-// normal rather than a resolution failure worth warning about.
-export const CATALOG_IMPLEMENTATIONS = new Set(['rsp', 'swc']);
-
 // Control types that take a freeform value instead of a fixed option list
 // (rendered as `se-input`), so they don't need resolvePickerOptions to
 // resolve anything before they can render.
@@ -254,9 +214,7 @@ export function resolveControl(property, implementation, controlsMap, propRows, 
   // the same axis twice — and ColorArea rendered nothing at all.
   const unsetOption = resolveUnsetOption(property, row?.optional);
 
-  // Only an implementation with a catalog can be checked for a missing row.
-  // ios/android have none, so they skip the gate rather than failing it.
-  if (CATALOG_IMPLEMENTATIONS.has(implementation) && !row && !isSlotProperty) {
+  if (!row && !isSlotProperty) {
     onSkip?.(`No control shown for "${property}": it isn't defined in the ${implementation.toUpperCase()} data for this component.`);
     return null;
   }

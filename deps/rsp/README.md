@@ -213,12 +213,13 @@ bundle their SVG dependencies and externalize only their S2 context module.
 [`rsp-preview.js`](./playground/rsp-preview.js) installs the import map before
 loading that runtime, preserves nested target and overlay ownership, applies
 typed controls/themes, reports React and stylesheet errors, and owns teardown.
-Its tree builder leaves the legacy composition helper unchanged.
 Fresh RSP parents prepare the runtime and initialize this adapter through the
 authenticated shared-shell channel. Runtime-preparation failures reach the
 parent alert with their original cause, rather than a missing-runtime fallback.
-Cached legacy parents retain the legacy document and message protocol until
-the rollout's cache, open-tab, and rollback retirement gates pass. See the
+Phase 8 removes the legacy document, transport, unpinned stylesheet discovery,
+and old tree renderer. Shared composition and property helpers still used by
+the current adapter remain. Old tabs may require a reload; a legacy rollback
+must restore the matching deleted files. See the
 [adapter contract](../docs/PLAYGROUND-CONTRACT.md#rsp-s2ai) for model fields and
 the remaining activation gates.
 

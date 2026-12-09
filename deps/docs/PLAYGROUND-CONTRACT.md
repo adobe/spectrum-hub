@@ -15,15 +15,13 @@ Four independent sources, merged in `init()`:
 | `deps/<impl>/data/*.json` | **what kind** each prop is and **what values** it offers |
 | `deps/<impl>/playground/snippets/<slug>.*` | what the preview renders |
 
-The division matters: **the workbook is the allow-list, the catalog is the vocabulary.** Button's RSP catalog holds 42 props; its page shows 8. Letting the catalog decide which controls exist would put every `aria-*` and `onKeyDown` on the page, and would leave ios/android — which have no catalog at all — with nothing.
+The division matters: **the workbook is the allow-list, the catalog is the vocabulary.** Button's RSP catalog holds 42 props; its page shows 8. Letting the catalog decide which controls exist would put every `aria-*` and `onKeyDown` on the page.
 
-Legacy preview shells request snippet markup only from a same-origin parent and accept
-markup responses and property updates only from that parent window with a matching
-origin (protocol, hostname, and port). Cross-origin embedding cannot supply markup
-or property updates. SWC snippets can execute
-JavaScript, so their checked-in scripts are trusted site code, not user content.
-Fresh SWC parents instead send prepared markup through the authenticated shared
-shell channel below. Its adapter removes scripts and executable event attributes.
+SWC and RSP parents send prepared inputs through the authenticated shared-shell
+channel below. The SWC adapter removes scripts and executable event attributes.
+Snippets remain repository-authored, not arbitrary user content.
+Retired iOS/Android and unsupported implementations are logged and removed before
+the parent fetches inputs or creates a frame.
 
 Conversation-turn and response-status share their state updates through
 [`snippet-state.js`](../swc/playground/snippet-state.js). The preview observes
@@ -36,50 +34,46 @@ SWC examples, which
 for both sides — the parent reads it by component slug, the adapter by element tag.
 The parent loads it alongside the playground inputs and passes
 its updater factory into `buildSwcSnippet()`, keeping serialization synchronous.
-Other SWC examples and RSP/native playgrounds do not request the helper.
+Other SWC examples and RSP playgrounds do not request the helper.
 
-### Prepared runtime manifest, not active input
+### Pinned RSP runtime manifest
 
 [`rsp/playground/runtime-manifest.json`](../rsp/playground/runtime-manifest.json)
-is generated for the later shared runtime. It records exact S2/AI/React pins,
-export module descriptors, styles, and AI support imports. It is not a fifth
-input to the current block, and legacy frames do not read it. Discovery,
-extraction, and daily workflows remain unchanged in this additive phase.
+records exact S2/AI/React pins, export module descriptors, styles, and AI support
+imports. RSP parents read it to prepare the shared-shell runtime. SWC parents do
+not request it.
 
 [`rsp/version.json`](../rsp/version.json) is the version authority for this
-prepared runtime only. Locked regeneration and check mode use its exact package
+runtime and extraction pipeline. Locked regeneration and check mode use its exact package
 pins, validate metadata and compatibility, and derive the manifest's
 self-contained version metadata from them. Check mode writes neither artifact.
 Unlocked generation builds successfully before publishing both artifacts, with
-rollback on publication errors. Existing catalogs and previews retain their
-current version selection until Phase 6 activation.
+rollback on publication errors. Discovery, extraction, and daily workflows use
+the same coordinated pins as the runtime.
 
-The unused adapter shares S2 contexts across S2 and AI; pinned URLs alone
-do not establish that identity. Phase 6 connects discovery and extraction to
-the manifest's package pins and activates fresh RSP parents through the shared
-shell. Runtime activation and mixed-cache compatibility checks remain separate
-from sandbox activation in Phase 7.
+The adapter shares S2 contexts across S2 and AI; pinned URLs alone do not
+establish that identity. AI selection requires an exact `patterns` path segment
+and an AI-owned component in the export-keyed RSP roster.
+Runtime activation remains separate from sandbox activation in phase 7.
 Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).
 
-## Shared shell (phases 3 and 5)
+## Shared shell
 
-[`preview/index.html`](../../blocks/playground/preview/index.html) was added
-unused in phase 3. The local phase 5 implementation selects it for fresh SWC
-parents only. RSP and native frames retain the legacy documents and messages;
-the RSP manifest remains inactive. No sandbox attributes or deployment policies
-are activated.
+[`preview/index.html`](../../blocks/playground/preview/index.html) serves both
+SWC and RSP. Phase 8 removes the old implementation-specific shells and native
+image viewer. No sandbox attributes or deployment policies are activated.
 
 ### Activating parent
 
 `playground.js` creates one page-owned coordinator on first use and shares its
-representation-aware reads across SWC, RSP, and native parent inputs.
+representation-aware reads across SWC and RSP parent inputs.
 `buildPlaygroundModel()` retains the existing control and serialization policies
 and resolves titles, descriptors, snippet markup, and scalar initial values.
 Freeform `"yes"`/`"no"` remains text; other boolean controls send booleans.
 Absent values are omitted rather than sent as `undefined`.
 
-Only SWC registers a disconnected iframe, assigns its frame-identified shell
+Each parent registers a disconnected iframe, assigns its frame-identified shell
 URL, and attaches it before awaiting inputs. A visible loading status spans the
 reserved layout while the iframe loads without being shown. The parent reveals
 the iframe only after it has added or removed the controls column, so previews
@@ -92,18 +86,32 @@ copied code.
 Copy code stays disabled until the initial snippet is populated. Input failures
 leave it disabled; preview-only failures still allow copying available code.
 
-The implementation registry's legacy `shell` fields remain unchanged.
-Fresh SWC parents choose the new URL locally, so cached legacy parents importing
-a fresh registry still receive their expected protocol. Keep legacy URLs and
-exports until phase 8's cache, open-tab, and rollback gates pass.
+The registry describes snippet locations and tag patterns, not shell routing.
+All supported parents choose the shared shell locally.
 
-`playground-data.js` retains the legacy `cachedFetch()` and `clearFetchCache()`
-exports and the one-argument `fetchPlaygroundSheets(url)` call for cached parents.
-That path shares normalized sheets and evicts failed reads so callers can retry.
-Fresh parents pass the coordinator as the second argument and bypass the legacy
-cache. They share normalized rows for each cached worksheet response; fresh
-responses are normalized separately. Weak keys do not keep workbook objects alive.
-Phase-8 TODOs mark the compatibility cache and direct-fetch path for removal.
+`fetchPlaygroundSheets(url, resources)` requires the page coordinator as its
+second argument. The coordinator owns fetch caching and retry eviction.
+Normalized rows are shared for each cached worksheet response; fresh responses
+are normalized separately. Weak keys do not keep workbook objects alive.
+The legacy cache, its `cachedFetch()` and `clearFetchCache()` exports, and the
+one-argument direct-fetch path are removed.
+
+### Phase 8 retirement decision
+
+On December 8, 2026, the user confirmed that native image routes are unused and
+the CDN has been invalidated. They explicitly accepted breaking already-open
+legacy tabs; those tabs may require a reload. This replaces the earlier
+requirement to retain compatibility until every open tab retires.
+
+Legacy SWC/RSP documents, the native viewer, old window-message/theme/query
+helpers, registry `shell` fields, and compatibility-only tests and fixtures
+are removed. Shared helpers still imported by the active parent or adapters
+remain. No rollback duration was specified. A rollback to a legacy parent must
+restore its deleted documents, routing fields, and helper exports as a coherent
+revision; rolling back only the parent is not supported.
+
+Cleanup precedes the deferred phase 7 sandbox work. It does not establish
+isolation, browser compatibility, or deployed CORS/CSP readiness.
 
 ### Coordinator ownership
 
@@ -185,9 +193,9 @@ adapter already reported or send another failure notification.
 [`preview-message-contract.js`](../../blocks/playground/preview/preview-message-contract.js) owns adapter
 selection: `swc` resolves to `deps/swc/playground/swc-preview.js`, `rsp` to
 `deps/rsp/playground/rsp-preview.js`, relative to the shell's deployment base.
-Native/mobile image playgrounds are no longer required; the new shell rejects
-`ios` and `android`. Legacy image URLs remain available until cache-gated
-retirement. Initialization must not contain `adapterUrl`, including inside `model`.
+Native/mobile image playgrounds are retired; the shell rejects
+`ios` and `android`, and their legacy image viewer is removed.
+Initialization must not contain `adapterUrl`, including inside `model`.
 The shell never imports an adapter URL supplied by a message. The parent
 exposes no generic fetch, evaluation, storage, navigation, or action commands.
 
@@ -216,9 +224,8 @@ SWC/RSP packages, deployed CORS/CSP, or storage/parent-DOM isolation.
 Those remain gates in the [rollout design](../../.ai/docs/specs/2026-11-23-playground-rollout-design.md)
 and [sandbox plan](../../.ai/docs/plans/2026-11-24-playground-sandbox.md).
 
-## Component adapters (phases 4 and 5)
+## Component adapters
 
-Phase 4 supplies both adapters; phase 5 selects only SWC outside the harness.
 Both adapters receive `model.component`, `model.implementation`, and authored
 `model.snippetMarkup`. SWC requires nonempty markup; RSP can render the selected
 export without a fragment. `model.values` holds initial property values. The shell
@@ -277,7 +284,7 @@ the catalog owner. The existing overlay metadata still determines which
 configuration belongs on a trigger rather than the visible component.
 
 [`buildRspRuntime(model, manifest)`](../rsp/playground/build-preview-runtime.js)
-is a pure helper for the future parent and current harness. It returns
+is a pure helper for the parent and test harness. It returns
 `{ imports: { react, reactDom }, modules, styles, importMap? }`.
 Each module descriptor has a pinned `url` plus either
 `exports: [{ name, exportName }]` or a single `name`/`exportName`. The adapter
@@ -299,8 +306,7 @@ when no content override is supplied. Explicit label/children controls replace
 target content; toggling an icon alone retains its authored children.
 The parent reads initial control defaults from that same nested target using
 the adapter's typed attribute decoder, including quoted `"{true}"` and `"{false}"`.
-It imports the existing `findPreviewTarget` and `previewProps` exports so a
-cached pre-activation `build-preview-element.js` remains compatible.
+It reuses the adapter's `findPreviewTarget` and `previewProps` helpers.
 Copied RSP snippets retain its required parents and siblings while applying controls
 to the selected component.
 Explicit control values override authored attributes in copied code. Turning a
@@ -311,14 +317,15 @@ leaves it unchanged. Freeform `"yes"` and `"no"` remain strings.
 Quoted numeric, boolean, and JSON expressions become typed props. Unset
 sentinels are omitted, and icon/label aliases are resolved before initial render.
 The adapter unmounts React and releases styles, the import map, sizing hooks,
-and theme listeners on destruction. Existing legacy helpers remain unchanged.
+and theme listeners on destruction. The legacy tree renderer is removed;
+shared tag discovery, external-component mapping, and attribute parsing remain.
 
 `playground-adapters.spec.js` exercises the real shell and adapters with
 deterministic remote-package responses. It establishes control delivery,
 copied-state parity, and context URL mapping, not real-library interaction or
 styling. The sandbox plan records separate localhost real-package probes;
 deployed CORS/CSP, full route inventory, cross-browser accessibility and
-interaction, measured loading review, and production activation remain pending.
+interaction, and measured isolation loading review remain phase 7 gates.
 The opt-in phase 5 tests separately exercise actual SWC packages locally for
 eight representative snippets. They do not establish complete authored-route
 coverage: the live workbook inventory request returned HTTP 401.
@@ -354,7 +361,9 @@ no attribute to reflect, so its shell mirrors the value onto `#mount` under a na
 (`text`/`label`/`children`) are not mirrored, matching SWC, which sets `textContent`
 rather than an attribute.
 
-**The existence gate applies only to an implementation that ships a catalog.** `CATALOG_IMPLEMENTATIONS` is `{rsp, swc}`. A property absent from the catalog of an implementation that *has* one is a real gap and warns; ios/android are authored entirely from the workbook, so a missing row there is normal.
+**Both supported implementations require catalog properties.** A property absent
+from the component's catalog is a real gap and warns. Text and icon slots are
+handled separately. There is no catalog-free native image path.
 
 **An "unset" choice is derived from `optional`, which only SWC emits.** SWC declares attributes required by default, so `optional` is its rare, informative signal. TypeScript props are optional by default, so the same rule on RSP would put a spurious unset choice on 97% of controls. RSP's cases therefore name themselves explicitly in `playground-data.js` — a deliberate exception, not an oversight. See [deps/rsp/README.md](../rsp/README.md#required-not-optional).
 
@@ -367,7 +376,11 @@ rather than an attribute.
 `ContextualHelpPopover.padding`, `CustomDialog.padding`, `Popover.padding`,
 `Slider.thumbStyle`, `RangeSlider.thumbStyle`), so it cannot serve as a sentinel.
 
-Two rules follow. A control renders `optionLabel(value)`, never the value itself, so the sentinel is never shown; and the sentinel must never reach a URL — the generic image shell drops unset props from both its filename and its `alt` text, which is also what "absent" should mean there. `test/extractions/playground-data.node.test.js` guards the collision against the real catalogs, so a future upstream enum member that matches a sentinel fails a test rather than a page.
+A control renders `optionLabel(value)`, never the value itself, so the sentinel
+is never shown. Apply and serialization helpers omit unset properties.
+`test/extractions/playground-data.node.test.js` guards collisions against real
+catalogs, so a future upstream enum member that matches a sentinel fails a test
+rather than a page.
 
 ColorArea's `xChannel` and `yChannel` must default to unset. The component derives both
 from its value's color space and re-derives them when that space changes. Selecting the

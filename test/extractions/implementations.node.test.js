@@ -63,19 +63,18 @@ describe('getOtherImplementations', () => {
 // The playground is the one consumer that used to hardcode `implementation === 'rsp'`
 // instead of reading this file. Adding an implementation should stay a single edit here.
 describe('getPlaygroundConfig', () => {
-  it('returns the shell, snippet location and tag pattern for a web implementation', () => {
+  it('returns snippet configuration without legacy shell routing', () => {
     assert.deepEqual(getPlaygroundConfig('swc'), {
-      shell: 'deps/swc/playground/index.html',
       snippetDir: 'deps/swc/playground/snippets',
       snippetExt: 'html',
       tagPattern: 'swc-{slug}',
     });
     assert.equal(getPlaygroundConfig('rsp').snippetExt, 'jsx');
     assert.equal(getPlaygroundConfig('rsp').tagPattern, '{Pascal}');
+    assert.equal(Object.hasOwn(getPlaygroundConfig('rsp'), 'shell'), false);
   });
 
-  // ios/android are not in this registry yet and design-only never renders a preview.
-  // Both must degrade to the generic shell rather than throwing.
+  // Retired native implementations and design-only do not render playgrounds.
   it('returns null for an implementation with no playground', () => {
     assert.equal(getPlaygroundConfig('design-only'), null);
     assert.equal(getPlaygroundConfig('ios'), null);
@@ -84,8 +83,8 @@ describe('getPlaygroundConfig', () => {
 
   it('gives every configured implementation a complete config', () => {
     for (const impl of IMPLEMENTATIONS.filter((i) => i.playground)) {
-      const { shell, snippetDir, snippetExt, tagPattern } = impl.playground;
-      assert.ok(shell && snippetDir && snippetExt && tagPattern, impl.id);
+      const { snippetDir, snippetExt, tagPattern } = impl.playground;
+      assert.ok(snippetDir && snippetExt && tagPattern, impl.id);
       assert.match(tagPattern, /\{(Pascal|slug)\}/, `${impl.id} tagPattern must interpolate`);
     }
   });
