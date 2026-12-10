@@ -133,6 +133,7 @@ load and compose stable repository-owned block hooks. The initial routes are:
 
 | Route | Expected hook |
 | --- | --- |
+| `/docs/pattern-library/banner` | `.banner .se-button .btn` |
 | `/docs/pattern-library/buttons` | `.se-button .btn.primary` |
 | `/docs/pattern-library/cards` | `.card-content-container` |
 | `/docs/pattern-library/core-layouts` | `.columns .col` |
@@ -140,8 +141,10 @@ load and compose stable repository-owned block hooks. The initial routes are:
 | `/docs/pattern-library/search` | `sh-search` |
 | `/docs/pattern-library/status-table` | `.status-table table` |
 | `/docs/pattern-library/table` | `.table table` |
+| `/docs/pattern-library/tabs` | `.tabs swc-tabs swc-tab-panel > .section` |
 | `/docs/pattern-library/typography` | `h6#heading-6.heading-size-xxl` |
 | `/docs/pattern-library/usage` | `.usage .usage-panel` |
+| `/docs/pattern-library/video` | `.video > .video-stage` |
 
 Most routes assert a post-decoration block hook. Typography instead verifies
 that the sized H6 keeps its `heading-size-xxl` styling class while its generated
