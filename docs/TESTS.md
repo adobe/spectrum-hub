@@ -147,6 +147,11 @@ Most routes assert a post-decoration block hook. Typography instead verifies
 that the sized H6 keeps its `heading-size-xxl` styling class while its generated
 ID is normalized from `heading-6-size-xxl` to `heading-6`.
 
+`test/e2e/components-demo
+.spec.js` covers
+`/deps/swc/components/deps-components.html`, checking that the demo initializes
+and its component examples contain registered custom elements.
+
 ### Automatically composed blocks
 
 `test/e2e/auto-blocks.spec.js` covers automatic block composition. These cases
