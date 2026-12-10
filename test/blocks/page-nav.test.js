@@ -676,8 +676,8 @@ describe('page-nav block', () => {
       window.history.replaceState(null, '', originalUrl);
     });
 
-    it('keeps tab-prefixed links stable when page-nav initializes before tabs', async () => {
-      document.body.innerHTML = `<main>
+    it('keeps tab-prefixed links stable across outside-main collisions and initialization', async () => {
+      document.body.innerHTML = `<aside id="spectrum-android-heading">Navigation</aside><main>
         <div><h1>Platforms</h1></div>
         <div><div class="tabs"><div><div><ul>
           <li>Spectrum iOS</li><li>Spectrum Android</li>
@@ -689,18 +689,19 @@ describe('page-nav block', () => {
       const nav = await loadPageNav();
       const ids = [...main.querySelectorAll('h2, h3')].map((heading) => heading.id);
       expect(ids).to.deep.equal([
-        'spectrum-ios-heading', 'spectrum-android-heading', 'spectrum-android-details',
+        'spectrum-ios-heading', 'spectrum-android-heading-2', 'spectrum-android-details',
       ]);
       expect([...nav.querySelectorAll('ul a')].map((link) => link.hash)).to.deep.equal([
-        '#spectrum-ios-heading', '#spectrum-android-heading',
+        '#spectrum-ios-heading', '#spectrum-android-heading-2',
       ]);
 
       setConfig({ ...SAFE_CONFIG, linkBlocks: [] });
       await loadArea({ area: main });
 
       expect([...main.querySelectorAll('h2, h3')].map((heading) => heading.id)).to.deep.equal(ids);
-      nav.querySelector('a[href="#spectrum-android-heading"]').click();
-      const heading = main.querySelector('#spectrum-android-heading');
+      expect(document.querySelectorAll('[id="spectrum-android-heading"]')).to.have.length(1);
+      nav.querySelector('a[href="#spectrum-android-heading-2"]').click();
+      const heading = document.getElementById('spectrum-android-heading-2');
       await waitFor(() => document.activeElement === heading);
       expect(heading.checkVisibility()).to.be.true;
       expect(main.querySelector('swc-tabs').selected).to.equal('tab-2');

@@ -122,6 +122,37 @@ test('a direct hash link opens the matching tab panel', async ({ page }) => {
 });
 
 for (const level of [1, 2, 3, 4, 5, 6]) {
+  test(`h${level} links clear the fixed header without page-nav`, async ({ page }) => {
+    await gotoBlock(page, { ...block, path: `${block.path}?level=${level}&no-page-nav` });
+    await page.evaluate(() => {
+      const header = document.createElement('header');
+      header.style.cssText = 'visibility: visible; inset-block-start: 0; z-index: 1';
+      header.textContent = 'Site header';
+      document.body.prepend(header);
+      const spacer = document.createElement('p');
+      spacer.style.blockSize = '100vh';
+      document.querySelector('main').append(spacer);
+    });
+    await expect(page.locator('.page-nav, link[href="/blocks/page-nav/page-nav.css"]')).toHaveCount(0);
+
+    const heading = page.locator('#details-heading');
+    await page.getByRole('link', { name: 'Jump to heading', exact: true }).click();
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
+    const position = await heading.evaluate((target) => ({
+      top: target.getBoundingClientRect().top,
+      headerBottom: document.querySelector('header').getBoundingClientRect().bottom,
+    }));
+    expect(position.headerBottom).toBeGreaterThan(0);
+    expect(position.top).toBeGreaterThanOrEqual(position.headerBottom - 1);
+
+    await page.evaluate(() => document.body.classList.add('no-header'));
+    await page.getByRole('link', { name: 'Jump to heading', exact: true }).click();
+    await expect(heading).toBeFocused();
+    const topWithoutHeader = await heading.evaluate((target) => target.getBoundingClientRect().top);
+    expect(topWithoutHeader).toBeCloseTo(0, 0);
+  });
+
   test(`generated h${level} links reveal their panel and preserve history navigation`, async ({ page }, testInfo) => {
     await gotoBlock(page, { ...block, path: `${block.path}?level=${level}` });
     const heading = page.locator('#details-heading');

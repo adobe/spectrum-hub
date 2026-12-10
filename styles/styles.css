@@ -700,6 +700,10 @@ div[data-status],
     h5, .heading-size-s { font-size: var(--s2-heading-size-s); }
     h6, .heading-size-xs { font-size: var(--s2-heading-size-xs); }
 
+    h1, h2, h3, h4, h5, h6 {
+      scroll-margin-block-start: var(--sh-header-height);
+    }
+
     h1,
     h2,
     h3,

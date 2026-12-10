@@ -21,7 +21,7 @@ export default function prepareTabHeadingIds(root, reportError) {
 
   const headings = [...root.querySelectorAll(HEADINGS)];
   const usedIds = new Set(
-    [...root.querySelectorAll('[id]')]
+    [...(root.ownerDocument ?? root).querySelectorAll('[id]')]
       .filter((element) => !prefixes.has(element))
       .map((element) => element.id),
   );

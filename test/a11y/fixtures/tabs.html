@@ -65,6 +65,10 @@
     import { loadArea, setConfig } from '/scripts/ak.js';
     setConfig({ components: [], hostnames: [], linkBlocks: [] });
     const params = new URLSearchParams(window.location.search);
+    const pageNavEnabled = !params.has('no-page-nav');
+    if (!pageNavEnabled) {
+      document.querySelector('link[href="/blocks/page-nav/page-nav.css"]').remove();
+    }
     const level = Number(params.get('level') || 3);
     if ([1, 2, 3, 4, 5, 6].includes(level) && level !== 3) {
       const heading = document.createElement(`h${level}`);
@@ -75,11 +79,13 @@
     if (window.location.hash) {
       window.localStorage.setItem('lazyhash', window.location.hash.slice(1));
     }
-    if (params.has('nav-first')) {
+    if (pageNavEnabled && params.has('nav-first')) {
       await import('/blocks/page-nav/page-nav.js');
     }
     await loadArea({ area: document.querySelector('main') });
-    await import('/blocks/page-nav/page-nav.js');
+    if (pageNavEnabled) {
+      await import('/blocks/page-nav/page-nav.js');
+    }
     await import('/scripts/utils/lazyhash.js');
     document.querySelector('.tabs').dataset.ready = 'true';
   </script>
