@@ -24,7 +24,8 @@ one self-contained `deps/swc/components/dist/index.js` and its companion
 `index.css` for upstream tokens and theme setup. Commit both generated files.
 
 All consumers use the same bundle so shared custom elements register once.
-A page using only tooltip also loads the other selected components.
+A page using only tooltip also loads the bundled AI Toolkit and other selected
+components.
 See [SWC components](../deps/README.md#swc-components) for the element inventory
 and import contract.
 

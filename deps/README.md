@@ -70,9 +70,9 @@ metadata catalog and extraction scripts in `swc/`.
 Add component registration imports to `swc/components/src/index.js`, then run
 `npm run build:components`. Commit the source and both generated outputs together.
 
-All consumers import the same bundle, so each custom element registers once.
-Any page that imports it loads all selected components, even if it only uses
-tooltip.
+All consumers import the same bundle, so shared custom elements such as
+`swc-ui-icon` register once. Any page that imports it loads all selected
+components, including the AI Toolkit, even if it only uses tooltip.
 
 Load the generated module and its companion stylesheet:
 
@@ -87,11 +87,17 @@ site-specific styles after it when overrides are needed. Add
 `class="swc-theme--adaptive"` to the document element to follow the user's color
 scheme. The JavaScript bundle does not automatically load this stylesheet.
 
-The bundle uses the `@adobe/spectrum-wc` version pinned in the root
-`package.json`. It includes tabs, tab, tab panel, and tooltip.
+The bundle uses the pinned `@adobe/spectrum-wc` 2.0.0-beta.8 package. It includes
+tabs, tab, tab panel, tooltip, badge, close button, and 13 AI Toolkit elements:
+conversation thread, conversation turn, message feedback, message sources,
+pixel loader, prompt field, response status, response status step, suggestion
+group, suggestion item, system message, upload attachment, and user message.
+AI Button and Thread Alert are not included in this bundle.
 
 Preserve esbuild's generated upstream license comments in both JavaScript and
 CSS outputs.
+See the [upstream AI Toolkit source](https://github.com/adobe/spectrum-web-components/tree/main/gen2/packages/swc/patterns/ai-toolkit)
+for component APIs.
 
 Pages resolve the bare `lit` specifier to `/deps/lit/dist/index.js` through the import
 map in `head.html`, so blocks import `lit` by name. Standalone pages under `tools/`
