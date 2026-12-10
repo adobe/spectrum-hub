@@ -337,7 +337,7 @@
   --swc-tooltip-tip-height: 5px;
   --swc-component-height-75: 24px;
   --swc-component-padding-vertical-75: var(--s2-spacing-75);
-  --swc-component-edge-to-text-75: 9px;
+  --swc-base-padding-horizontal-small: 9px;
   --swc-font-size-75: var(--s2-component-s-regular-font-size);
   --swc-line-height-font-size-75: var(--s2-component-s-regular-line-height);
 }

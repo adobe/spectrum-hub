@@ -76,6 +76,28 @@ describe('vendored AI Toolkit', () => {
     expectRegistered(['swc-prompt-field', 'swc-close-button']);
   });
 
+  it('preserves tooltip horizontal padding with only the site compatibility styles', async () => {
+    const stylesheet = frame.contentDocument.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/styles/styles.css';
+    await new Promise((resolve, reject) => {
+      stylesheet.onload = resolve;
+      stylesheet.onerror = () => reject(new Error('Unable to load site styles'));
+      frame.contentDocument.head.append(stylesheet);
+    });
+    await load(swcOutput);
+    const tooltip = frame.contentDocument.createElement('swc-tooltip');
+    tooltip.textContent = 'Navigation tooltip';
+    frame.contentDocument.body.append(tooltip);
+    await tooltip.updateComplete;
+
+    const styles = frame.contentWindow.getComputedStyle(
+      tooltip.shadowRoot.querySelector('.swc-Tooltip'),
+    );
+    expect(styles.paddingInlineStart).to.equal('9px');
+    expect(styles.paddingInlineEnd).to.equal('9px');
+  });
+
   it('renders prompt, response status, and suggestion compositions', async () => {
     await load(swcOutput);
     expectRegistered(tags);
