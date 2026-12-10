@@ -13,7 +13,8 @@ and its companion `index.css`. All consumers share that JavaScript bundle.
 The runtime package version is pinned in the root `package.json`, independently
 of the extraction's `latest` version recorded in `version.json`.
 
-See [SWC components](../README.md#swc-components) for usage.
+See [SWC components](../README.md#swc-components) for usage and
+[`components/deps-components.html`](./components/deps-components.html) for the showcase.
 
 ## Unused shared-shell adapter
 

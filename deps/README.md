@@ -99,6 +99,11 @@ CSS outputs.
 See the [upstream AI Toolkit source](https://github.com/adobe/spectrum-web-components/tree/main/gen2/packages/swc/patterns/ai-toolkit)
 for component APIs.
 
+Open [`swc/components/deps-components.html`](./swc/components/deps-components.html)
+through a local HTTP server to try the showcase. Its mock chat uses scripted
+responses, local feedback, and file-name previews. It does not call an AI
+service, read file contents, or upload attachments.
+
 Pages resolve the bare `lit` specifier to `/deps/lit/dist/index.js` through the import
 map in `head.html`, so blocks import `lit` by name. Standalone pages under `tools/`
 carry their own import map or import the `dist/` path directly.

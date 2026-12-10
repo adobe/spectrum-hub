@@ -26,8 +26,8 @@ one self-contained `deps/swc/components/dist/index.js` and its companion
 All consumers use the same bundle so shared custom elements register once.
 A page using only tooltip also loads the bundled AI Toolkit and other selected
 components.
-See [SWC components](../deps/README.md#swc-components) for the element inventory
-and import contract.
+See [SWC components](../deps/README.md#swc-components) for the element inventory,
+import contract, and local showcase.
 
 ## Component data flow
 
