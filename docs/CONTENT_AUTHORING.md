@@ -149,6 +149,18 @@ Only the owning block adds that layer, so do not expect it in another block's ma
 The `tabindex` and `page-nav-target` on the heading come from the `page-nav` block rather
 than from section decoration.
 
+### Heading links inside tabs
+
+Heading IDs inside a tab panel include the tab label as a prefix. A heading
+named "Heading" in a "Spectrum iOS" tab has the ID `spectrum-ios-heading`.
+This applies to all heading levels, from h1 through h6. Page-nav links use
+the same IDs but continue to list only h2 headings.
+
+Use the [Anchor Links tool](./TOOLS.md#anchor-links) to generate links with
+the matching prefix. Links to inactive panels open the containing tabs before
+scrolling to and focusing the target. Changing a tab label or heading changes
+its URL fragment.
+
 ## Component status
 
 In a `component-status` table, put each resource in its own cell. Use the

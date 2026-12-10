@@ -1,13 +1,16 @@
 import { expect } from '@esm-bundle/chai';
+import { loadArea, setConfig } from '../../../scripts/ak.js';
 
 describe('anchor-links plugin', () => {
   let frame;
 
-  beforeEach(async () => {
+  async function loadPlugin(source = '<h2>Overview</h2><h3>Overview</h3>') {
+    const headingCount = new DOMParser().parseFromString(source, 'text/html')
+      .querySelectorAll('h1, h2, h3, h4, h5, h6').length;
     frame = document.createElement('iframe');
     const sdk = `
       const actions = {
-        daFetch: async () => new Response('<h2>Overview</h2><h3>Overview</h3>'),
+        daFetch: async () => new Response(${JSON.stringify(source)}),
         sendHTML: (html) => { window.sentHTML = html; },
         closeLibrary: () => { window.dispatchEvent(new Event('links-sent')); },
       };
@@ -32,7 +35,7 @@ describe('anchor-links plugin', () => {
     await new Promise((resolve, reject) => {
       let timeout;
       const poll = setInterval(() => {
-        if (frame.contentDocument.querySelectorAll('input[name="selected-headings"]').length === 2) {
+        if (frame.contentDocument.querySelectorAll('input[name="selected-headings"]').length === headingCount) {
           clearInterval(poll);
           clearTimeout(timeout);
           resolve();
@@ -43,9 +46,14 @@ describe('anchor-links plugin', () => {
         reject(new Error('Anchor links plugin did not load'));
       }, 5000);
     });
-  });
+  }
 
-  afterEach(() => frame.remove());
+  beforeEach(() => loadPlugin());
+
+  afterEach(() => {
+    frame.remove();
+    document.querySelector('main')?.remove();
+  });
 
   it('creates links when titles match existing headings and each other', async () => {
     const doc = frame.contentDocument;
@@ -65,5 +73,76 @@ describe('anchor-links plugin', () => {
       .to.deep.equal(['Overview', 'Overview']);
     expect([...container.querySelectorAll('a')].map((link) => link.getAttribute('href')))
       .to.deep.equal(['#overview', '#overview']);
+  });
+
+  it('generates the same tab-scoped IDs as the runtime for grouped sections and duplicate headings', async () => {
+    frame.remove();
+    const source = `<main>
+      <div><h2 id="outside">Outside</h2></div>
+      <div><div class="tabs"><div><div><ul>
+        <li>Spectrum iOS</li><li>Spectrum Android</li>
+      </ul></div></div></div></div>
+      <div><h3>Heading</h3><div class="section-metadata">
+        <div><div>tabs</div><div>start</div></div>
+      </div></div>
+      <div><h3>Heading</h3></div>
+      <div><h3>:size-xl: Heading</h3><div class="section-metadata">
+        <div><div>tabs</div><div>start, end</div></div>
+      </div></div>
+      <div><h3 id="after">After</h3></div>
+    </main>`;
+    await loadPlugin(source);
+    const doc = frame.contentDocument;
+    const checkboxes = [...doc.querySelectorAll('input[name="selected-headings"]')];
+    expect(checkboxes.map((checkbox) => checkbox.value)).to.deep.equal([
+      'outside', 'spectrum-ios-heading', 'spectrum-ios-heading-2',
+      'spectrum-android-heading', 'after',
+    ]);
+
+    const runtime = new DOMParser().parseFromString(source, 'text/html').querySelector('main');
+    const tabHeadings = [...runtime.querySelectorAll('h3')].slice(0, 3);
+    tabHeadings.forEach((heading, index) => {
+      heading.id = index ? `heading-${index}` : 'heading';
+    });
+    document.body.append(runtime);
+    setConfig({ components: [], hostnames: [], linkBlocks: [] });
+    await loadArea({ area: runtime });
+
+    checkboxes.forEach((checkbox) => checkbox.click());
+    const sent = new Promise((resolve) => {
+      frame.contentWindow.addEventListener('links-sent', resolve, { once: true });
+    });
+    doc.getElementById('create-links').click();
+    await sent;
+    const markup = doc.createElement('div');
+    markup.innerHTML = frame.contentWindow.sentHTML;
+    expect([...markup.querySelectorAll('a')].map((link) => link.hash)).to.deep.equal(
+      [...runtime.querySelectorAll('h2, h3')].map((heading) => `#${heading.id}`),
+    );
+  });
+
+  it('preserves every selected heading level when generating tab-prefixed links', async () => {
+    frame.remove();
+    const levels = [1, 2, 3, 4, 5, 6];
+    await loadPlugin(`<main>
+      <div><div class="tabs"><div><div><ul><li>Spectrum iOS</li></ul></div></div></div></div>
+      <div>${levels.map((level) => `<h${level}>Heading ${level}</h${level}>`).join('')}</div>
+    </main>`);
+    const doc = frame.contentDocument;
+    doc.querySelectorAll('input[name="selected-headings"]').forEach((input) => input.click());
+    const sent = new Promise((resolve) => {
+      frame.contentWindow.addEventListener('links-sent', resolve, { once: true });
+    });
+    doc.getElementById('create-links').click();
+    await sent;
+
+    const markup = doc.createElement('div');
+    markup.innerHTML = frame.contentWindow.sentHTML;
+    expect([...markup.children].map((heading) => heading.tagName)).to.deep.equal(
+      levels.map((level) => `H${level}`),
+    );
+    expect([...markup.querySelectorAll('a')].map((link) => link.hash)).to.deep.equal(
+      levels.map((level) => `#spectrum-ios-heading-${level}`),
+    );
   });
 });

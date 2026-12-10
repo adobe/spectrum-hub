@@ -1,3 +1,7 @@
+import { getTabsMetadata } from '../../scripts/utils/tab-panels.js';
+
+export { getTabsMetadata };
+
 /**
  * Converts a CSS color value to RGB values
  * @param {string} color - CSS color value (hex, rgb, rgba, hsl, hsla, or named color)
@@ -107,11 +111,6 @@ const getMetadata = (el) => [...el.childNodes].reduce((rdx, row) => {
   }
   return rdx;
 }, {});
-
-export function getTabsMetadata(el) {
-  const { tabs } = getMetadata(el);
-  return tabs ? tabs.text.split(',').map(toClassName) : [];
-}
 
 export default async function init(el) {
   const section = el.closest('.section');

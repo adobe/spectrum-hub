@@ -18,6 +18,7 @@ import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import { DA_ORIGIN } from 'https://da.live/nx/public/utils/constants.js';
 import toHeadingId, { normalizeHeadingText } from './heading-id.js';
 import createLinkMarkup from './link-markup.js';
+import prepareTabHeadingIds from '../../scripts/utils/tab-heading-ids.js';
 
 const sdk = DA_SDK;
 
@@ -55,10 +56,11 @@ async function scanPageHeadings() {
     }
 
     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const tabIds = prepareTabHeadingIds(doc);
     const headings = [...doc.querySelectorAll('h1, h2, h3, h4, h5, h6')]
       .map((el) => {
         const text = normalizeHeadingText(el.textContent);
-        return { el, text, id: toHeadingId(text) };
+        return { el, text, id: tabIds.get(el) || toHeadingId(text) };
       })
       .filter(({ text, id }) => text && id);
     if (headings.length === 0) {
@@ -86,7 +88,7 @@ async function scanPageHeadings() {
 
       const label = document.createElement('label');
       label.htmlFor = `heading-${index}`;
-      label.textContent = `${el.tagName}: ${text}`;
+      label.textContent = `${el.tagName}: ${text}${tabIds.has(el) ? ` (${id})` : ''}`;
 
       checkboxRow.appendChild(checkbox);
       checkboxRow.appendChild(label);

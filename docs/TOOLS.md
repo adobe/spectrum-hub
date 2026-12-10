@@ -13,6 +13,7 @@ public page runtime.
 | Quick Edit | `tools/quick-edit/` | Authors | Loads the DA Quick Edit plugin |
 | Scheduler | `tools/scheduler/` | Authors/developers | Simulates time-dependent content off production |
 | Sidekick integration | `tools/sidekick/` | Authors | Connects scheduler and Quick Edit actions to the AEM sidekick |
+| Anchor Links | `tools/anchor-links/` | Authors | Generates links to headings, including headings in tab panels |
 | SEO Description | `tools/seo-description/` | Authors | DA app for working with page description metadata |
 | Tag Audit | `tools/tag-audit/` | Authors/content operators | DA app for inspecting authored tag usage |
 | Tag Gen | `tools/tag-gen/` | Authors/content operators | DA app for generating/managing tag data |
@@ -107,6 +108,31 @@ content or pages, not the deployed site itself. They:
 Changes to these apps should be tested in their DA host context, not only by
 opening the HTML directly. Do not place privileged secrets in browser code or
 HTML.
+
+## Anchor Links
+
+The Anchor Links DA app scans the current document for headings from `h1`
+through `h6`. Select headings and optionally edit their link titles. Generated
+links preserve each selected heading's level.
+
+Headings inside tabs use the tab label and heading text to form their IDs.
+For example, "Heading" in a "Spectrum iOS" tab becomes
+`#spectrum-ios-heading`. The tool displays the scoped ID beside each tabbed
+heading so repeated titles can be distinguished.
+
+The tool and page runtime share the same tab grouping and heading-ID rules:
+
+- Page-nav links to tabbed h2 headings use the same prefixed IDs.
+- Repeated headings within the same namespace receive `-2`, `-3`, and later
+  suffixes in document order.
+- Nested tabs contribute labels from outer to inner. "Mobile" containing
+  "Spectrum iOS" produces `#mobile-spectrum-ios-heading`.
+- Headings outside tabs keep their existing ID-generation behavior.
+
+Generated links, direct URLs, and browser history reveal the containing panels
+before scrolling to and focusing a heading. Page-nav still lists only h2
+headings. Renaming a tab or its heading changes the scoped ID. Regenerate
+affected links after renaming or reordering repeated headings.
 
 ## Algolia content indexer
 

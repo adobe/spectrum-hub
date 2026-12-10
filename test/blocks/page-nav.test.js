@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import { isComponentPath, shouldRenderWidget } from '../../blocks/page-nav/page-nav.js';
-import { decorateAudience, setConfig } from '../../scripts/ak.js';
+import { decorateAudience, loadArea, setConfig } from '../../scripts/ak.js';
 import { resetComponentSliceCacheForTests } from '../../scripts/utils/component-slice.js';
 import initStatus from '../../blocks/component-status/component-status.js';
 
@@ -659,6 +659,137 @@ describe('page-nav block', () => {
 
       io.trigger([{ target: sectionOne, isIntersecting: true }]);
       expect(firstLink.getAttribute('aria-current')).to.equal('location');
+    });
+  });
+
+  describe('revealing navigation targets before scrolling', () => {
+    let originalUrl;
+
+    beforeEach(() => {
+      originalUrl = window.location.href;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      stubMatchMedia(sandbox, true);
+      stubIntersectionObserver(sandbox);
+    });
+
+    afterEach(() => {
+      window.history.replaceState(null, '', originalUrl);
+    });
+
+    it('keeps tab-prefixed links stable through collisions and section cleanup', async () => {
+      document.body.innerHTML = `<aside id="spectrum-android-heading">Navigation</aside><main>
+        <div><h1>Platforms</h1></div>
+        <div><div class="tabs"><div><div><ul>
+          <li>Spectrum iOS</li><li>Spectrum Android</li>
+        </ul></div></div></div></div>
+        <div><h2 id="heading">Heading</h2></div>
+        <div> </div>
+        <div><h2 id="heading-1">Heading</h2><h3 id="details">Details</h3></div>
+      </main>`;
+      const main = document.querySelector('main');
+      const nav = await loadPageNav();
+      const ids = [...main.querySelectorAll('h2, h3')].map((heading) => heading.id);
+      expect(ids).to.deep.equal([
+        'spectrum-ios-heading', 'spectrum-android-heading-2', 'spectrum-android-details',
+      ]);
+      expect([...nav.querySelectorAll('ul a')].map((link) => link.hash)).to.deep.equal([
+        '#spectrum-ios-heading', '#spectrum-android-heading-2',
+      ]);
+
+      setConfig({ ...SAFE_CONFIG, linkBlocks: [] });
+      await loadArea({ area: main });
+
+      expect([...main.querySelectorAll('h2, h3')].map((heading) => heading.id)).to.deep.equal(ids);
+      expect(document.querySelectorAll('[id="spectrum-android-heading"]')).to.have.length(1);
+      nav.querySelector('a[href="#spectrum-android-heading-2"]').click();
+      const heading = document.getElementById('spectrum-android-heading-2');
+      await waitFor(() => document.activeElement === heading);
+      expect(heading.checkVisibility()).to.be.true;
+      expect(main.querySelector('swc-tabs').selected).to.equal('tab-2');
+    });
+
+    for (const { label, text, id } of [
+      { label: 'Size L', text: 'Heading', id: 'size-l-heading' },
+      { label: 'Spectrum iOS', text: 'Size L', id: 'spectrum-ios-size-l' },
+    ]) {
+      for (const navFirst of [true, false]) {
+        it(`preserves ${id} with ${navFirst ? 'page-nav' : 'tabs'} first`, async () => {
+          document.body.innerHTML = `<main>
+            <div><h1>Platforms</h1></div>
+            <div><div class="tabs"><div><div><ul><li>${label}</li></ul></div></div></div></div>
+            <div><h2 id="heading">${text}</h2></div>
+          </main>`;
+          const main = document.querySelector('main');
+          setConfig({ ...SAFE_CONFIG, linkBlocks: [] });
+          let nav;
+          if (navFirst) { nav = await loadPageNav(); }
+          await loadArea({ area: main });
+          if (!navFirst) { nav = await loadPageNav(); }
+
+          expect(main.querySelector('h2').id).to.equal(id);
+          expect(nav.querySelector('ul a').hash).to.equal(`#${id}`);
+        });
+      }
+    }
+
+    it('lets a target container finish revealing a clicked heading before scroll and focus', async () => {
+      makeDOM();
+      const el = await loadPageNav();
+      const heading = document.querySelectorAll('main h2')[1];
+      const scroll = sandbox.stub(heading, 'scrollIntoView');
+      const focus = sandbox.spy(heading, 'focus');
+      let reveal;
+      const update = new Promise((resolve) => { reveal = resolve; });
+      const onReveal = sandbox.spy((event) => event.detail.waitUntil(update));
+      heading.parentElement.addEventListener('page-nav:reveal-target', onReveal);
+
+      el.querySelector('a[href="#section-two"]').click();
+
+      expect(onReveal.calledOnce).to.be.true;
+      expect(onReveal.firstCall.args[0].target === heading).to.be.true;
+      expect(scroll.called).to.be.false;
+      expect(focus.called).to.be.false;
+      reveal();
+      await waitFor(() => scroll.called);
+      expect(scroll.calledOnceWithExactly({ block: 'start', behavior: 'instant' })).to.be.true;
+      expect(focus.calledOnceWithExactly({ preventScroll: true })).to.be.true;
+    });
+
+    it('reveals an initial hash target before scrolling', async () => {
+      makeDOM();
+      const heading = document.querySelectorAll('main h2')[1];
+      const scroll = sandbox.stub(heading, 'scrollIntoView');
+      let reveal;
+      const update = new Promise((resolve) => { reveal = resolve; });
+      heading.addEventListener('page-nav:reveal-target', (event) => event.detail.waitUntil(update));
+      window.history.replaceState(null, '', '#section-two');
+
+      await loadPageNav();
+
+      expect(scroll.called).to.be.false;
+      reveal();
+      await waitFor(() => scroll.called);
+      expect(scroll.calledOnce).to.be.true;
+    });
+
+    it('does not finish stale navigation after another heading is selected', async () => {
+      makeDOM();
+      const el = await loadPageNav();
+      const [first, second] = document.querySelectorAll('main h2');
+      const firstScroll = sandbox.stub(first, 'scrollIntoView');
+      const secondScroll = sandbox.stub(second, 'scrollIntoView');
+      let reveal;
+      const update = new Promise((resolve) => { reveal = resolve; });
+      first.addEventListener('page-nav:reveal-target', (event) => event.detail.waitUntil(update));
+
+      el.querySelector('a[href="#section-one"]').click();
+      el.querySelector('a[href="#section-two"]').click();
+      expect(secondScroll.calledOnce).to.be.true;
+      reveal();
+      await update;
+      await Promise.resolve();
+
+      expect(firstScroll.called).to.be.false;
     });
   });
 

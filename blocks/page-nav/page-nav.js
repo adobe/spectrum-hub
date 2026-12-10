@@ -1,4 +1,15 @@
-import { normalizeHeadingId, removeForAudience } from '../../scripts/ak.js';
+import { getConfig, normalizeHeadingId, removeForAudience } from '../../scripts/ak.js';
+import {
+  cancelHeadingNavigation, isPlainAnchorClick, navigateToHeading, PAGE_NAV_REVEAL_EVENT,
+} from '../../scripts/utils/anchor-navigation.js';
+
+let tabHeadings = new Set();
+if (document.querySelector('main .tabs')) {
+  const { default: prepareTabHeadingIds } = await import('../../scripts/utils/tab-heading-ids.js');
+  tabHeadings = new Set(
+    prepareTabHeadingIds(document.querySelector('main'), getConfig().log).keys(),
+  );
+}
 
 // Widgets shown on every interior page.
 const GLOBAL_WIDGETS = new Set(['copy-markdown']);
@@ -309,11 +320,6 @@ function watchScrollSpy(headings, linkById) {
   };
 }
 
-function navigateToHeading(heading) {
-  heading.scrollIntoView({ block: 'start', behavior: 'instant' });
-  heading.focus({ preventScroll: true });
-}
-
 (() => {
   const headings = [...document.querySelectorAll('main h2')];
   if (!headings.length
@@ -324,7 +330,8 @@ function navigateToHeading(heading) {
   }
 
   const h1 = document.querySelector('main h1');
-  const targets = [...document.querySelectorAll('main h1, main h2')];
+  const targets = [...document.querySelectorAll('main :is(h1, h2, h3, h4, h5, h6)')]
+    .filter((heading) => heading.matches('h1, h2') || tabHeadings.has(heading));
   const targetSet = new Set(targets);
   const usedIds = new Set(
     [...document.querySelectorAll('[id]')]
@@ -333,7 +340,7 @@ function navigateToHeading(heading) {
   );
   // Later sections may not have reached loadIcons before page-nav snapshots their ids.
   targets.forEach((heading) => (
-    prepareHeading(heading, usedIds, /^H[1-2]$/.test(heading.tagName))
+    prepareHeading(heading, usedIds, !tabHeadings.has(heading))
   ));
 
   const linkById = new Map();
@@ -353,7 +360,13 @@ function navigateToHeading(heading) {
   // getElementById: some other element elsewhere on the page (e.g. the sitenav,
   // which slugifies its own category names into ids the same way) can happen to
   // share the same id, and getElementById would silently return that instead.
-  const targetById = new Map((h1 ? [...headings, h1] : headings).map((h) => [h.id, h]));
+  const targetById = new Map(targets.map((heading) => [heading.id, heading]));
+
+  document.addEventListener(PAGE_NAV_REVEAL_EVENT, (event) => {
+    if (!event.target.matches('main :is(h1, h2, h3, h4, h5, h6)')) { return; }
+    suppress();
+    setActive(targetById.get(event.target.id) === event.target ? event.target.id : null);
+  });
 
   let pageNav;
   let widgetsStarted = false;
@@ -372,10 +385,7 @@ function navigateToHeading(heading) {
       link.href = `#${heading.id}`;
       link.textContent = heading.textContent;
       link.addEventListener('click', (event) => {
-        if (event.defaultPrevented || event.button !== 0
-          || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
+        if (!isPlainAnchorClick(event)) { return; }
         event.preventDefault();
         suppress();
         setActive(heading.id);
@@ -424,6 +434,7 @@ function navigateToHeading(heading) {
     const id = window.location.hash.slice(1);
     const heading = targetById.get(id);
     if (!heading) {
+      cancelHeadingNavigation();
       setActive(null);
       resume();
       return;
@@ -442,9 +453,11 @@ function navigateToHeading(heading) {
   if (initialTarget) {
     suppress();
     setActive(initialTarget.id);
-    if (window.localStorage.getItem('lazyhash') === initialTarget.id) {
-      window.localStorage.removeItem('lazyhash');
+    if (initialTarget.checkVisibility()) {
+      if (window.localStorage.getItem('lazyhash') === initialTarget.id) {
+        window.localStorage.removeItem('lazyhash');
+      }
+      navigateToHeading(initialTarget);
     }
-    navigateToHeading(initialTarget);
   }
 })();
