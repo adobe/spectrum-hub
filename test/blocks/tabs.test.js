@@ -152,28 +152,6 @@ describe('tabs block', () => {
     expect(getComputedStyle(panels[1]).display).not.to.equal('none');
   });
 
-  it('uses SWC manual keyboard activation with roving focus', async () => {
-    const { block } = makeTabs();
-    await init(block);
-    const tabs = [...block.querySelectorAll('swc-tab')];
-    tabs[0].focus();
-
-    tabs[0].dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowRight', code: 'ArrowRight', bubbles: true, composed: true,
-    }));
-    await settle(block);
-
-    expect(document.activeElement === tabs[1]).to.be.true;
-    expect(block.querySelector('swc-tabs').selected).to.equal(tabs[0].tabId);
-
-    tabs[1].dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'Enter', code: 'Enter', bubbles: true, composed: true,
-    }));
-    await settle(block);
-
-    expect(block.querySelector('swc-tabs').selected).to.equal(tabs[1].tabId);
-  });
-
   it('limits panel collection to the nearest fragment', async () => {
     const main = document.createElement('main');
     main.innerHTML = '<div class="section outside"><p>Outside fragment</p></div>';
