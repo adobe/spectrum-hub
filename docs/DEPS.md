@@ -8,7 +8,7 @@ contracts consumed by blocks. Treat each category differently.
 
 | Category | Examples | Change policy |
 | --- | --- | --- |
-| Vendored browser dependencies | `deps/lit/`, `deps/turndown/`, `deps/components/` | Edit the source entry, then rerun the corresponding `npm run build:*` script |
+| Vendored browser dependencies | `deps/lit/`, `deps/turndown/`, `deps/swc/components/` | Edit the source entry, then rerun the corresponding `npm run build:*` script |
 | Authored runtime components | `deps/se/` | Edit the source in place; there is no upstream package or build step |
 | Extraction source data | `deps/rsp/data/`, `deps/swc/data/`, `deps/figma/components.json` | Regenerate from upstream sources |
 | Authored mappings and overrides | `component-aliases.json`, `status-overrides.json`, `roster-excludes.json` | Edit intentionally, then rebuild |
@@ -18,11 +18,15 @@ contracts consumed by blocks. Treat each category differently.
 
 Do not assume that everything under `deps/` is safe to replace with an npm
 package or safe to edit as source. [`deps/README.md`](../deps/README.md) describes
-the vendored dependency layouts. Component entries live under
-`deps/components/src/<name>/index.js`. Run `npm run build:components` to bundle
-them into `deps/components/dist/<name>/index.js` and generate an import-only
-`deps/components/dist/index.js`. Prefer individual component imports in blocks
-to avoid loading unused components.
+the vendored dependency layouts. Selected SWC registration imports live in
+`deps/swc/components/src/index.js`. Run `npm run build:components` to generate
+one self-contained `deps/swc/components/dist/index.js` and its companion
+`index.css` for upstream tokens and theme setup. Commit both generated files.
+
+All consumers use the same bundle so shared custom elements register once.
+A page using only tooltip also loads the other selected components.
+See [SWC components](../deps/README.md#swc-components) for the element inventory
+and import contract.
 
 ## Component data flow
 
