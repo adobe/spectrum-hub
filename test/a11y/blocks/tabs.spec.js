@@ -60,7 +60,17 @@ test('boundary metadata groups multiple sections and leaves later content outsid
 
 test('page-nav collects inactive headings and opens their panel before moving focus', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'page-nav is absent below the desktop breakpoint');
-  await gotoBlock(page, block);
+  await gotoBlock(page, {
+    ...block,
+    routes: [{
+      url: '**/scripts/utils/nav-events.js',
+      contentType: 'text/javascript',
+      body: `
+        export const SEARCH_EXPAND_EVENT = 'sitenav:expand-level1';
+        export const SEARCH_ANNOUNCE_EVENT = 'search:announce';
+      `,
+    }],
+  });
   const nav = page.getByRole('navigation', { name: 'On this page' });
 
   await page.evaluate(() => {

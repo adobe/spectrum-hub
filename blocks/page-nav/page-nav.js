@@ -1,7 +1,6 @@
 import { getConfig, normalizeHeadingId, removeForAudience } from '../../scripts/ak.js';
-import { PAGE_NAV_REVEAL_EVENT } from '../../scripts/utils/nav-events.js';
 import {
-  cancelHeadingNavigation, isPlainAnchorClick, navigateToHeading,
+  cancelHeadingNavigation, isPlainAnchorClick, navigateToHeading, PAGE_NAV_REVEAL_EVENT,
 } from '../../scripts/utils/anchor-navigation.js';
 
 let tabHeadings = new Set();

@@ -8,6 +8,50 @@ const block = {
   readySelector: 'nav.page-nav',
 };
 
+test(`${block.name} renders a returning visitor's page with cached search-only event exports`, async ({ page, isMobile }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => sessionStorage.setItem('session', 'true'));
+  await page.route('**/scripts/utils/nav-events.js', (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      export const SEARCH_EXPAND_EVENT = 'sitenav:expand-level1';
+      export const SEARCH_ANNOUNCE_EVENT = 'search:announce';
+    `,
+  }));
+  await page.route('**/scripts/lazy.js', (route) => route.fulfill({
+    contentType: 'text/javascript', body: 'export {};',
+  }));
+  await page.route(`**${block.path}`, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html>
+      <html lang="en">
+        <head>
+          <title>Returning visitor</title>
+          <meta name="sitenav" content="off">
+          <link rel="stylesheet" href="/styles/styles.css">
+        </head>
+        <body>
+          <main><div><h1>Page title</h1><h2>Usage guidelines</h2></div></main>
+          <script type="module" src="/scripts/scripts.js"></script>
+        </body>
+      </html>`,
+  }));
+
+  await page.goto(block.path);
+
+  const heading = page.getByRole('heading', { name: 'Usage guidelines' });
+  await expect(page.locator('body')).toHaveClass(/is-returning/);
+  await expect(heading).toBeVisible();
+  await expect(page.locator('main > .section')).toBeVisible();
+  if (!isMobile) {
+    await page.getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Usage guidelines' }).click();
+    await expect(heading).toBeFocused();
+  }
+  expect(errors).toEqual([]);
+});
+
 for (const colorScheme of ['light', 'dark']) {
   test(`${block.name} authored actions in ${colorScheme} mode are accessible`, async ({ page, makeAxeBuilder, isMobile }) => {
     test.skip(isMobile, 'page-nav is absent below the desktop breakpoint');

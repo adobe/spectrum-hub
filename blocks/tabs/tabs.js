@@ -1,8 +1,9 @@
 import { getConfig } from '../../scripts/ak.js';
-import { PAGE_NAV_REVEAL_EVENT } from '../../scripts/utils/nav-events.js';
 import getTabPanels from '../../scripts/utils/tab-panels.js';
 import prepareTabHeadingIds from '../../scripts/utils/tab-heading-ids.js';
-import { isPlainAnchorClick, navigateToHeading } from '../../scripts/utils/anchor-navigation.js';
+import {
+  isPlainAnchorClick, navigateToHeading, PAGE_NAV_REVEAL_EVENT,
+} from '../../scripts/utils/anchor-navigation.js';
 import '../../deps/swc/components/dist/index.js';
 
 const { log } = getConfig();

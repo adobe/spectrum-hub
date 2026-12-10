@@ -1,4 +1,4 @@
-import { PAGE_NAV_REVEAL_EVENT } from './nav-events.js';
+export const PAGE_NAV_REVEAL_EVENT = 'page-nav:reveal-target';
 
 let navigationSequence = 0;
 
