@@ -105,8 +105,11 @@ tempting to collapse them to one value. Don't — they answer genuinely differen
 
 They are also built from different inputs: `docs` from every cell carrying an
 `upstreamName` (so both `component-aliases.json` and `status-overrides.json` feed it),
-`export` from the roster itself — an entry exists only where a component's real RSP name
-differs from its canonical name. Today they disagree on `cards` (`Card` vs `CardView`),
+`export` from the roster itself. An entry exists where a component's real RSP name
+differs from the slug-derived PascalCase fallback. This preserves acronym exports such
+as `AIButton`, which `ai-button` would otherwise turn into `AiButton`, even when the
+export matches the canonical name. Documentation and export names disagree on
+`cards` (`Card` vs `CardView`),
 `radio-button` (`RadioGroup` vs `Radio`) and `takeover-dialog` (`Dialog` vs
 `FullscreenDialog`).
 

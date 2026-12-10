@@ -965,7 +965,7 @@ describe('buildImplComponentNames', () => {
     assert.deepEqual(buildImplComponentNames(slices, []), {});
   });
 
-  it('records an export only where the RSP name differs from the canonical one', () => {
+  it('records an export only where the RSP name differs from the slug-derived name', () => {
     const roster = [
       { name: 'Button', sources: { rsp: 'Button' } },
       { name: 'ActionGroup', sources: { rsp: 'ActionButtonGroup' } },
@@ -975,6 +975,25 @@ describe('buildImplComponentNames', () => {
       rsp: {
         'action-group': { export: 'ActionButtonGroup' },
         table: { export: 'TableView' },
+      },
+    });
+  });
+
+  it('preserves acronym exports even when they match the canonical name', () => {
+    const roster = [
+      { name: 'AIButton', sources: { rsp: 'AIButton' } },
+      { name: 'URLField', sources: { rsp: 'URLField' } },
+      { name: 'HelpURL', sources: { rsp: 'HelpURL' } },
+      { name: 'Button', sources: { rsp: 'Button' } },
+    ];
+
+    assert.deepEqual(buildImplComponentNames([], roster, {
+      AIButton: { package: 'ai' },
+    }), {
+      rsp: {
+        'ai-button': { export: 'AIButton', package: 'ai' },
+        'url-field': { export: 'URLField' },
+        'help-url': { export: 'HelpURL' },
       },
     });
   });
