@@ -2,6 +2,11 @@ import { test, expect } from './page-errors.js';
 
 const routes = [
   {
+    name: 'banner',
+    path: '/docs/pattern-library/banner',
+    selector: '.banner .se-button .btn',
+  },
+  {
     name: 'buttons',
     path: '/docs/pattern-library/buttons',
     selector: '.se-button .btn.primary',
@@ -37,6 +42,11 @@ const routes = [
     selector: '.table table',
   },
   {
+    name: 'tabs',
+    path: '/docs/pattern-library/tabs',
+    selector: '.tabs swc-tabs swc-tab-panel > .section',
+  },
+  {
     name: 'typography',
     path: '/docs/pattern-library/typography',
     selector: 'h6#heading-6.heading-size-xxl',
@@ -46,6 +56,11 @@ const routes = [
     name: 'usage',
     path: '/docs/pattern-library/usage',
     selector: '.usage .usage-panel',
+  },
+  {
+    name: 'video',
+    path: '/docs/pattern-library/video',
+    selector: '.video > .video-stage',
   },
 ];
 
