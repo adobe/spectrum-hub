@@ -57,7 +57,9 @@ export default function getTabPanels(el, reportError = (message) => { throw new 
   }
   const labels = [...list.querySelectorAll(':scope > li')]
     .map((item) => item.textContent.trim());
-  const siblings = [...parent.children].filter((child) => child.localName === 'div');
+  const siblings = [...parent.children].filter((child) => (
+    child.localName === 'div' && (child.children.length || child.textContent.trim())
+  ));
   const following = siblings.slice(siblings.indexOf(currSection) + 1);
   const nextTabs = following.findIndex((section) => section.querySelector(':scope > .block-content > .tabs, :scope > .tabs'));
   const sections = nextTabs === -1 ? following : following.slice(0, nextTabs);

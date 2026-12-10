@@ -340,7 +340,7 @@ function watchScrollSpy(headings, linkById) {
   );
   // Later sections may not have reached loadIcons before page-nav snapshots their ids.
   targets.forEach((heading) => (
-    prepareHeading(heading, usedIds, /^H[1-2]$/.test(heading.tagName))
+    prepareHeading(heading, usedIds, !tabHeadings.has(heading))
   ));
 
   const linkById = new Map();

@@ -676,13 +676,14 @@ describe('page-nav block', () => {
       window.history.replaceState(null, '', originalUrl);
     });
 
-    it('keeps tab-prefixed links stable across outside-main collisions and initialization', async () => {
+    it('keeps tab-prefixed links stable through collisions and section cleanup', async () => {
       document.body.innerHTML = `<aside id="spectrum-android-heading">Navigation</aside><main>
         <div><h1>Platforms</h1></div>
         <div><div class="tabs"><div><div><ul>
           <li>Spectrum iOS</li><li>Spectrum Android</li>
         </ul></div></div></div></div>
         <div><h2 id="heading">Heading</h2></div>
+        <div> </div>
         <div><h2 id="heading-1">Heading</h2><h3 id="details">Details</h3></div>
       </main>`;
       const main = document.querySelector('main');
@@ -706,6 +707,30 @@ describe('page-nav block', () => {
       expect(heading.checkVisibility()).to.be.true;
       expect(main.querySelector('swc-tabs').selected).to.equal('tab-2');
     });
+
+    for (const { label, text, id } of [
+      { label: 'Size L', text: 'Heading', id: 'size-l-heading' },
+      { label: 'Spectrum iOS', text: 'Size L', id: 'spectrum-ios-size-l' },
+    ]) {
+      for (const navFirst of [true, false]) {
+        it(`preserves ${id} with ${navFirst ? 'page-nav' : 'tabs'} first`, async () => {
+          document.body.innerHTML = `<main>
+            <div><h1>Platforms</h1></div>
+            <div><div class="tabs"><div><div><ul><li>${label}</li></ul></div></div></div></div>
+            <div><h2 id="heading">${text}</h2></div>
+          </main>`;
+          const main = document.querySelector('main');
+          setConfig({ ...SAFE_CONFIG, linkBlocks: [] });
+          let nav;
+          if (navFirst) { nav = await loadPageNav(); }
+          await loadArea({ area: main });
+          if (!navFirst) { nav = await loadPageNav(); }
+
+          expect(main.querySelector('h2').id).to.equal(id);
+          expect(nav.querySelector('ul a').hash).to.equal(`#${id}`);
+        });
+      }
+    }
 
     it('lets a target container finish revealing a clicked heading before scroll and focus', async () => {
       makeDOM();
