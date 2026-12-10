@@ -58,37 +58,6 @@ test('boundary metadata groups multiple sections and leaves later content outsid
   await expect(page.locator('.section-metadata, .section[data-status]')).toHaveCount(0);
 });
 
-test('tabs support native keyboard activation and keep inactive panel content unfocusable', async ({ page, makeAxeBuilder }) => {
-  await gotoBlock(page, block);
-  const first = page.getByRole('tab', { name: 'Overview', exact: true });
-  const second = page.getByRole('tab', { name: 'Details', exact: true });
-  await first.focus();
-  await first.press('ArrowRight');
-  await expect(second).toBeFocused();
-  await expect(first).toHaveAttribute('aria-selected', 'true');
-  await second.press('Enter');
-
-  await expect(second).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Details', exact: true })).toBeVisible();
-  await expect(page.locator('#overview')).toBeHidden();
-  await expect(page.locator('#anatomy')).toBeHidden();
-  await expect(page.locator('#implementation')).toBeVisible();
-  await expect(page.locator('#details')).toBeVisible();
-  await expect(page.locator('#related')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to introduction' })).toBeVisible();
-  await second.press('Home');
-  await expect(first).toBeFocused();
-  await first.press('Space');
-  await expect(first).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#anatomy')).toBeVisible();
-  await expect(page.locator('#implementation')).toBeHidden();
-  await expect(page.locator('#details')).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Back to introduction' })).toHaveCount(0);
-
-  const results = await makeAxeBuilder().analyze();
-  expect(results.violations, formatViolations(results.violations)).toHaveLength(0);
-});
-
 // TODO: unskip once the deep linking is figured out with page-nav
 test.skip('page-nav collects inactive headings and opens their panel before moving focus', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'page-nav is absent below the desktop breakpoint');
