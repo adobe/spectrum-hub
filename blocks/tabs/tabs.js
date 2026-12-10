@@ -3,7 +3,7 @@ import { getConfig } from '../../scripts/ak.js';
 // deep linking to tab panel content
 // import { PAGE_NAV_REVEAL_EVENT } from '../../scripts/utils/nav-events.js';
 import { getTabsMetadata } from '../section-metadata/section-metadata.js';
-import '../../deps/components/dist/swc-tabs/index.js';
+import '../../deps/swc/components/dist/index.js';
 
 const { log } = getConfig();
 

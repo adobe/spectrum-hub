@@ -4,6 +4,17 @@ Extracts component property metadata from [Spectrum Web Components](https://gith
 
 What the playground does with these rows, and the naming rules every lookup is keyed on, is documented in [../docs/PLAYGROUND-CONTRACT.md](../docs/PLAYGROUND-CONTRACT.md).
 
+## Vendored runtime components
+
+[`components/`](./components/) contains the selected SWC runtime components,
+not extraction data. Add registration imports to `components/src/index.js`
+and run `npm run build:components` to generate a single `components/dist/index.js`
+and its companion `index.css`. All consumers share that JavaScript bundle.
+The runtime package version is pinned in the root `package.json`, independently
+of the extraction's `latest` version recorded in `version.json`.
+
+See [SWC components](../README.md#swc-components) for usage.
+
 ## Unused shared-shell adapter
 
 [`playground/swc-preview.js`](./playground/swc-preview.js) mounts SWC through the
