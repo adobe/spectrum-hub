@@ -64,6 +64,29 @@
   <script type="module">
     import init from '/blocks/columns/columns.js';
 
+    for (const count of [6, 7]) {
+      const columns = document.createElement('div');
+      columns.className = 'columns medium gap-l';
+      columns.dataset.items = count;
+      for (let first = 1; first <= count; first += 3) {
+        const images = document.createElement('div');
+        const text = document.createElement('div');
+        for (let item = first; item < first + 3; item += 1) {
+          const imageCell = document.createElement('div');
+          const textCell = document.createElement('div');
+          if (item <= count) {
+            const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="${item % 2 ? 80 : 140}"><rect width="100%" height="100%" fill="gray"/></svg>`;
+            imageCell.innerHTML = `<picture><img src="data:image/svg+xml,${encodeURIComponent(artwork)}" alt=""></picture>`;
+            textCell.innerHTML = `<h3>Item ${item}</h3><p>${'Description. '.repeat(item)}</p><p><code>row ${Math.ceil(item / 3)}/col ${(item - 1) % 3 + 1}</code></p>`;
+          }
+          images.append(imageCell);
+          text.append(textCell);
+        }
+        columns.append(images, text);
+      }
+      document.querySelector('.columns-wrapper').append(columns);
+    }
+
     document.querySelectorAll('.columns').forEach(init);
   </script>
 </body>

@@ -115,26 +115,39 @@ function applyGridLayout(el, rows) {
   if (hasImageTextRow) { return; }
   const maxCols = Math.max(...multiColRows.map((r) => r.children.length));
 
-  const gridColumns = Array.from({ length: maxCols }, () => {
-    const gridColumn = document.createElement('div');
-    gridColumn.className = 'grid-column';
-    gridColumn.style.setProperty('--grid-row-count', rows.length);
-    return gridColumn;
-  });
+  const gridColumns = [];
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    const cols = [...row.children];
+    const nextRow = rows[rowIndex + 1];
+    // Pair authored media and text rows without joining separate batches of items.
+    const textCols = cols.every(holdsMedia) && nextRow
+      && [...nextRow.children].every((col) => !holdsMedia(col))
+      ? [...nextRow.children]
+      : [];
 
-  rows.forEach((row) => {
-    [...row.children].forEach((col, colIndex) => {
-      gridColumns[colIndex].append(col);
-    });
+    for (let colIndex = 0; colIndex < Math.max(cols.length, textCols.length); colIndex += 1) {
+      const gridColumn = document.createElement('div');
+      gridColumn.className = 'grid-column';
+      gridColumn.append(...[cols[colIndex], textCols[colIndex]].filter(Boolean));
+      gridColumns.push(gridColumn);
+    }
     row.remove();
-  });
+    if (textCols.length) {
+      nextRow.remove();
+      rowIndex += 1;
+    }
+  }
 
   // Wrap rows in grid-container so @container queries on .columns can target a descendant —
   // a container cannot respond to its own container query.
   const gridContainer = document.createElement('div');
   gridContainer.className = 'grid-container';
+  gridContainer.style.setProperty('--grid-column-count', maxCols);
   el.append(gridContainer);
-  gridColumns.filter((gridColumn) => gridColumn.children.length).forEach((gridColumn) => {
+  const rowCount = Math.max(...gridColumns.map((gridColumn) => gridColumn.children.length));
+  gridColumns.forEach((gridColumn) => {
+    gridColumn.style.setProperty('--grid-row-count', rowCount);
     gridContainer.append(gridColumn);
   });
 

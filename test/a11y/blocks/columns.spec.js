@@ -104,12 +104,12 @@ test('grid-layout adds flexible 300px tracks as space becomes available', async 
   });
 
   expect(new Set(positions.narrow.map(({ x }) => x)).size).toBe(1);
-  expect(new Set(positions.narrow.map(({ y }) => y)).size).toBe(3);
+  expect(new Set(positions.narrow.map(({ y }) => y)).size).toBe(6);
   expect(new Set(positions.intermediate.map(({ x }) => x)).size).toBe(2);
   expect(positions.intermediate[2].x).toBe(positions.intermediate[0].x);
   expect(positions.intermediate[2].y).toBeGreaterThan(positions.intermediate[0].y);
   expect(new Set(positions.wide.map(({ x }) => x)).size).toBe(3);
-  expect(new Set(positions.wide.map(({ y }) => y)).size).toBe(1);
+  expect(new Set(positions.wide.map(({ y }) => y)).size).toBe(2);
 });
 
 test('a sole medium column uses one explicit grid track', async ({ page }, testInfo) => {
@@ -138,6 +138,90 @@ test('a sole medium column uses one explicit grid track', async ({ page }, testI
     gridColumn: '1 / -1',
   });
 });
+
+for (const count of [6, 7]) {
+  test(`${count} image/text items reflow continuously and align within each visual row`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'this test drives its own container widths');
+    await gotoBlock(page, {
+      path: '/test/a11y/fixtures/columns-grid.html',
+      readySelector: '[data-items] .grid-column',
+    });
+
+    const columns = page.locator(`.columns[data-items="${count}"]`);
+    for (const [width, tracks] of [[320, 1], [500, 1], [700, 2], [1100, 3], [1800, 3]]) {
+      const items = await columns.evaluate((element, size) => {
+        element.style.inlineSize = `${size}px`;
+        return [...element.querySelectorAll('.grid-column')].map((group) => {
+          const image = group.querySelector('img').getBoundingClientRect();
+          const heading = group.querySelector('h3');
+          return {
+            title: heading.textContent,
+            x: Math.round(group.getBoundingClientRect().x),
+            y: Math.round(group.getBoundingClientRect().y),
+            textY: Math.round(heading.getBoundingClientRect().y),
+            imageBottom: Math.round(image.bottom),
+          };
+        });
+      }, width);
+
+      expect(items.map(({ title }) => title)).toEqual(Array.from({ length: count }, (_, i) => `Item ${i + 1}`));
+      for (let index = 0; index < count; index += tracks) {
+        const row = items.slice(index, index + tracks);
+        expect(new Set(row.map(({ y }) => y)).size).toBe(1);
+        expect(new Set(row.map(({ textY }) => textY)).size).toBe(1);
+        if (row.length > 1) {
+          expect(new Set(row.map(({ imageBottom }) => imageBottom)).size).toBeGreaterThan(1);
+        }
+        row.forEach((item, col) => {
+          expect(item.x).toBe(items[col].x);
+          expect(item.textY).toBeGreaterThanOrEqual(item.imageBottom);
+          if (col) { expect(item.x).toBeGreaterThan(row[col - 1].x); }
+        });
+        if (index) { expect(row[0].y).toBeGreaterThan(items[index - tracks].textY); }
+      }
+      expect(new Set(items.map(({ y }) => y)).size).toBe(Math.ceil(count / tracks));
+    }
+
+    await expect(columns).toMatchAriaSnapshot(`
+        - figure
+        - heading "Item 1" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 1/col 1
+        - figure
+        - heading "Item 2" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 1/col 2
+        - figure
+        - heading "Item 3" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 1/col 3
+        - figure
+        - heading "Item 4" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 2/col 1
+        - figure
+        - heading "Item 5" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 2/col 2
+        - figure
+        - heading "Item 6" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 2/col 3
+        ${count === 7 ? `
+        - figure
+        - heading "Item 7" [level=3]
+        - paragraph: /Description\\./
+        - paragraph:
+          - code: row 3/col 1` : ''}
+      `);
+  });
+}
 
 test('a single-cell row keeps the spans established by a multi-column sibling row', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'the computed grid assertion only needs one browser');
