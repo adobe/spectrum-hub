@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en-US">
+
+<head>
+  <title>Spectrum Hub - SWC components showcase</title>
+  <meta name="description" content="Interactive examples of Spectrum Hub's vendored components and AI Toolkit." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:,">
+  <script type="importmap">
+    { "imports": { "lit": "/deps/lit/dist/index.js" } }
+  </script>
+  <link rel="stylesheet" href="/styles/styles.css">
+  <link rel="stylesheet" href="./dist/index.css">
+  <style>
+    body {
+      display: none;
+
+      &.se-loaded {
+        display: grid;
+      }
+    }
+
+    #chat-demo,
+    #component-examples {
+      margin-block: var(--s2-spacing-700);
+
+      [hidden] {
+        display: none;
+      }
+    }
+
+    .components-demo-chat,
+    .components-demo-card {
+      border: 1px solid var(--s2-gray-300);
+      border-radius: var(--s2-corner-radius-800);
+      padding: var(--s2-spacing-400);
+      background: var(--s2-gray-50);
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .components-demo-section-heading {
+      margin-block-end: var(--s2-spacing-400);
+    }
+
+    .components-demo-chat {
+      swc-conversation-thread {
+        display: block;
+        max-block-size: 36rem;
+        overflow-y: auto;
+        margin-block-end: var(--s2-spacing-500);
+      }
+
+      swc-prompt-field {
+        display: block;
+        min-inline-size: 0;
+      }
+
+      #chat-announcement {
+        min-block-size: 1.5em;
+        margin-block-end: 0;
+      }
+    }
+
+    .components-demo-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2-spacing-400);
+    }
+
+    @media (width >= 800px) {
+      .components-demo-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+  <script src="/scripts/ak.js" type="module"></script>
+  <script src="/scripts/scripts.js" type="module"></script>
+  <script src="/deps/se/se.js" type="module"></script>
+  <script src="./deps-components.js" type="module"></script>
+</head>
+
+<body class="components-demo">
+  <header></header>
+  <main>
+    <h1>Vendored Spectrum Web Components</h1>
+    <p>A browser-only chat composition using the 13 published AI Toolkit elements, plus tabs, tooltip, badge, and close button.</p>
+    <nav aria-label="Demo sections">
+      <a href="#chat-demo">Try the chat</a>
+      <a href="#component-examples">Component examples</a>
+    </nav>
+    <p id="load-status" role="status">Loading components...</p>
+    <noscript>Enable JavaScript to interact with these component examples.</noscript>
+    <section id="chat-demo" aria-labelledby="chat-heading">
+      <div class="components-demo-section-heading">
+        <div>
+          <h2 id="chat-heading">AI chat</h2>
+          <p>Scripted responses, not a connected AI service. Prompts, files, and feedback stay in this page.</p>
+        </div>
+        <se-button id="reset-chat" type="button" class="secondary">Reset chat</se-button>
+        <swc-tooltip for="reset-chat">Clear the conversation and local attachment previews.</swc-tooltip>
+      </div>
+      <div class="components-demo-chat">
+        <swc-conversation-thread id="chat-thread" aria-label="Demo conversation"></swc-conversation-thread>
+        <swc-prompt-field id="chat-prompt" accessible-label="Message the demo assistant"
+          send-accessible-label="Send message" stop-accessible-label="Stop generating"
+          placeholder="Ask a question, or choose a suggestion" variant="subtle">
+          <span slot="legal">Demo only. Responses are scripted. Files are previewed locally, never uploaded or read.</span>
+        </swc-prompt-field>
+        <input id="chat-file" type="file" multiple hidden aria-label="Preview local attachments">
+        <p id="chat-announcement" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+
+    <section id="component-examples" aria-labelledby="examples-heading">
+      <h2 id="examples-heading">Component examples</h2>
+      <p>The chat combines the conversation, message, prompt, suggestion, feedback, source, status, and attachment elements.
+        These examples show additional states, tabs, tooltip, badge, and close button components.</p>
+      <div class="components-demo-grid">
+        <article class="components-demo-card">
+          <h3>Response status and steps</h3>
+          <swc-response-status status="complete" open>
+            <span slot="label">Demo response complete</span>
+            <swc-response-status-step status="complete">
+              <span slot="label">Read the prompt</span>
+              <span slot="description">No request was sent to an AI service.</span>
+            </swc-response-status-step>
+            <swc-response-status-step status="complete">
+              <span slot="label">Prepare a scripted reply</span>
+              <span slot="description">This timeline is an example of a completed response.</span>
+            </swc-response-status-step>
+          </swc-response-status>
+          <swc-response-status status="stopped">
+            <span slot="label">Generation stopped</span>
+          </swc-response-status>
+        </article>
+        <article class="components-demo-card">
+          <h3>Pixel loader</h3>
+          <p>The chat's status indicator demonstrates the loading state.</p>
+          <swc-pixel-loader icon="aiLogo" label="AI logo preview"></swc-pixel-loader>
+        </article>
+        <article class="components-demo-card">
+          <h3>Tabs</h3>
+          <swc-tabs selected="overview" accessible-label="Component example">
+            <swc-tab tab-id="overview">Overview</swc-tab>
+            <swc-tab tab-id="imports">Imports</swc-tab>
+            <swc-tab-panel tab-id="overview" slot="tab-panel">
+              <p>All vendored SWC components share one bundle so each element registers once.</p>
+            </swc-tab-panel>
+            <swc-tab-panel tab-id="imports" slot="tab-panel">
+              <p>Import <code>/deps/swc/components/dist/index.js</code> and load its sibling <code>index.css</code>.</p>
+            </swc-tab-panel>
+          </swc-tabs>
+        </article>
+        <article id="tooltip-example" class="components-demo-card">
+          <h3>Tooltip</h3>
+          <p>Hover over the button or focus it with the keyboard. Press Escape to dismiss the tooltip.</p>
+          <se-button id="tooltip-demo-trigger" type="button">Hover or focus me</se-button>
+          <swc-tooltip id="tooltip-demo" for="tooltip-demo-trigger" placement="top">
+            Tooltips provide extra context without replacing a visible label.
+          </swc-tooltip>
+        </article>
+        <article id="badge-example" class="components-demo-card">
+          <h3>Badge</h3>
+          <p>Labels distinguish each state without relying on color alone.</p>
+          <swc-badge variant="neutral">Neutral</swc-badge>
+          <swc-badge variant="positive">Complete</swc-badge>
+          <swc-badge variant="notice" outline>Needs attention</swc-badge>
+        </article>
+        <article id="close-button-example" class="components-demo-card">
+          <h3>Close button</h3>
+          <p>Enabled and disabled states. These examples do not dismiss content.</p>
+          <swc-close-button accessible-label="Close example"></swc-close-button>
+          <swc-close-button accessible-label="Close example" disabled></swc-close-button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <template id="welcome-turn">
+    <swc-conversation-turn type="system">
+      <swc-system-message>
+        <p>Hello! This is a local AI Toolkit demo. Send any message to see a simulated response, or try a suggestion.</p>
+        <swc-suggestion-group slot="suggestions">
+          <h3 slot="heading">Try a prompt</h3>
+          <swc-suggestion-item>What can this demo do?</swc-suggestion-item>
+          <swc-suggestion-item>How are these components bundled?</swc-suggestion-item>
+        </swc-suggestion-group>
+      </swc-system-message>
+    </swc-conversation-turn>
+  </template>
+  <template id="reply-turn">
+    <swc-conversation-turn type="system">
+      <swc-system-message>
+        <swc-response-status slot="status" status="active">
+          <span slot="label">Preparing a demo response...</span>
+          <swc-response-status-step status="active">
+            <span slot="label">Simulating a response</span>
+            <span slot="description">A short local timer replaces the backend request.</span>
+          </swc-response-status-step>
+        </swc-response-status>
+        <p class="components-demo-reply">No backend request is being made.</p>
+        <swc-message-feedback slot="feedback" positive-label="Helpful" negative-label="Not helpful" hidden></swc-message-feedback>
+        <swc-message-sources slot="sources" label="Component documentation" hidden>
+          <a href="https://github.com/adobe/spectrum-web-components/tree/main/gen2/packages/swc/patterns/ai-toolkit">Upstream AI Toolkit source</a>
+        </swc-message-sources>
+      </swc-system-message>
+    </swc-conversation-turn>
+  </template>
+</body>
+</html>
