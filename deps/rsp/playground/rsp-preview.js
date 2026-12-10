@@ -180,9 +180,6 @@ export async function init({
     };
     preference.addEventListener('change', followPreference);
     sizeMount(mount, model.component, currentProps.orientation);
-    if (model.runtimeSource === 'ai') {
-      Object.assign(mount.style, { display: 'block', width: 'min(90vw, 600px)' });
-    }
     if (currentProps.staticColor !== undefined) { mirror('staticColor', currentProps.staticColor); }
     render();
     if (runtime.diagnostic) { reportDiagnostic(runtime.diagnostic); }
