@@ -276,6 +276,11 @@ real label prop from the label-to-children alias. `model.propsTitle` records
 the catalog owner. The existing overlay metadata still determines which
 configuration belongs on a trigger rather than the visible component.
 
+The parent selects the AI runtime when the export-keyed RSP roster identifies
+the component's package as `ai`, regardless of the page route. AI components
+such as `AIButton` therefore use the same pinned runtime on component and
+pattern pages. Other components retain the S2 runtime.
+
 [`buildRspRuntime(model, manifest)`](../rsp/playground/build-preview-runtime.js)
 is a pure helper for the future parent and current harness. It returns
 `{ imports: { react, reactDom }, modules, styles, importMap? }`.

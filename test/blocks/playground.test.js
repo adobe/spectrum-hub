@@ -1247,7 +1247,7 @@ describe('playground block — init()', () => {
         await init(rspEl);
         preview = await Promise.race([
           connectSwcPreview(rspEl.querySelector('iframe'), sandbox),
-          runtimeFailure.then((detail) => { throw new Error(String(detail)); }),
+          runtimeFailure.then((detail) => { throw new Error(detail.message); }),
         ]);
         expect(preview.initial.model.componentTitle).to.equal(title);
         expect(preview.initial.model.runtimeSource).to.equal('ai');

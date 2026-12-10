@@ -87,7 +87,9 @@ for (const filename of aiSnippets) {
     const preview = await openPreview(page, component, markup);
     const mount = preview.locator('#mount');
     await expect(mount).toBeVisible();
-    if (component.startsWith('attachment-')) {
+    if (component === 'ai-button') {
+      await expect(preview.getByRole('button', { name: 'Ask AI', exact: true })).toBeVisible();
+    } else if (component.startsWith('attachment-')) {
       await expect(preview.locator('[aria-label="Campaign brief.txt"]').first()).toBeVisible();
     } else if (component === 'pixel-loader') {
       await expect(preview.getByRole('status', { name: 'Loading response' })).toBeVisible();

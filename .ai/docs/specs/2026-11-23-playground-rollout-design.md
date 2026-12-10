@@ -39,7 +39,7 @@ requested.
 | 3 | New preview shell and coordinator at distinct URLs | Published but unused |
 | 4 | SWC and RSP S2/AI adapters | Published but unused |
 | 5 | Parent pipeline and SWC activation | RSP retains its legacy path |
-| 6 | RSP S2/AI activation | S2 always; AI only on exact `patterns` page segments |
+| 6 | RSP S2/AI activation | S2 always; AI selected by the export-keyed RSP roster |
 | 7 | Sandbox activation and preview-specific policy | Isolate previews after browser, deployment, and interaction gates pass |
 | 8 | Cache-gated legacy cleanup | Remove only retired compatibility contracts |
 
@@ -242,8 +242,8 @@ Phase 6 implementation is based on the preserved `refactor-playground` source
 at `26ea9c7821026e54ba611008684b40dc8be70cfa`, following the phase-specific
 source boundaries in this document. Fresh RSP parents use the shared preview
 shell and receive the pinned runtime descriptor. Native frames remain legacy.
-AI runtime source is selected only for exact `patterns` path segments whose
-authenticated RSP roster identifies the component as AI-owned.
+AI runtime source is selected when the export-keyed RSP roster identifies the
+component as AI-owned, regardless of the page route.
 
 Phase 4's unused adapters do not satisfy this gate. Phase 5 retains legacy RSP
 frames and does not activate the RSP manifest. Preserve legacy consumer
