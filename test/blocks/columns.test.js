@@ -78,6 +78,19 @@ const THREE_UP_MIXED_ROWS = `
   </div>
 `;
 
+function imageTextRows(itemCount) {
+  return Array.from({ length: Math.ceil(itemCount / 3) }, (_, row) => {
+    const cells = Array.from({ length: 3 }, (__, col) => {
+      const item = row * 3 + col + 1;
+      return item <= itemCount ? item : null;
+    });
+    return `
+      <div>${cells.map((item) => `<div>${item ? `<picture><img src="${item}.jpg" alt=""></picture>` : ''}</div>`).join('')}</div>
+      <div>${cells.map((item) => `<div>${item ? `<h3>Item ${item}</h3><p>Content ${item}</p>` : ''}</div>`).join('')}</div>
+    `;
+  }).join('');
+}
+
 const IMAGE_RIGHT_BARE_IMG = `
   <div>
     <div><p>Content</p></div>
@@ -296,6 +309,31 @@ describe('columns block', () => {
         });
       });
       expect(el.querySelectorAll('.row').length).to.equal(0);
+    });
+
+    [6, 7].forEach((itemCount) => {
+      it(`keeps ${itemCount} image/text pairs in authored item order`, () => {
+        el = makeEl(imageTextRows(itemCount));
+        init(el);
+
+        const groups = [...el.querySelectorAll('.grid-container > .grid-column')];
+        expect(groups.length).to.equal(itemCount);
+        groups.forEach((group, index) => {
+          expect(group.children.length).to.equal(2);
+          expect(group.firstElementChild.querySelector('img').getAttribute('src')).to.equal(`${index + 1}.jpg`);
+          expect(group.lastElementChild.querySelector('h3').textContent).to.equal(`Item ${index + 1}`);
+          expect(group.style.getPropertyValue('--grid-row-count')).to.equal('2');
+        });
+      });
+    });
+
+    it('keeps text-only cells as individual items in authored row order', () => {
+      el = makeEl(TWO_UP_TEXT);
+      init(el);
+
+      const groups = [...el.querySelectorAll('.grid-column')];
+      expect(groups.map((group) => group.textContent.trim()))
+        .to.deep.equal(['Title AContent A', 'Title BContent B', 'Title CContent C', 'Title DContent D']);
     });
 
     it('does not add "grid-layout" when a row mixes image and text columns', () => {

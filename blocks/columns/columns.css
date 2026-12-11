@@ -307,15 +307,12 @@
     --image-size: 316px;
   }
 
-  /* TODO: temp solution until component status links in mobile are merged. */
-  :has(svg) h3 {
-    display: flex;
-    gap: 8px;
-  }
-
   .grid-container {
+    /* Reflow at 316px without exceeding the authored column count. */
+    --grid-min-column-size: max(316px, calc((100% - (var(--grid-column-count) - 1) * var(--columns-gap)) / var(--grid-column-count)));
+
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--grid-min-column-size)), 1fr));
     gap: var(--columns-gap);
   }
   
