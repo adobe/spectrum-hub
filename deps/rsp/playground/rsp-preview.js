@@ -179,6 +179,9 @@ export async function init({
       if (scheme === null) { render(); }
     };
     preference.addEventListener('change', followPreference);
+    // TODO: Before publishing Chat/Thread previews, add component-specific mount sizing.
+    // The centered flex layout collapses their virtualized grids to zero width.
+    // Keep standalone controls such as AIButton centered; do not restore an AI-wide override.
     sizeMount(mount, model.component, currentProps.orientation);
     if (currentProps.staticColor !== undefined) { mirror('staticColor', currentProps.staticColor); }
     render();
