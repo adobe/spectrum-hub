@@ -807,8 +807,7 @@ export default async function init(el) {
         resources.json(`${base}/deps/rsp/playground/runtime-manifest.json`),
         resources.json(`${base}/deps/rsp/components.json`),
       ]);
-      const onPatternsPage = window.location.pathname.split('/').filter(Boolean).includes('patterns');
-      if (onPatternsPage && roster[componentTitle]?.package === 'ai') {
+      if (roster[componentTitle]?.package === 'ai') {
         model.runtimeSource = 'ai';
       }
       return buildRspRuntime(model, manifest);

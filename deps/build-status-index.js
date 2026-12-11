@@ -554,7 +554,8 @@ export function buildComponentSlices(components) {
  * `docs` comes from each cell's `upstreamName` (buildIndex's auto-derived alias, or a
  * manual override — see applyOverrides), read off the already-computed slices so a `page`
  * override's shared slug is picked up for free. `export` comes from the roster, where an
- * entry exists only when the implementation's own name differs from the canonical one.
+ * entry exists when the implementation's own name differs from the slug-derived
+ * PascalCase fallback, including canonical acronyms such as AIButton.
  * The full joined catalog supplies documentation aliases and sections for excluded
  * composition parts too; status-table exclusions must not remove documentation routing.
  *
@@ -616,7 +617,7 @@ export function buildImplComponentNames(
       put('swc', toSlug(name), 'docsSection', swcPath.split('/').slice(0, 2).join('-'));
     }
     if (!sources.rsp) { continue; }
-    if (sources.rsp !== name) { put('rsp', toSlug(name), 'export', sources.rsp); }
+    if (sources.rsp !== normalizeName(slug)) { put('rsp', slug, 'export', sources.rsp); }
     const pkg = rspComponents[sources.rsp]?.package;
     if (pkg) { put('rsp', toSlug(name), 'package', pkg); }
   }

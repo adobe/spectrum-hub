@@ -1216,43 +1216,44 @@ describe('playground block — init()', () => {
   });
 
   [
-    { path: '/web/rsp/patterns/ai/response-status', usesAi: true },
-    { path: '/web/rsp/patterns-extra/ai/response-status', usesAi: false },
-  ].forEach(({ path, usesAi }) => {
+    { path: '/web/rsp/patterns/ai/response-status', component: 'response-status', title: 'ResponseStatus' },
+    { path: '/web/rsp/patterns-extra/ai/response-status', component: 'response-status', title: 'ResponseStatus' },
+    { path: '/web/rsp/components/ai-button', component: 'ai-button', title: 'AIButton' },
+  ].forEach(({ path, component, title }) => {
     it(`selects the RSP runtime from the export-keyed roster at ${path}`, async () => {
       const [manifest, roster] = await Promise.all([
         fetch('/deps/rsp/playground/runtime-manifest.json').then((response) => response.json()),
         fetch('/deps/rsp/components.json').then((response) => response.json()),
       ]);
-      const fetchStub = stubPlaygroundFetch(sandbox, { components: [], controls: [] });
+      const markup = await fetch(`/deps/rsp/playground/snippets/${component}.jsx`)
+        .then((response) => response.text());
+      const fetchStub = stubPlaygroundFetch(sandbox, { components: [], controls: [], markup });
       fetchStub.withArgs(sinon.match(/\/deps\/rsp\/playground\/runtime-manifest\.json$/))
         .callsFake(async () => jsonResponse(manifest));
       fetchStub.withArgs(sinon.match(/\/deps\/rsp\/components\.json$/))
         .callsFake(async () => jsonResponse(roster));
       const originalUrl = window.location.href;
       const originalState = window.history.state;
-      const rspEl = makeMetaEl({ implementation: 'rsp', component: 'response-status' });
+      const rspEl = makeMetaEl({ implementation: 'rsp', component });
       document.body.append(rspEl);
       const runtimeFailure = new Promise((resolve) => {
-        logStub.withArgs('playground: preview failed').callsFake(() => resolve());
+        logStub.withArgs('playground: preview failed').callsFake((message, detail) => {
+          resolve(detail);
+        });
       });
       let preview;
       try {
         window.history.replaceState(originalState, '', path);
         await init(rspEl);
-        if (usesAi) {
-          preview = await connectSwcPreview(rspEl.querySelector('iframe'), sandbox);
-          expect(preview.initial.model.componentTitle).to.equal('ResponseStatus');
-          expect(preview.initial.model.runtimeSource).to.equal('ai');
-          expect(preview.initial.runtime.modules
-            .some(({ url }) => url.includes(`/ai@${manifest.sources.ai.packageVersion}`)))
-            .to.be.true;
-        } else {
-          await runtimeFailure;
-          expect(rspEl.querySelector('[role="alert"]').textContent)
-            .to.include('Unknown pinned RSP export: ResponseStatus.');
-          expect(rspEl.querySelector('iframe')).to.be.null;
-        }
+        preview = await Promise.race([
+          connectSwcPreview(rspEl.querySelector('iframe'), sandbox),
+          runtimeFailure.then((detail) => { throw new Error(detail.message); }),
+        ]);
+        expect(preview.initial.model.componentTitle).to.equal(title);
+        expect(preview.initial.model.runtimeSource).to.equal('ai');
+        expect(preview.initial.runtime.modules
+          .some(({ url }) => url.includes(`/ai@${manifest.sources.ai.packageVersion}`)))
+          .to.be.true;
       } finally {
         preview?.close();
         window.history.replaceState(originalState, '', originalUrl);
@@ -2223,6 +2224,18 @@ describe('a fragment\'s own text survives when there is no text control', () => 
 // single place per-implementation routing happens, so it earns direct coverage.
 describe('resolveComponentMeta', () => {
   const BASE = 'https://example.test';
+
+  it('preserves the AIButton export in catalog metadata and generated JSX', async () => {
+    const meta = resolveComponentMeta('ai-button', 'rsp', BASE);
+    expect(meta.componentTitle).to.equal('AIButton');
+    expect(meta.propsTitle).to.equal('AIButton');
+    expect(meta.previewName).to.equal('AIButton');
+    expect(meta.markupUrl).to.equal(`${BASE}/deps/rsp/playground/snippets/ai-button.jsx`);
+    const response = await fetch('/deps/rsp/playground/snippets/ai-button.jsx');
+    expect(response.ok).to.be.true;
+    const snippet = buildRspSnippet(meta.componentTitle, {}, await response.text());
+    expect(snippet).to.equal('<AIButton>Ask AI</AIButton>');
+  });
 
   it('routes an rsp component through the rsp shell and jsx snippet', () => {
     const meta = resolveComponentMeta('action-button', 'rsp', BASE);

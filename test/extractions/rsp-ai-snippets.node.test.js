@@ -5,7 +5,7 @@ import { parse } from 'node-html-parser';
 import { resolveRspComponentName } from '../../deps/rsp/playground/pascal-case.js';
 
 const documentedStaticExamples = [
-  'alert', 'attach-file-menu-item', 'attachment-grid', 'attachment-grid-item',
+  'ai-button', 'alert', 'attach-file-menu-item', 'attachment-grid', 'attachment-grid-item',
   'attachment-preview', 'chat', 'execution-trace', 'execution-trace-item',
   'insert-menu-button', 'insert-text-menu-item', 'insert-token-menu-item',
   'message-feedback', 'message-source', 'message-suggestion', 'message-suggestion-list',

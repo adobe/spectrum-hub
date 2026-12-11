@@ -89,6 +89,7 @@ export default {
       "export": "Image"
     },
     "ai-button": {
+      "export": "AIButton",
       "package": "ai"
     },
     "attach-file-menu-item": {
