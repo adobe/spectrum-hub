@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, extractions, indexer, 'links:unit']
+        suite: [unit, extractions, indexer, 'links:unit', llms]
     name: test (${{ matrix.suite }})
     steps:
       - name: Check out code
