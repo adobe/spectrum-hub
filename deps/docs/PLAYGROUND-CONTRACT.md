@@ -52,8 +52,8 @@ rollback on publication errors. Discovery, extraction, and daily workflows use
 the same coordinated pins as the runtime.
 
 The adapter shares S2 contexts across S2 and AI; pinned URLs alone do not
-establish that identity. AI selection requires an exact `patterns` path segment
-and an AI-owned component in the export-keyed RSP roster.
+establish that identity. AI selection uses the AI-owned component entry in the
+export-keyed RSP roster, regardless of the page route.
 Runtime activation remains separate from sandbox activation in phase 7.
 Regeneration and check commands are in the
 [RSP README](../rsp/README.md#additive-playground-runtime-manifest).

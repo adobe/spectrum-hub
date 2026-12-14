@@ -1,10 +1,11 @@
 # Incremental playground rollout
 
-Updated: December 8, 2026. Tracking ticket: SPDOCS-680.
+Updated: December 14, 2026. Tracking ticket: SPDOCS-680.
 
 ## Current cleanup decision
 
-Phase 8 cleanup proceeds from `main` before the deferred phase 7 sandbox work.
+Phase 8 cleanup is implemented on this branch, rebased onto `main`, before the
+deferred phase 7 sandbox work. This records repository state, not deployment.
 The user confirmed that native image routes are unused and the CDN has been
 invalidated. On December 8, they explicitly accepted breaking already-open
 legacy tabs. A reload may be required; old-tab compatibility is no longer a
@@ -33,12 +34,14 @@ is `f4a33f6f`. That slice leaves its shell and coordinator unused by production 
 
 Phase 4 is merged into `main` through
 [#234](https://github.com/adobe/spectrum-hub/pull/234) at `af898e5b`.
-Phase 5 is implemented locally on `pg-activation-swc`, based on that commit.
-It activates the shared shell for fresh SWC parents only. RSP/native routing
-and sandbox permissions remain unchanged. Live authored-route inventory,
-deployed compatibility checks, and human activation review remain pending.
-Phase 6 is now included in this worktree's `main` base. Phase 7 remains deferred;
-phase 8 follows the cleanup decision above.
+Phase 5 merged through [#235](https://github.com/adobe/spectrum-hub/pull/235)
+at `f065a690`, and phase 6 through
+[#236](https://github.com/adobe/spectrum-hub/pull/236) at `61157b1c`.
+Both are included in this branch's `main` base. SWC and RSP use the shared
+shell; phase 8 removes native previews and legacy routing.
+The later [#250](https://github.com/adobe/spectrum-hub/pull/250) selects AI
+from the export-keyed RSP roster regardless of page route.
+Sandbox permissions remain unchanged. Phase 7 remains deferred.
 
 Source commits combine production changes and tests. Extract only the work
 owned by each rollout phase rather than applying the entire refactor commit.
@@ -46,6 +49,10 @@ This design does not authorize publication. Do not push or open PRs until
 requested.
 
 ## Release boundaries
+
+The table and phase-specific implementation sections record each slice's
+original boundary. The current cleanup decision and source status above take
+precedence over historical references to unused modules or retained legacy paths.
 
 | Phase | Scope | Production effect |
 | --- | --- | --- |
@@ -61,9 +68,9 @@ requested.
 Split an adapter stage further if it is not independently reviewable. Keep the
 tests and owning documentation with each implementation change.
 
-RSP AI activation remains planned for phase 6. Introduce it with the new RSP
-runtime rather than implement it twice on both renderers. S2 and AI must share
-compatible S2 and React versions and the same S2 contexts within a frame.
+Phase 6 activated RSP AI with the shared RSP runtime, not the legacy renderer.
+S2 and AI share compatible S2 and React versions and the same S2 contexts
+within a frame.
 
 Native/mobile image playgrounds are no longer required. Do not introduce an
 image adapter or activate native routes on the new shell. Phase 8 removes their
@@ -140,7 +147,7 @@ The unit suites cover both endpoints and asynchronous lifecycle failures.
 coordinator with test adapters, including sibling/foreign-parent rejection,
 frame isolation, navigation, visible errors, axe, and the accessibility tree.
 This proves transport behavior, not real SWC/RSP loading or opaque-origin
-compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#shared-shell-phases-3-and-5)
+compatibility. The [owning contract](../../../deps/docs/PLAYGROUND-CONTRACT.md#shared-shell)
 documents the API and same-origin deployment assumption.
 
 Production parents, legacy frame URLs, routing, and manifest consumers are
@@ -253,6 +260,11 @@ package versions. Verify that the runtime's S2, AI, and React pins remain
 compatible. A mismatch blocks RSP activation; do not fall back to floating or
 latest package versions.
 
+This prerequisite is implemented: the daily workflow resolves compatible pins,
+discovers the roster, generates the locked manifest, and strictly extracts
+catalogs from those pins. Phases 5 and 6 are merged; the following compatibility
+notes describe their historical rollout boundary, not a current legacy fallback.
+
 Phase 6 implementation is based on the preserved `refactor-playground` source
 at `26ea9c7821026e54ba611008684b40dc8be70cfa`, following the phase-specific
 source boundaries in this document. Fresh RSP parents use the shared preview
@@ -290,6 +302,10 @@ explicit old-tab breakage decision above. Sandbox activation remains independent
 gated on real-package browser behavior, permissions, and deployment headers.
 
 ### Phase 8: legacy cleanup
+
+The following cleanup is implemented on this branch. Retained-runtime and
+parity checks were rerun after the rebase on December 14. This is not a
+production publication or sandbox-acceptance claim.
 
 Remove `deps/swc/playground/index.html`, `deps/rsp/playground/index.html`, and the
 native image viewer at `blocks/playground/index.html`. Remove their exclusive

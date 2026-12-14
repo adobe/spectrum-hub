@@ -272,7 +272,7 @@ ARIA tree. The outside-origin case uses `127.0.0.1` for the parent and
 prove real-package loading, deployed CORS/CSP, or sandbox isolation. Those
 remain separate adapter and activation gates.
 
-### Unused playground adapters
+### Shared playground adapters
 
 `blocks/playground-adapters.spec.js` reuses the shell fixture with explicit
 models and prepared pinned runtimes. It imports the actual adapters, shared
