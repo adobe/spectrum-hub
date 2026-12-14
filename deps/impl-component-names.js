@@ -270,6 +270,9 @@ export default {
     }
   },
   "ios": {
+    "ai-button": {
+      "docs": "AIButton"
+    },
     "buttons": {
       "canonical": "Button"
     },

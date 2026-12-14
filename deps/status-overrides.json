@@ -1,4 +1,23 @@
 {
+  "AIButton": {
+    "ios": {
+      "upstreamName": "AIButton",
+      "figma": {
+        "status": "available",
+        "figmaSource": "s2-ios",
+        "figmaPageSource": "AI Button",
+        "figmaNodeId": "20524:32"
+      }
+    },
+    "android": {
+      "figma": {
+        "status": "available",
+        "figmaSource": "s2-android",
+        "figmaPageSource": "AI button",
+        "figmaNodeId": "8086:7741"
+      }
+    }
+  },
   "ActionBar": {
     "web": {
       "figma": {
