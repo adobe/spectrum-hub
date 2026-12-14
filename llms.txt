@@ -11,8 +11,6 @@
 ## Getting started
 
 - [:size-l: Mobile design documentation is here!](https://spectrum.adobe.com/getting-started/whats-new.md): This is Spectrum Hub, a unified home for Spectrum where guidance, documentation, and implementation come together in one connected destination, making it easier to move ...
-- [For designers](https://spectrum.adobe.com/getting-started/for-designers.md)
-- [For developers](https://spectrum.adobe.com/getting-started/for-developers.md)
 - [Principles](https://spectrum.adobe.com/getting-started/principles.md): Spectrum's foundational principles — rational, human, focused, and collaborative — reflect our core values that guide our decisions and how we work. These principles aren't ...
 - [Spectrum is Adobe’s design system](https://spectrum.adobe.com/getting-started/introduction.md): A shared foundation for creating experiences across every product and platform. It brings design and engineering together around a common language, while remaining flexible enough ...
 
@@ -104,10 +102,6 @@
 - [Writing for onboarding](https://spectrum.adobe.com/content/writing-for-onboarding.md): Onboarding is often used interchangeably with “new user experience,” but this term also refers to the process of introducing information for more experienced users about ...
 - [Writing for readability](https://spectrum.adobe.com/content/language-and-inclusivity/writing-for-readability.md): Writing for a 6th-grade reading level on the Flesch-Kincaid readability scale includes more people, not just those with disabilities that affect comprehension. Write with short ...
 - [Writing with visuals](https://spectrum.adobe.com/content/language-and-inclusivity/writing-with-visuals.md): UX writing never stands alone. Think and write as if visuals don’t exist, and never rely on images as the sole way to communicate a ...
-
-## Components
-
-- [Components](https://spectrum.adobe.com/components.md)
 
 ## Web
 
@@ -203,18 +197,6 @@
 - [Tooltip](https://spectrum.adobe.com/web/rsp/components/tooltip.md): Tooltips display contextual information related to a specific component. They appear on hover or focus to clarify purpose or behavior.
 - [Tooltip](https://spectrum.adobe.com/web/swc/components/tooltip.md): Tooltips display contextual information related to a specific component. They appear on hover or focus to clarify purpose or behavior.
 - [Tree view](https://spectrum.adobe.com/web/rsp/components/tree-view.md): Tree views display nested, hierarchical content in a collapsible structure. They allow for navigation through multiple levels of grouped information.
-
-## Platform
-
-- [Button](https://spectrum.adobe.com/platform/swc/components/button.md)
-
-## Platforms
-
-- [Action button](https://spectrum.adobe.com/platforms/rsp/components/action-button.md)
-
-## Intelligence
-
-- [Bring Spectrum into the work](https://spectrum.adobe.com/intelligence/skills/spectrum-web.md): Spectrum is the system behind Adobe's web experiences. It brings together the components, guidance, behaviors, and implementation foundations teams use to create them. The Spectrum ...
 
 ## Support
 
