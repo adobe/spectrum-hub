@@ -36,7 +36,15 @@ describe('structured data', () => {
   let canonical;
   const fixtures = [];
   const readData = () => JSON.parse(document.head.querySelector(pageSelector).textContent);
-  const readPage = () => readData()['@graph'].find((node) => node['@type'] === 'WebPage');
+  const readPage = readData;
+  const addAuthoredData = (data) => {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify(data);
+    document.head.append(script);
+    fixtures.push(script);
+    return script;
+  };
   const addMeta = (name, content) => {
     const meta = document.createElement('meta');
     meta.name = name;
@@ -80,30 +88,18 @@ describe('structured data', () => {
     document.head.querySelectorAll(selector).forEach((script) => script.remove());
   });
 
-  it('emits one graph with Spectrum Organization and the page metadata', async () => {
+  it('emits only page metadata with a reference to the DA-authored Organization', async () => {
     await addStructuredData();
 
     expect(readData()).to.deep.equal({
       '@context': 'https://schema.org',
-      '@graph': [{
-        '@type': 'Organization',
-        '@id': `${origin}/#organization`,
-        name: 'Spectrum',
-        url: `${origin}/`,
-        parentOrganization: {
-          '@type': 'Organization',
-          name: 'Adobe',
-          url: 'https://www.adobe.com/',
-        },
-      }, {
-        '@type': 'WebPage',
-        '@id': `${origin}${path}`,
-        url: `${origin}${path}`,
-        name: 'Attention hierarchy',
-        description: 'Page-specific guidance.',
-        publisher: { '@id': `${origin}/#organization` },
-        dateModified: '2026-11-06T20:01:34.000Z',
-      }],
+      '@type': 'WebPage',
+      '@id': `${origin}${path}`,
+      url: `${origin}${path}`,
+      name: 'Attention hierarchy',
+      description: 'Page-specific guidance.',
+      publisher: { '@id': `${origin}/#organization` },
+      dateModified: '2026-11-06T20:01:34.000Z',
     });
     expect(document.head.querySelectorAll(selector)).to.have.lengthOf(1);
     expect(fetchStub.firstCall.args).to.deep.equal(['/query-index.json']);
@@ -115,7 +111,6 @@ describe('structured data', () => {
     const pending = addStructuredData();
 
     expect(readPage().name).to.equal('Attention hierarchy');
-    expect(readData()['@graph'][0].name).to.equal('Spectrum');
     expect(readPage()).not.to.have.property('dateModified');
     settle(jsonResponse({ data: [{ path, lastModified: timestamp }] }));
     await pending;
@@ -136,6 +131,17 @@ describe('structured data', () => {
     await addStructuredData();
 
     expect(readPage().url).to.equal(`${origin}${path}`);
+  });
+
+  it('gives different pages distinct identities', async () => {
+    await addStructuredData();
+    const firstId = readPage()['@id'];
+    document.head.querySelector(pageSelector).remove();
+    canonical.href = `${origin}/foundations/color`;
+    await addStructuredData();
+
+    expect(readPage()['@id']).to.equal(`${origin}/foundations/color`);
+    expect(readPage()['@id']).not.to.equal(firstId);
   });
 
   ['https://[invalid', 'data:text/plain,example'].forEach((href) => {
@@ -236,26 +242,88 @@ describe('structured data', () => {
     });
   });
 
-  it('emits the graph when robots explicitly allows indexing', async () => {
+  it('emits the page when robots explicitly allows indexing', async () => {
     addMeta('robots', 'index, follow');
     await addStructuredData();
 
     expect(document.head.querySelectorAll(selector)).to.have.lengthOf(1);
-    expect(readData()['@graph']).to.have.lengthOf(2);
+    expect(readPage()['@type']).to.equal('WebPage');
   });
 
-  it('preserves authored JSON-LD without generating another script or requesting the index', async () => {
-    const authored = document.createElement('script');
-    authored.type = 'application/ld+json';
-    authored.textContent = '{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Authored"}]}';
-    document.head.append(authored);
-    fixtures.push(authored);
+  it('adds one WebPage alongside static DA Organization data without modifying it', async () => {
+    const authored = addAuthoredData({
+      '@context': 'https://schema.org',
+      '@graph': [{
+        '@type': 'Organization',
+        '@id': `${origin}/#organization`,
+        name: 'Spectrum',
+        url: `${origin}/`,
+        parentOrganization: {
+          '@type': 'Organization',
+          name: 'Adobe',
+          url: 'https://www.adobe.com/',
+        },
+      }],
+    });
+    const original = authored.textContent;
+    await Promise.all([addStructuredData(), addStructuredData()]);
+    await addStructuredData();
+
+    expect(document.head.querySelectorAll(selector)).to.have.lengthOf(2);
+    expect(authored.textContent).to.equal(original);
+    expect(readPage()['@type']).to.equal('WebPage');
+    expect(readPage().publisher['@id']).to.equal(`${origin}/#organization`);
+    expect(fetchStub.callCount).to.equal(1);
+  });
+
+  [
+    { '@type': 'WebPage', name: 'Authored' },
+    { '@graph': [{ '@type': 'WebPage', name: 'Authored' }] },
+    [{ '@type': 'WebPage', name: 'Authored' }],
+    { '@type': ['CreativeWork', 'WebPage'], name: 'Authored' },
+  ].forEach((data, index) => {
+    it(`preserves an authored WebPage without another script or index request (form ${index})`, async () => {
+      const authored = addAuthoredData(data);
+      const original = authored.textContent;
+      await addStructuredData();
+
+      expect(document.head.querySelectorAll(selector)).to.have.lengthOf(1);
+      expect(authored.textContent).to.equal(original);
+      expect(fetchStub.called).to.be.false;
+    });
+  });
+
+  it('preserves unrelated JSON-LD while still adding page data', async () => {
+    const authored = addAuthoredData({ '@type': 'BreadcrumbList', itemListElement: [] });
     const original = authored.textContent;
     await addStructuredData();
 
-    expect(document.head.querySelectorAll(selector)).to.have.lengthOf(1);
+    expect(document.head.querySelectorAll(selector)).to.have.lengthOf(2);
+    expect(authored.textContent).to.equal(original);
+    expect(readPage()['@type']).to.equal('WebPage');
+  });
+
+  it('leaves static DA data untouched on noindex pages without requesting the index', async () => {
+    const authored = addAuthoredData({ '@type': 'Organization', name: 'Spectrum' });
+    const original = authored.textContent;
+    addMeta('robots', 'noindex');
+    await addStructuredData();
+
+    expect(document.head.querySelectorAll(pageSelector)).to.have.lengthOf(0);
     expect(authored.textContent).to.equal(original);
     expect(fetchStub.called).to.be.false;
+  });
+
+  it('logs malformed authored JSON-LD and skips generation without modifying it', async () => {
+    const authored = addAuthoredData({});
+    authored.textContent = '{invalid json';
+    await addStructuredData();
+
+    expect(authored.textContent).to.equal('{invalid json');
+    expect(document.head.querySelectorAll(selector)).to.have.lengthOf(1);
+    expect(fetchStub.called).to.be.false;
+    expect(log.calledOnce).to.be.true;
+    expect(log.firstCall.args[0].message).to.include('authored JSON-LD');
   });
 
   ['network', 'http', 'json', 'shape'].forEach((failure) => {

@@ -146,18 +146,28 @@ See [Blocks](./BLOCKS.md) for the complete contract.
 - favicon selection
 - footer initialization
 - real-user monitoring
-- organization and page structured data
+- page structured data
 - non-production scheduler and sidekick integration
 
-The structured-data helper in `scripts/utils/structured-data.js` appends one
-JSON-LD script with an `@graph` containing the Spectrum `Organization` and a
-`WebPage` node. Adobe is the parent organization. The page uses its canonical
-path, title, and optional description, and references Spectrum as publisher.
+Static Spectrum `Organization` data, including Adobe as its parent, is authored
+in DA's `json-ld` metadata property. AEM includes that script in the initial
+HTML, so consumers do not need JavaScript to read the organization identity.
+Metadata rules must exclude `noindex` paths if they should not receive this
+static data.
+
+The structured-data helper in `scripts/utils/structured-data.js` appends a
+separate JSON-LD script containing only a `WebPage` node. The page uses its
+canonical path, title, and optional description, and references the DA-authored
+Spectrum organization at `https://spectrum.adobe.com/#organization` as publisher.
 Identity URLs use `https://spectrum.adobe.com/`, including on preview and local
-hosts. This data requires JavaScript; `head.html` contains no unconditional
-JSON-LD. Pages whose robots metadata contains `noindex` are skipped before
-insertion or index requests. Existing authored JSON-LD is left untouched, and
-the helper does not add another script.
+hosts. Only this page-specific data requires JavaScript.
+
+Pages whose robots metadata contains `noindex` are skipped before insertion
+or index requests; any static authored data remains untouched. Existing
+JSON-LD scripts are preserved. An authored `WebPage`, either standalone, in an
+`@graph`, or in a top-level array, prevents page generation. Organization and
+other unrelated nodes do not prevent it. Malformed authored JSON-LD is logged,
+and generation is skipped rather than risk adding conflicting data.
 
 The helper looks up the page in `/query-index.json` through the shared data
 store, following pagination when needed, and converts `lastModified` Unix

@@ -4,6 +4,12 @@ import { getData } from './data-store.js';
 const SITE_ORIGIN = 'https://spectrum.adobe.com';
 const SCRIPT_ID = 'site-structured-data';
 
+function containsWebPage(data) {
+  if (Array.isArray(data)) { return data.some(containsWebPage); }
+  if (!data || typeof data !== 'object') { return false; }
+  return [data['@type']].flat().includes('WebPage') || containsWebPage(data['@graph']);
+}
+
 async function getLastModified(pathname) {
   let endpoint = '/query-index.json';
   let offset = 0;
@@ -27,7 +33,16 @@ async function getLastModified(pathname) {
 
 export default async function addStructuredData() {
   if (/\bnoindex\b/i.test(getMetadata('robots') || '')) { return; }
-  if (document.head.querySelector('script[type="application/ld+json"]')) { return; }
+  const existing = document.head.querySelectorAll('script[type="application/ld+json"]');
+  const skip = [...existing].some((script) => {
+    try {
+      return containsWebPage(JSON.parse(script.textContent));
+    } catch (cause) {
+      getConfig().log(new Error('Invalid authored JSON-LD; skipping page structured data.', { cause }));
+      return true;
+    }
+  });
+  if (skip) { return; }
 
   let canonical;
   try {
@@ -46,6 +61,7 @@ export default async function addStructuredData() {
 
   const url = `${SITE_ORIGIN}${canonical.pathname}`;
   const page = {
+    '@context': 'https://schema.org',
     '@type': 'WebPage',
     '@id': url,
     url,
@@ -55,24 +71,10 @@ export default async function addStructuredData() {
   const description = getMetadata('description')?.trim();
   if (description) { page.description = description; }
 
-  const data = {
-    '@context': 'https://schema.org',
-    '@graph': [{
-      '@type': 'Organization',
-      '@id': `${SITE_ORIGIN}/#organization`,
-      name: 'Spectrum',
-      url: `${SITE_ORIGIN}/`,
-      parentOrganization: {
-        '@type': 'Organization',
-        name: 'Adobe',
-        url: 'https://www.adobe.com/',
-      },
-    }, page],
-  };
   const script = document.createElement('script');
   script.id = SCRIPT_ID;
   script.type = 'application/ld+json';
-  script.textContent = JSON.stringify(data);
+  script.textContent = JSON.stringify(page);
   document.head.append(script);
 
   const lastModified = await getLastModified(canonical.pathname);
@@ -83,5 +85,5 @@ export default async function addStructuredData() {
   if (Number.isNaN(modified.getTime())) { return; }
 
   page.dateModified = modified.toISOString();
-  script.textContent = JSON.stringify(data);
+  script.textContent = JSON.stringify(page);
 }
