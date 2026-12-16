@@ -177,6 +177,25 @@
             "status": "available",
             "context": "Preview"
           }
+        },
+        "ios": {
+          "figma": {
+            "status": "available",
+            "figmaPageSource": "AI Button",
+            "figmaSource": "s2-ios",
+            "figmaFile": "OQExiy8bX0pRqee71eAWX6",
+            "figmaPageId": "20524:32"
+          },
+          "upstreamName": "AIButton"
+        },
+        "android": {
+          "figma": {
+            "status": "available",
+            "figmaPageSource": "AI button",
+            "figmaSource": "s2-android",
+            "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+            "figmaPageId": "8086:7741"
+          }
         }
       }
     },
