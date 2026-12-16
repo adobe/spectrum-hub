@@ -255,6 +255,32 @@ reads as a site failure rather than as throttling. Deployed runs and CI use a
 single worker and two retries. Local developer runs keep Playwright's full
 parallelism.
 
+#### Structured-data modification dates
+
+`test/e2e/structured-data.spec.js` compares rendered `dateModified` values with
+the real, unfiltered index at `https://main--spectrum-hub--adobe.aem.live`.
+It follows upstream pagination independently of the browser helper and checks
+one eligible public page near the end of each batch. Pages marked `noindex`,
+pages with a different canonical path, and pages with an authored `WebPage`
+are excluded.
+
+The daily and manually dispatched deployed workflow includes a separate
+Chromium job against `https://spectrum.adobe.com`. This target exercises
+anonymous production filtering, which local and `.aem.live` runs bypass.
+The workflow's `base_url` input changes the existing smoke job only; the
+structured-data production job always targets production.
+
+Run the production check directly:
+
+```bash
+PLAYWRIGHT_BASE_URL=https://spectrum.adobe.com npm run test:e2e -- test/e2e/structured-data.spec.js --project=chromium
+```
+
+Missing or mismatched dates fail the check. It requires the structured-data
+feature to be published and does not prove that every indexed page has a
+correct date. Content published between the reference-index request and page
+load can also cause a mismatch; the deployed runner retries failures.
+
 ### macOS 27 Firefox
 
 Firefox versions before 158 can fail to launch on macOS 27 because macOS
