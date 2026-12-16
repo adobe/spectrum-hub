@@ -11,6 +11,13 @@ function containsWebPage(data) {
 }
 
 async function getLastModified(pathname) {
+  // TODO: sitenav fetches the compact query-index separately, and this fetches the entire index.
+  // The compact response currently has only path/title, so the full request is
+  // necessary until Lambda adds lastModified, which becomes JSON-LD dateModified.
+  //
+  // Extend the Lambda's compact projection, then route navigation and this lookup
+  // through the shared data store using identical compact URLs for each batch.
+  // Preserve signed-in cache: 'no-store' and isolate it from anonymous cached data.
   let endpoint = '/query-index.json';
   let offset = 0;
   while (endpoint) {
@@ -23,6 +30,13 @@ async function getLastModified(pathname) {
     const page = index.data.find((entry) => entry?.path === pathname);
     if (page) { return page.lastModified; }
 
+    // TODO: filtered row counts cannot drive pagination. This calculation therefore 
+    // uses filtered counts, not upstream positions, which means some pages can 
+    // silently lose dateModified.
+    //
+    // Have the Lambda return nextOffset calculated BEFORE filtering, or null at the end.
+    // Follow that value here, including through batches containing only private rows.
+    // Keep offset/row-count/total pagination for unfiltered responses without it.
     const nextOffset = Number(index.offset ?? offset) + index.data.length;
     if (!(nextOffset > offset && nextOffset < index.total)) { return undefined; }
     offset = nextOffset;
