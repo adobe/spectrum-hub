@@ -30,8 +30,8 @@ async function getLastModified(pathname) {
     const page = index.data.find((entry) => entry?.path === pathname);
     if (page) { return page.lastModified; }
 
-    // TODO: filtered row counts cannot drive pagination. This calculation therefore 
-    // uses filtered counts, not upstream positions, which means some pages can 
+    // TODO: filtered row counts cannot drive pagination. This calculation therefore
+    // uses filtered counts, not upstream positions, which means some pages can
     // silently lose dateModified.
     //
     // Have the Lambda return nextOffset calculated BEFORE filtering, or null at the end.
