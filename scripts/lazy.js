@@ -14,6 +14,7 @@ async function loadSidekick() {
   import('./utils/favicon.js');
   import('./utils/footer.js').then(({ default: footer }) => footer());
   import('../deps/rum.js');
+  import('./utils/structured-data.js').then(({ default: addStructuredData }) => addStructuredData());
 
   // Author facing tools
   if (ENV !== 'prod') {
