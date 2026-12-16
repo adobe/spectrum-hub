@@ -14,9 +14,7 @@ export default {
   files: [
     'test/**/*.test.js',
     'test/**/*.test.html',
-    '!test/extractions/**',
-    '!test/indexer/**',
-    '!test/link-check/**',
+    '!test/**/*.node.test.js',
   ],
   nodeResolve: true,
   port: 2000,

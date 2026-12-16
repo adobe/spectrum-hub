@@ -32,12 +32,13 @@ CI adds `--with-deps` because Linux runners also need browser system packages.
 
 | Command | What it covers | Typical use |
 | --- | --- | --- |
-| `npm test` | Root Web Test Runner unit tests plus extraction, indexer, and link-check Node tests | Core code validation |
+| `npm test` | Root Web Test Runner unit tests plus extraction, indexer, link-check, and llms.txt Node tests | Core code validation |
 | `npm run test:unit` | Browser unit tests matching `test/**/*.test.js` | Blocks, scripts, and browser helpers |
 | `npm run test:watch` | Unit tests in watch mode | Local iteration |
 | `npm run test:extractions` | `test/extractions/` Node tests | RSP/SWC extraction changes |
 | `npm run test:indexer` | `test/indexer/` Node tests | Algolia index-record changes |
 | `npm run test:links:unit` | `test/link-check/lib/` Node tests | Link crawler logic without crawling a site |
+| `npm run test:llms` | `test/llms/` Node tests | llms.txt generation and privacy filtering |
 | `npm run test:a11y` | Playwright axe scans and accessibility-tree snapshots | Block, shared page structure, and custom-element accessibility |
 | `npm run test:e2e` | Pattern Library smoke tests in Chromium, Firefox, and WebKit | Full-page composition and stable route hooks |
 | `npm run test:e2e:ui` | The smoke test suite in Playwright UI mode | Local contract-test authoring and debugging |
@@ -56,8 +57,8 @@ edge packages under `workers/` (see [Edge tests](#edge-tests)).
 ## Browser unit tests
 
 [`web-test-runner.config.mjs`](../web-test-runner.config.mjs) collects
-`test/**/*.test.js`, then excludes `test/extractions/`, `test/indexer/`, and
-`test/link-check/` — those are Node tests with their own commands. The config also
+`test/**/*.test.js`, then excludes `test/**/*.node.test.js`. Node tests use this
+filename suffix and run through their own commands. The config also
 accepts `test/**/*.test.html`, though no fixture-page tests use that form today.
 Specifiers like `lit` resolve through `nodeResolve` rather than a browser import map.
 Tests commonly use Mocha, Chai, and Sinon.

@@ -87,12 +87,10 @@ jobs:
 
       # The PR this opens gets no `pull_request` checks of its own (GitHub does not
       # run workflows for PRs opened with GITHUB_TOKEN), so validation happens here.
-      # Failed output is still proposed for review, then the final guard keeps the
-      # run red.
+      # A failure stops the run before generated output can be pushed.
       - name: Test the generator
         id: generator_tests
         if: steps.stage.outputs.changed == 'true'
-        continue-on-error: true
         run: npm run test:llms
 
       - name: Describe what changed
@@ -143,14 +141,4 @@ jobs:
               --head "$BRANCH" \
               --title "chore: regenerate llms.txt" \
               --body-file "$RUNNER_TEMP/pr-body.md"
-          fi
-
-      - name: Fail when generator validation failed
-        if: always() && steps.stage.outputs.changed == 'true'
-        env:
-          TEST_OUTCOME: ${{ steps.generator_tests.outcome }}
-        run: |
-          if [ "$TEST_OUTCOME" != "success" ]; then
-            echo "llms.txt was published, but the generator tests failed." >&2
-            exit 1
           fi
