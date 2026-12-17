@@ -32,12 +32,8 @@ const SECTION_HEADINGS = new Map([
   ['getting-started', 'Getting started'],
   ['foundations', 'Foundations'],
   ['content', 'Content'],
-  ['components', 'Components'],
   ['web', 'Web'],
   ['mobile', 'Mobile'],
-  ['platform', 'Platform'],
-  ['platforms', 'Platforms'],
-  ['intelligence', 'Intelligence'],
   ['support', 'Support'],
 ]);
 
