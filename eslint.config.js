@@ -94,7 +94,7 @@ export default defineConfig([
   },
   {
     // Node scripts, not browser code
-    files: ['tools/indexer/**/*.js', '.github/scripts/**/*.js'],
+    files: ['tools/indexer/**/*.js', 'tools/llms/**/*.js', '.github/scripts/**/*.js'],
     languageOptions: {
       globals: {
         ...globals.node,

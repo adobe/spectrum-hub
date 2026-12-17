@@ -1,0 +1,144 @@
+name: Generate llms.txt
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # Daily at 7am UTC, after the SWC extraction at 6am
+  workflow_dispatch: # Allow manual trigger
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: generate-llms-txt
+  cancel-in-progress: false
+
+env:
+  # One long-lived branch rather than one per run, so a quiet week leaves no debris
+  # and there is only ever a single regeneration PR to review. Recreated from the
+  # default branch every run and force-pushed — see the "Commit" step.
+  BRANCH: chore/llms-txt
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    # One query-index read and a file write. A longer run means the origin is
+    # throttling; the retry layer absorbs that, this bounds how long it may try.
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The generator itself needs no dependencies, but the lint and test steps do.
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails closed on an index that yields no public pages, so a throttled or
+      # misconfigured origin cannot blank the published file.
+      - name: Generate llms.txt
+        run: npm run llms:generate
+
+      - name: Stage llms.txt
+        id: stage
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add llms.txt
+          if git diff --staged --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Published content is unchanged since the last run. No branch, no PR."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --staged --stat
+          fi
+
+      - name: Close stale PR and remove bot branch when output is unchanged
+        if: steps.stage.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh pr list \
+            --head "$BRANCH" \
+            --base "$DEFAULT_BRANCH" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr close "$existing" --comment "Closing because the latest llms.txt matches \`$DEFAULT_BRANCH\`."
+          fi
+
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git push origin --delete "$BRANCH"
+          else
+            branch_status=$?
+            if [ "$branch_status" -ne 2 ]; then
+              echo "git ls-remote failed for $BRANCH with status $branch_status" >&2
+              exit "$branch_status"
+            fi
+          fi
+
+      # The PR this opens gets no `pull_request` checks of its own (GitHub does not
+      # run workflows for PRs opened with GITHUB_TOKEN), so validation happens here.
+      # A failure stops the run before generated output can be pushed.
+      - name: Test the generator
+        id: generator_tests
+        if: steps.stage.outputs.changed == 'true'
+        run: npm run test:llms
+
+      - name: Describe what changed
+        if: steps.stage.outputs.changed == 'true'
+        env:
+          TEST_OUTCOME: ${{ steps.generator_tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "Automated run of \`.github/workflows/generate-llms-txt.yml\`."
+            echo
+            echo "Regenerated \`llms.txt\` from the published query index."
+            echo "Every entry points at the page's Markdown twin; pages marked"
+            echo "\`audience: private\` and private sections are excluded."
+            echo
+            echo "- Links listed: $(grep -c '^- \[' llms.txt)"
+            echo "- Generator tests: \`$TEST_OUTCOME\`"
+            echo
+            echo "[Workflow run]($RUN_URL)"
+          } > "$RUNNER_TEMP/pr-body.md"
+
+          cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit to a branch and open a PR
+        if: steps.stage.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git switch -c "$BRANCH"
+          git commit -m "chore: regenerate llms.txt from the published query index"
+          # Force is safe on a bot-owned branch recreated from the default branch each
+          # run — but it does discard commits pushed onto the branch by hand. Land the
+          # PR, or make follow-up fixes on a branch of your own.
+          git push --force origin "$BRANCH"
+
+          existing=$(gh pr list \
+            --head "$BRANCH" \
+            --base "$DEFAULT_BRANCH" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/pr-body.md"
+            echo "Updated existing PR #$existing"
+          else
+            gh pr create \
+              --base "$DEFAULT_BRANCH" \
+              --head "$BRANCH" \
+              --title "chore: regenerate llms.txt" \
+              --body-file "$RUNNER_TEMP/pr-body.md"
+          fi

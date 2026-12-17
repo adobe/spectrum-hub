@@ -1,0 +1,215 @@
+# Spectrum
+
+> Adobe's design system. This index links each page to its Markdown twin,
+> the same content the HTML page serves, without the page chrome.
+
+## Resources
+
+- [Documentation](https://spectrum.adobe.com): The full site, with live examples
+- [sitemap.xml](https://spectrum.adobe.com/sitemap.xml): Every public page
+
+## Getting started
+
+- [:size-l: Updates across multiple areas](https://spectrum.adobe.com/getting-started/whats-new.md): As we celebrate our final release of 2026, we're excited to share updates across Spectrum documentation, from design foundations to web and mobile components to ...
+- [Principles](https://spectrum.adobe.com/getting-started/principles.md): Spectrum's foundational principles — rational, human, focused, and collaborative — reflect our core values that guide our decisions and how we work. These principles aren't ...
+- [Spectrum is Adobe’s design system](https://spectrum.adobe.com/getting-started/introduction.md): A shared foundation for creating experiences across every product and platform. It brings design and engineering together around a common language, while remaining flexible enough ...
+
+## Foundations
+
+- [App frame](https://spectrum.adobe.com/foundations/app-frame/overview.md): The app frame is the core navigation direction for Spectrum 2. It’s designed as a flexible framework that’s readily adaptable to specific product needs while ...
+- [Applying the type system](https://spectrum.adobe.com/foundations/typography/applying-the-type-system.md): The following examples demonstrate how Spectrum's typography system works in practice. Learn how to combine type styles to create clear visual hierarchy, improve readability, and ...
+- [Assistive](https://spectrum.adobe.com/foundations/inclusivity/assistive.md)
+- [Attention hierarchy](https://spectrum.adobe.com/foundations/attention-hierarchy.md): Design systems are ultimately communication systems. A main goal of any kind of UI communication — visual, linguistic, motion, and more — is to convey ...
+- [Attention hierarchy](https://spectrum.adobe.com/foundations/composition/attention-hierarchy.md): Design systems are ultimately communication systems. A main goal of any kind of UI communication — visual, linguistic, motion, and more — is to convey ...
+- [Background layers](https://spectrum.adobe.com/foundations/color/background-layers.md): Background layers utilize Spectrum’s gray system, which contains many options for greater flexibility.
+- [Bi-directionality](https://spectrum.adobe.com/foundations/inclusivity/bi-directionality.md): Digital experiences in bi-directional languages, also commonly referred to as "RTL" (right-to-left) languages, often require mirroring the interface to accommodate the right-to-left reading pattern.
+- [Border width](https://spectrum.adobe.com/foundations/styles/object-styles/border-width.md): Spectrum provides a range of border width options that create clear separation between interface elements, groups of content, and adjacent surfaces. Consistent use of borders ...
+- [Brand](https://spectrum.adobe.com/foundations/brand.md): Brand considerations are significantly interwoven into Spectrum 2. What’s covered here is primarily focused on in-app UI considerations. Please note that what’s here is still ...
+- [Brand](https://spectrum.adobe.com/foundations/visual-language/brand.md): There are a number of key assets that are used systematically across interfaces.
+- [Browsing context: Content area](https://spectrum.adobe.com/foundations/app-frame/content-area-browsing-context.md): The app frame content area is the primary focus of a page, and should draw the most attention. This area is flexible and supports several ...
+- [Browsing context: Header](https://spectrum.adobe.com/foundations/app-frame/header-browsing-context.md): Because the header contains critical, need-to-know information about where the user is within the greater Adobe ecosystem, it needs to be standardized across all Adobe ...
+- [Browsing context: Side nav](https://spectrum.adobe.com/foundations/app-frame/side-navigation-browsing-context.md): The side navigation is always used in partnership with the header, and never instead of it. When used, the side navigation holds the main categories ...
+- [Choreography](https://spectrum.adobe.com/foundations/motion/choreography.md): Choreography guides user attention to what matters most in a given interaction by coordinating how multiple elements move together. Following Spectrum's attention hierarchy, only the ...
+- [Color](https://spectrum.adobe.com/foundations/color/color.md): Spectrum’s color system is used for all colored components, text, and icons, for both semantic and non-semantic usage. We also use colors in our data ...
+- [Color](https://spectrum.adobe.com/foundations/visual-language/color.md)
+- [Colors](https://spectrum.adobe.com/foundations/color/colors.md): Spectrum’s color system is used for all colored components, text, and icons, for both semantic and non-semantic usage. We also use colors in our data ...
+- [Component spacing](https://spectrum.adobe.com/foundations/layout-and-structure/spacing/component-spacing.md): Internal component spacing governs the space within components. It follows its own geometric scales, each designed to reconcile the type scale and component sizes as ...
+- [Composition](https://spectrum.adobe.com/foundations/composition.md)
+- [Contact us](https://spectrum.adobe.com/foundations/support/contact-us.md)
+- [Containers](https://spectrum.adobe.com/foundations/layout-and-structure/containers.md): In Spectrum 2, containers have more defined rules to help guide in the creation of custom containers for product-specific contexts. Containers are used across Spectrum ...
+- [Content design](https://spectrum.adobe.com/foundations/content-design.md)
+- [Creating bluelines](https://spectrum.adobe.com/foundations/app-frame/creating-bluelines-browsing-context.md): Please refer to Adobe Accessibility’s guidance on bluelines and training for Stark. The blueline annotations training on the Adobe Learning Manager is also a helpful ...
+- [Density and rhythm](https://spectrum.adobe.com/foundations/composition/density-and-rhythm.md)
+- [Design tokens](https://spectrum.adobe.com/foundations/design-data/design-tokens.md): Design tokens — or tokens — are a methodology for expressing reusable design decisions as structured data.
+- [Drop shadow](https://spectrum.adobe.com/foundations/styles/object-styles/drop-shadow.md): Spectrum provides a range of drop shadow styles that communicate elevation, create visual separation, and emphasize important interface elements. Consistent use of shadows reinforces visual ...
+- [Elevation](https://spectrum.adobe.com/foundations/system/elevation.md)
+- [Expression](https://spectrum.adobe.com/foundations/visual-language/expression.md)
+- [FAQs](https://spectrum.adobe.com/foundations/support/faqs.md)
+- [Feedback](https://spectrum.adobe.com/foundations/behavior/feedback.md)
+- [For designers](https://spectrum.adobe.com/foundations/getting-started/for-designers.md)
+- [For developers](https://spectrum.adobe.com/foundations/getting-started/for-developers.md)
+- [Getting started](https://spectrum.adobe.com/foundations/getting-started.md)
+- [Grammar and mechanics](https://spectrum.adobe.com/foundations/content-design/grammar-and-mechanics.md)
+- [Grays](https://spectrum.adobe.com/foundations/color/grays.md): Spectrum 2’s gray system is based on the 11-color system of neutral grays used in Spectrum’s 6.0.0 colors. 11 gray values (per color theme) are ...
+- [Icon fundamentals](https://spectrum.adobe.com/foundations/icons-and-illustrations/icon-fundamentals.md): Spectrum 2 icons now use an outline style instead of a filled one. Metaphors are applied more consistently, with a focus on content and on ...
+- [Illustration](https://spectrum.adobe.com/foundations/icons-and-illustrations/illustration.md): The illustrations and graphics in Spectrum 2 have been completely reworked to reflect the significant update of our design system.
+- [Illustration](https://spectrum.adobe.com/foundations/visual-language/illustration.md): Spectrum 2 (S2) evolved around the need to bridge the gap between purely professional tools and more consumer-orientated applications, creating updates that prioritize more approachability, ...
+- [In-product word list](https://spectrum.adobe.com/foundations/content-design/in-product-word-list.md)
+- [Inclusive design](https://spectrum.adobe.com/foundations/inclusivity/inclusive-design.md): We all differ in our abilities to see, perceive colors, hear, control our motions, concentrate, and understand concepts. Inclusive design makes room for as many ...
+- [Inclusive UX writing](https://spectrum.adobe.com/foundations/content-design/language-and-inclusivity/inclusive-ux-writing.md)
+- [Interaction](https://spectrum.adobe.com/foundations/behavior/interaction.md)
+- [Internationalization](https://spectrum.adobe.com/foundations/inclusivity/internationalization.md): The aim of international design is to create experiences that are equally usable, relevant, and meaningful across the globe to amplify the voices of global ...
+- [Language & inclusivity](https://spectrum.adobe.com/foundations/content-design/language-and-inclusivity.md)
+- [Layout](https://spectrum.adobe.com/foundations/system/layout.md)
+- [Layout spacing](https://spectrum.adobe.com/foundations/layout-and-structure/spacing/layout-spacing.md): Layout spacing governs object relationships, such as the spacing between components, patterns, and regions of a UI. It’s implemented through global tokens, which follow a ...
+- [Motion](https://spectrum.adobe.com/foundations/behavior/motion.md): Spectrum 2 builds on top of the Spectrum 1 motion guidelines for the design system: that motion is always purposeful, intuitive, and seamless. With this ...
+- [Motion](https://spectrum.adobe.com/foundations/motion/overview.md): Motion serves a purpose. Motion directs attention, reveals relationships, communicates changes, and gives feedback as users move through an interface. Whether more functional or expressive, ...
+- [Motion accessibility](https://spectrum.adobe.com/foundations/motion/motion-accessibility.md): Poorly designed or malfunctioning motion can cause harm, and people with vestibular disorders, photosensitive epilepsy, migraine, or cognitive and attention differences are most at risk. ...
+- [Motion behaviors](https://spectrum.adobe.com/foundations/motion/motion-behaviors.md): Transitions show how the interface changes between states and views, so users stay oriented and focused. Effective transitions combine Spectrum's timing and easing with movement ...
+- [Motion fundamentals](https://spectrum.adobe.com/foundations/motion/motion-fundamentals.md): Use motion intentionally by first considering its purpose and what it should communicate. Then consider how timing, easing, and choreography shape the user experience. These ...
+- [Movement](https://spectrum.adobe.com/foundations/inclusivity/movement.md)
+- [Object styles](https://spectrum.adobe.com/foundations/composition/object-styles.md): In general, Spectrum 2’s system for rounding is more pronounced and flexible than in Spectrum 1.
+- [Object styles](https://spectrum.adobe.com/foundations/styles/object-styles/overview.md): Object styles are specific visual shapes or effects that are used to communicate intent or to give cues about an interaction.
+- [Principles](https://spectrum.adobe.com/foundations/getting-started/principles.md)
+- [Resources](https://spectrum.adobe.com/foundations/support/resources.md)
+- [Rounding](https://spectrum.adobe.com/foundations/styles/object-styles/rounding.md): Spectrum provides a flexible rounding system with a range of corner radius options that create visually balanced interfaces across different component sizes and layouts. By ...
+- [Spacing](https://spectrum.adobe.com/foundations/layout-and-structure/spacing/overview.md): Spacing communicates structure and relationships. When spacing is done well, an interface becomes immediately understandable.
+- [Spacing](https://spectrum.adobe.com/foundations/system/spacing.md)
+- [Spacing overview](https://spectrum.adobe.com/foundations/layout-and-structure/spacing/spacing-overview.md): Spectrum's spacing system is built on three principles, which are grounded in how the visual system perceives and interprets proximity.
+- [States](https://spectrum.adobe.com/foundations/behavior/states.md): A change in color is the primary way that a state is communicated. Colors follow a standard progression for user-initiated states: default, hover, down, and ...
+- [Support](https://spectrum.adobe.com/foundations/support.md)
+- [Surface](https://spectrum.adobe.com/foundations/composition/surface.md)
+- [System](https://spectrum.adobe.com/foundations/system.md)
+- [Theming](https://spectrum.adobe.com/foundations/system/theming.md)
+- [Tokens](https://spectrum.adobe.com/foundations/system/tokens.md)
+- [Typography](https://spectrum.adobe.com/foundations/typography/overview.md): Typography creates visual hierarchy, communicates information, and brings consistency across Spectrum experiences. This overview introduces Adobe Clean Spectrum and its features.
+- [Typography system](https://spectrum.adobe.com/foundations/typography/typography-system.md): Spectrum's typography system defines the styles, measurements, and behaviors used to create consistent typography across products and platforms. This page covers font weights, font sizes, ...
+- [Using icons](https://spectrum.adobe.com/foundations/icons-and-illustrations/using-icons.md): Find the Spectrum 2 icon library in Figma under Spectrum 2 design resources. To search across all icon libraries, use the Icon Finder (VPN required). ...
+- [Visual](https://spectrum.adobe.com/foundations/inclusivity/visual.md)
+- [Visual language](https://spectrum.adobe.com/foundations/visual-language.md)
+- [What's new](https://spectrum.adobe.com/foundations/getting-started/whats-new.md)
+- [Writing about people](https://spectrum.adobe.com/foundations/content-design/language-and-inclusivity/writing-about-people.md)
+- [Writing for errors](https://spectrum.adobe.com/foundations/content-design/writing-for-errors.md)
+- [Writing for onboarding](https://spectrum.adobe.com/foundations/content-design/writing-for-onboarding.md)
+- [Writing for readability](https://spectrum.adobe.com/foundations/content-design/language-and-inclusivity/writing-for-readability.md)
+- [Writing with visuals](https://spectrum.adobe.com/foundations/content-design/language-and-inclusivity/writing-with-visuals.md)
+
+## Content
+
+- [Grammar and mechanics](https://spectrum.adobe.com/content/grammar-and-mechanics.md): Our UX writing style follows our in-product voice principles. These guidelines apply to text in U.S. English, our source language for writing in-product content. Defer ...
+- [In-product word list](https://spectrum.adobe.com/content/in-product-word-list.md): Consistent language builds user trust and strengthens their knowledge that a product is meeting their needs. Using inconsistent vocabulary across Adobe’s apps and products can ...
+- [Inclusive UX writing](https://spectrum.adobe.com/content/language-and-inclusivity/inclusive-ux-writing.md): Language is an extremely powerful way to promote inclusivity. As folks who make products for other people, we like to believe that we are intimately ...
+- [Voice framework](https://spectrum.adobe.com/content/voice-and-tone.md): The Spectrum voice framework guides how Adobe communicates with people across our product experiences. It includes:
+- [Voice framework](https://spectrum.adobe.com/content/voice-framework.md): The Spectrum voice framework guides how Adobe communicates with people across our product experiences. It includes:
+- [Writing about people](https://spectrum.adobe.com/content/language-and-inclusivity/writing-about-people.md): The goal of all UX content is to be understandable to all — not just to the people paying for something or for those in ...
+- [Writing for errors](https://spectrum.adobe.com/content/writing-for-errors.md): An error occurs when users expect one thing to happen, but either something else — or nothing — happens. Errors can cause frustration, confusion, a ...
+- [Writing for onboarding](https://spectrum.adobe.com/content/writing-for-onboarding.md): Onboarding is often used interchangeably with “new user experience,” but this term also refers to the process of introducing information for more experienced users about ...
+- [Writing for readability](https://spectrum.adobe.com/content/language-and-inclusivity/writing-for-readability.md): Writing for a 6th-grade reading level on the Flesch-Kincaid readability scale includes more people, not just those with disabilities that affect comprehension. Write with short ...
+- [Writing with visuals](https://spectrum.adobe.com/content/language-and-inclusivity/writing-with-visuals.md): UX writing never stands alone. Think and write as if visuals don’t exist, and never rely on images as the sole way to communicate a ...
+
+## Web
+
+- [Accordion](https://spectrum.adobe.com/web/rsp/components/accordion.md): An accordion displays a list of items that can be expanded or collapsed to show additional content. It can support zero, one, or multiple expanded items at a time.
+- [Accordion](https://spectrum.adobe.com/web/swc/components/accordion.md): An accordion displays a list of items that can be expanded or collapsed to show additional content. It can support zero, one, or multiple expanded items at a time.
+- [Action bar](https://spectrum.adobe.com/web/rsp/components/action-bar.md): Action bars provide access to actions for selected items. They support both single- and bulk-selection patterns when multiple operations can be performed at once.
+- [Action button](https://spectrum.adobe.com/web/rsp/components/action-button.md): Action buttons perform tasks or mark selections. They’re suited for task-based workflows where buttons don’t need to draw attention.
+- [Action button](https://spectrum.adobe.com/web/swc/components/action-button.md): Action buttons perform tasks or mark selections. They’re suited for task-based workflows where buttons don’t need to draw attention.
+- [Action group](https://spectrum.adobe.com/web/rsp/components/action-group.md): An action group organizes related action buttons into a single visual group. Use it to present multiple, task-specific actions together.
+- [Action group](https://spectrum.adobe.com/web/swc/components/action-group.md): An action group organizes related action buttons into a single visual group. Use it to present multiple, task-specific actions together.
+- [AI Button](https://spectrum.adobe.com/web/rsp/components/ai-button.md): AI buttons start an AI action, such as asking an assistant about the current context. They show an AI icon before a short label: the AI mark by default, or an icon for the action, such as AI search. The surface of the button is translucent glass. The content behind the button shows through it, blurred and tinted.
+- [AI Button](https://spectrum.adobe.com/web/swc/components/ai-button.md): AI buttons start an AI action, such as asking an assistant about the current context. They show an AI icon before a short label: the AI mark by default, or an icon for the action, such as AI search. The surface of the button is translucent glass. The content behind the button shows through it, blurred and tinted.
+- [Alert banner](https://spectrum.adobe.com/web/design-only/components/alert-banner.md): Alert banners communicate high-priority messages that need immediate attention. They appear prominently in the interface and often prompt an action.
+- [Alert dialog](https://spectrum.adobe.com/web/rsp/components/alert-dialog.md): Alert dialogs present critical information that must be acknowledged. They appear over the interface and block further interaction until an action is selected.
+- [Avatar](https://spectrum.adobe.com/web/rsp/components/avatar.md): An avatar is a thumbnail representation of an entity, such as a user or an organization.
+- [Avatar](https://spectrum.adobe.com/web/swc/components/avatar.md): An avatar is a thumbnail representation of an entity, such as a user or an organization.
+- [Avatar group](https://spectrum.adobe.com/web/rsp/components/avatar-group.md): An avatar group displays a set of related avatars together. It’s typically used to represent a collection of people or entities.
+- [Badge](https://spectrum.adobe.com/web/rsp/components/badge.md): Similar to status lights, badges are for showing a small amount of color-categorized metadata. They're ideal for getting a user's attention.
+- [Badge](https://spectrum.adobe.com/web/swc/components/badge.md): Similar to status lights, badges are for showing a small amount of color-categorized metadata. They're ideal for getting a user's attention.
+- [Breadcrumbs](https://spectrum.adobe.com/web/rsp/components/breadcrumbs.md): Breadcrumbs show hierarchy and navigational context for a user’s location within an app.
+- [Button](https://spectrum.adobe.com/web/rsp/components/button.md): Buttons enable actions or navigation between views. They come in multiple styles to support different levels of emphasis, and are commonly used to guide progression through a flow.
+- [Button](https://spectrum.adobe.com/web/swc/components/button.md): Buttons enable actions or navigation between views. They come in multiple styles to support different levels of emphasis, and are commonly used to guide progression through a flow.
+- [Button group](https://spectrum.adobe.com/web/rsp/components/button-group.md): Button groups organize related buttons into a single group for presenting multiple, related actions.
+- [Button group](https://spectrum.adobe.com/web/swc/components/button-group.md): Button groups organize related buttons into a single group for presenting multiple, related actions.
+- [Calendar](https://spectrum.adobe.com/web/rsp/components/calendar.md): Calendars display the days of a selected month and highlight the current day. They support navigating to past or future months and selecting a specific date.
+- [Cards](https://spectrum.adobe.com/web/rsp/components/cards.md): Cards group related content and actions into flexible containers for browsing. They preview key information and reveal more detail on interaction.
+- [Cards](https://spectrum.adobe.com/web/swc/components/cards.md): Cards group related content and actions into flexible containers for browsing. They preview key information and reveal more detail on interaction.
+- [Checkbox](https://spectrum.adobe.com/web/rsp/components/checkbox.md): Checkboxes support selecting one or more items from a list. Each item can be selected independently or in combination with others.
+- [Checkbox group](https://spectrum.adobe.com/web/rsp/components/checkbox-group.md): Checkbox groups organize related checkboxes into a single field. They allow multiple selections and are often used in forms where more than one option can apply.
+- [Close button](https://spectrum.adobe.com/web/rsp/components/close-button.md): Close buttons appear inside other components to offer an affordance to dismiss or close, such as in a toast or action bar.
+- [Close button](https://spectrum.adobe.com/web/swc/components/close-button.md): Close buttons appear inside other components to offer an affordance to dismiss or close, such as in a toast or action bar.
+- [Coach indicator](https://spectrum.adobe.com/web/design-only/components/coach-indicator.md): Coach indicators visually connect a UI element to its explanation during a guided experience. They’re typically used in onboarding tours to point from a coach mark to the element being referenced. This helps reinforce context and improve clarity in step-by-step flows.
+- [Coach mark](https://spectrum.adobe.com/web/design-only/components/coach-mark.md): Coach marks are temporary messages that provide guidance during new or unfamiliar experiences. They can appear as a single message or be sequenced into a tour.
+- [Color area](https://spectrum.adobe.com/web/rsp/components/color-area.md): A color area enables visual selection of two color properties at once. It's often paired with a color slider or color wheel.
+- [Color handle and loupe](https://spectrum.adobe.com/web/rsp/components/color-handle-and-loupe.md): Color handles select or adjust a color value along a track or wheel. They’re often paired with a color loupe to preview the selected color in context. The outer border is not included in the handle’s size.
+- [Color handle and loupe](https://spectrum.adobe.com/web/swc/components/color-handle-and-loupe.md): Color handles select or adjust a color value along a track or wheel. They’re often paired with a color loupe to preview the selected color in context. The outer border is not included in the handle’s size.
+- [Color slider](https://spectrum.adobe.com/web/rsp/components/color-slider.md): Color sliders adjust a single channel of a color. They’re often used in combination with other color controls to provide fine-tuned visual selection.
+- [Color wheel](https://spectrum.adobe.com/web/rsp/components/color-wheel.md): Color wheels adjust a single color channel using a circular track. They offer a visual, radial interface often paired with other color selection tools for more precise control.
+- [Combo box](https://spectrum.adobe.com/web/rsp/components/combo-box.md): Combo boxes combine a text field with a picker menu. They support filtering longer lists by narrowing options based on typed input. Use when both freeform entry and guided selection are needed.
+- [Contextual help](https://spectrum.adobe.com/web/rsp/components/contextual-help.md): Buttons enable actions or navigation between views. They come in multiple styles to support different levels of emphasis, and are commonly used to guide progression through a flow.
+- [Date picker](https://spectrum.adobe.com/web/rsp/components/date-picker.md): Date pickers allow selection of a single date or a date range. They include a calendar within a popover, with optional manual entry. Date range variants support selecting a start and end date in one field.
+- [Divider](https://spectrum.adobe.com/web/rsp/components/divider.md): Dividers group or separate related content to clarify layout. They help establish rhythm, visual hierarchy, and structural boundaries.
+- [Divider](https://spectrum.adobe.com/web/swc/components/divider.md): Dividers group or separate related content to clarify layout. They help establish rhythm, visual hierarchy, and structural boundaries.
+- [Drop zone](https://spectrum.adobe.com/web/rsp/components/drop-zone.md): Drop zones accept dragged and dropped objects. They support upload and file management workflows, and are commonly used to move or add content within an interface.
+- [Drop zone](https://spectrum.adobe.com/web/swc/components/drop-zone.md): Drop zones accept dragged and dropped objects. They support upload and file management workflows, and are commonly used to move or add content within an interface.
+- [Field label](https://spectrum.adobe.com/web/rsp/components/field-label.md): Buttons enable actions or navigation between views. They come in multiple styles to support different levels of emphasis, and are commonly used to guide progression through a flow.
+- [Help text](https://spectrum.adobe.com/web/rsp/components/help-text.md): Help text provides additional context for an input field, such as descriptions, instructions, or error messages. It’s commonly used in forms to clarify what’s expected or to explain validation.
+- [Illustrated message](https://spectrum.adobe.com/web/rsp/components/illustrated-message.md): Illustrated messages pair text with imagery to communicate a message with visual emphasis. They’re commonly used in empty states, feedback states, and error messaging.
+- [Illustrated message](https://spectrum.adobe.com/web/swc/components/illustrated-message.md): Illustrated messages pair text with imagery to communicate a message with visual emphasis. They’re commonly used in empty states, feedback states, and error messaging.
+- [Inline alert](https://spectrum.adobe.com/web/rsp/components/inline-alert.md): Inline alerts display non-modal messages connected to elements in a view. They’re often used in forms to show validation feedback across multiple fields.
+- [Link](https://spectrum.adobe.com/web/rsp/components/link.md): Links provide navigation to a different location. They can appear within a paragraph or as standalone text.
+- [Link](https://spectrum.adobe.com/web/swc/components/link.md): Links provide navigation to a different location. They can appear within a paragraph or as standalone text.
+- [List view](https://spectrum.adobe.com/web/rsp/components/list-view.md): List views display content in a structured, scrollable list. They support sorting, organizing, and selecting multiple items at once.
+- [Menu](https://spectrum.adobe.com/web/rsp/components/menu.md): Menus present a list of options or actions. They’re often placed in transient containers like popovers or trays, and support selection or configuration tasks.
+- [Menu](https://spectrum.adobe.com/web/swc/components/menu.md): Menus present a list of options or actions. They’re often placed in transient containers like popovers or trays, and support selection or configuration tasks.
+- [Meter](https://spectrum.adobe.com/web/rsp/components/meter.md): Meters are visual representations of a quantity or an achievement. Their progress is determined by user actions, rather than system actions.
+- [Meter](https://spectrum.adobe.com/web/swc/components/meter.md): Meters are visual representations of a quantity or an achievement. Their progress is determined by user actions, rather than system actions.
+- [Number field](https://spectrum.adobe.com/web/rsp/components/number-field.md): Number fields accept numeric inputs and allow values to be incremented or decremented. They are commonly used when a defined range or step value is required.
+- [Picker](https://spectrum.adobe.com/web/rsp/components/picker.md): Pickers present a list of options in a compact format for selection. They’re sometimes called “dropdowns” or “selects,” and the available options may change based on context.
+- [Popover](https://spectrum.adobe.com/web/rsp/components/popover.md): Popovers are containers for transient content like menus, options, or additional actions. They float above the interface and stand out visually using stroke and drop shadow.
+- [Popover](https://spectrum.adobe.com/web/swc/components/popover.md): Popovers are containers for transient content like menus, options, or additional actions. They float above the interface and stand out visually using stroke and drop shadow.
+- [Progress bar](https://spectrum.adobe.com/web/rsp/components/progress-bar.md): Progress bars show the progression of a system operation: downloading, uploading, processing, etc., in a visual way. They can represent either determinate or indeterminate progress.
+- [Progress bar](https://spectrum.adobe.com/web/swc/components/progress-bar.md): Progress bars show the progression of a system operation: downloading, uploading, processing, etc., in a visual way. They can represent either determinate or indeterminate progress.
+- [Progress circle](https://spectrum.adobe.com/web/rsp/components/progress-circle.md): Progress circles show the progression of a system operation such as downloading, uploading, processing, etc. in a visual way. They can represent determinate or indeterminate progress.
+- [Progress circle](https://spectrum.adobe.com/web/swc/components/progress-circle.md): Progress circles show the progression of a system operation such as downloading, uploading, processing, etc. in a visual way. They can represent determinate or indeterminate progress.
+- [Radio button](https://spectrum.adobe.com/web/rsp/components/radio-button.md): Radio buttons present a list of options where only one can be selected at a time. They are styled consistently with other components that support binary selection. Use when all options should be visible and only one can apply.
+- [Radio group](https://spectrum.adobe.com/web/rsp/components/radio-group.md): Radio groups organize related radio buttons into a single selection set. Only one option can be selected at a time.
+- [Rating](https://spectrum.adobe.com/web/design-only/components/rating.md): Ratings allow scoring of an item or experience based on quality or preference. Common examples include images, forum posts, or products.
+- [Search field](https://spectrum.adobe.com/web/rsp/components/search-field.md): Search fields enable finding or filtering items based on text input.
+- [Segmented control](https://spectrum.adobe.com/web/rsp/components/segmented-control.md): Segmented controls display a group of buttons where only one can be selected at a time. They're ideal for toggling between layouts like a list, grid, or map. Avoid using them for navigation or triggering actions.
+- [Select box](https://spectrum.adobe.com/web/rsp/components/select-box.md): Select boxes are for choosing one or more options from a visual list. They always pair with a title and may include illustrations. Use them when visual selection improves clarity over pickers or checkboxes.
+- [Side navigation](https://spectrum.adobe.com/web/rsp/components/side-navigation.md): Side navigation provides access to the main content areas of a product or section. It can support single-level or multi-level navigation.
+- [Slider](https://spectrum.adobe.com/web/rsp/components/slider.md): Sliders select a value along a continuous range. They’re ideal when upper and lower limits are fixed. Use when approximate or fast selection is more important than precision.
+- [Standard dialog](https://spectrum.adobe.com/web/rsp/components/standard-dialog.md): Standard dialogs are containers that appear over the interface to present contextual information, tasks, or workflows. They’re centered on the screen and used for moderately complex actions that require focused attention. Interactions outside the dialog are blocked until it's dismissed or completed.
+- [Standard panel](https://spectrum.adobe.com/web/design-only/components/standard-panel.md): Standard panels are containers used to group related content or tools in a consistent layout. They support a range of sizes, densities, and configurations to fit different use cases across products. Panels can be placed alongside primary content to provide supporting controls or information.
+- [Status light](https://spectrum.adobe.com/web/rsp/components/status-light.md): Status lights indicate the state or condition of an item. They convey semantic meaning such as statuses and categories.
+- [Status light](https://spectrum.adobe.com/web/swc/components/status-light.md): Status lights indicate the state or condition of an item. They convey semantic meaning such as statuses and categories.
+- [Steplist](https://spectrum.adobe.com/web/design-only/components/steplist.md): Steplists show progress across a series of discrete steps in a process. Use them for setups, wizards, or other flows with a fixed number of stages. They can be displayed horizontally or vertically.
+- [Swatch](https://spectrum.adobe.com/web/rsp/components/swatch.md): A swatch shows a small sample of a fill — such as a color, gradient, texture, or material — that is intended to be applied to an object.
+- [Swatch group](https://spectrum.adobe.com/web/rsp/components/swatch-group.md): Swatch groups organize related swatches into a single container. They’re used to display collections of colors, gradients, textures, or materials for comparison or selection.
+- [Switch](https://spectrum.adobe.com/web/rsp/components/switch.md): Switches toggle an individual option on or off. They're typically used to activate or deactivate a specific setting.
+- [Table](https://spectrum.adobe.com/web/rsp/components/table.md): Tables organize and display structured information in rows and columns. They support scanning, sorting, comparing, and interacting with large amounts of data. Use when multiple data points need to be reviewed or acted on in one place.
+- [Tabs](https://spectrum.adobe.com/web/rsp/components/tabs.md): Tabs organize related content into multiple sections. They allow navigation between views while keeping the content grouped under a single context. Use when content can be divided logically into categories within the same view.
+- [Tabs](https://spectrum.adobe.com/web/swc/components/tabs.md): Tabs organize related content into multiple sections. They allow navigation between views while keeping the content grouped under a single context. Use when content can be divided logically into categories within the same view.
+- [Tag](https://spectrum.adobe.com/web/rsp/components/tag.md): Tags categorize content such as keywords or names. They're often grouped to represent a search query or describe an item.
+- [Tag field](https://spectrum.adobe.com/web/design-only/components/tag-field.md): Tag field is an input component for adding and editing multiple tags. It includes standard field label and error options, and is used to capture grouped keywords or descriptors. Tags can be added directly in the field and displayed inline for editing or removal.
+- [Tag group](https://spectrum.adobe.com/web/rsp/components/tag-group.md): Tag groups organize multiple tags into a single visual group. They’re used to categorize content like keywords or names that describe an item or search query. Tags within the group can be added, removed, or styled to reflect different types of content.
+- [Takeover dialog](https://spectrum.adobe.com/web/rsp/components/takeover-dialog.md): Takeover dialogs are full-screen modals used for complex or immersive workflows. They block access to the rest of the interface and are typically used when multiple steps or tools need focused attention. Use when the task requires the entire screen and shouldn’t be interrupted.
+- [Text area](https://spectrum.adobe.com/web/rsp/components/text-area.md): Text areas support longer-form text input compared to a text field. They allow for custom entries and support the same validation options as text fields. Use when more space is needed for input, like comments or descriptions.
+- [Text field](https://spectrum.adobe.com/web/rsp/components/text-field.md): Text fields collect custom text input. They can display optional cues to indicate formatting, validation, or other input requirements.
+- [Text field](https://spectrum.adobe.com/web/swc/components/text-field.md): Text fields collect custom text input. They can display optional cues to indicate formatting, validation, or other input requirements.
+- [Thumbnail](https://spectrum.adobe.com/web/rsp/components/thumbnail.md): Thumbnails display a preview of an image, layer, or effect, and appear in a variety of locations as a visual reference.
+- [Thumbnail](https://spectrum.adobe.com/web/swc/components/thumbnail.md): Thumbnails display a preview of an image, layer, or effect, and appear in a variety of locations as a visual reference.
+- [Toast](https://spectrum.adobe.com/web/rsp/components/toast.md): Toasts display brief, temporary notifications. They appear briefly without blocking interaction and typically do not require user action.
+- [Tooltip](https://spectrum.adobe.com/web/rsp/components/tooltip.md): Tooltips display contextual information related to a specific component. They appear on hover or focus to clarify purpose or behavior.
+- [Tooltip](https://spectrum.adobe.com/web/swc/components/tooltip.md): Tooltips display contextual information related to a specific component. They appear on hover or focus to clarify purpose or behavior.
+- [Tree view](https://spectrum.adobe.com/web/rsp/components/tree-view.md): Tree views display nested, hierarchical content in a collapsible structure. They allow for navigation through multiple levels of grouped information.
+
+## Support
+
+- [AI resource guide](https://spectrum.adobe.com/support/ai-resource-guide.md): GitHub Copilot is the current tool of choice for Adobe employees. Learn more on the GitHub Copilot at Adobe website. Instructions for setting up to ...
+- [Contact us](https://spectrum.adobe.com/support/contact-us.md): We’re glad you’re excited about Spectrum! Please reach out with questions, feedback, or ideas using the methods outlined here.
+- [Developer overview](https://spectrum.adobe.com/support/developer-overview.md): Spectrum is the expected look and feel at Adobe, which means your team is likely integrating Spectrum into your product. You’ll probably have questions, like ...
+
+## Img
+
+- [/img/icons/s2-icon-spectrumlogo-20-n](https://spectrum.adobe.com/img/icons/s2-icon-spectrumlogo-20-n.md)
