@@ -4,8 +4,7 @@ import { applyLabelProp } from '../../deps/swc/playground/apply-label-prop.js';
 // Mirrors the two real shapes a "label"-authored property can take on an SWC
 // custom element: a real reflected attribute (e.g. swc-progress-circle's
 // `label`) or a nested `slot="label"` element (e.g. swc-meter's/
-// swc-accordion-item's visible label) — see deps/swc/playground/index.html's
-// applySwcProp for how this return value is used to decide whether to fall
+// swc-accordion-item's visible label). applySwcProp uses the return value to fall
 // back to the flat text/children convention instead.
 describe('applyLabelProp', () => {
   it('sets a real attribute when one is given, and reports it applied', () => {

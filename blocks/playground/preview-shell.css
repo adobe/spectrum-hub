@@ -1,16 +1,6 @@
-/*
- * Shared by every preview shell (deps/rsp/playground/index.html,
- * deps/swc/playground/index.html, and this block's own generic shell for
- * ios/android) — the same base layout, forced-scheme handling, and
- * mount/image-viewer boxes regardless of which one loads. A shell that
- * doesn't use one of #mount/#image-viewer just never renders that id, so
- * its rules simply never match — no behavior difference from splitting
- * this out of each shell's own <style> block.
- */
 html,
 body,
-#mount,
-#image-viewer {
+#mount {
   box-sizing: border-box;
 }
 
@@ -55,19 +45,4 @@ body:has([static-color="white"]) { background: rgb(17 17 17); }
   align-items: center;
   justify-content: center;
   width: min(90vw, 400px);
-}
-
-/* Image viewer — ios / android */
-#image-viewer {
-  display: none;
-}
-
-#image-viewer.active {
-  display: block;
-}
-
-#image-viewer img {
-  max-width: 100%;
-  height: auto;
-  display: block;
 }
