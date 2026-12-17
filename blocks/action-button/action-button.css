@@ -1,4 +1,8 @@
-.action-button {
+swc-ai-button.action-button {
+  --swc-sans-font-family-stack: var(--s2-font-family);
+}
+
+.action-button:not(swc-ai-button) {
   display: flex;
   justify-content: center;
   align-items: center;

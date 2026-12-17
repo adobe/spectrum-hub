@@ -66,6 +66,7 @@ metadata catalog and extraction scripts in `swc/`.
 | `swc/components/src/index.js` | Authored entry point importing the selected upstream registration modules and `swc.css` |
 | `swc/components/dist/index.js` | One self-contained bundle of all selected SWC components |
 | `swc/components/dist/index.css` | Bundled upstream tokens, theme setup, and property registrations |
+| `swc/components/styles.css` | Site compatibility wrapper preserving SWC tokens without replacing document defaults |
 
 Add component registration imports to `swc/components/src/index.js`, then run
 `npm run build:components`. Commit the source and both generated outputs together.
@@ -87,12 +88,17 @@ site-specific styles after it when overrides are needed. Add
 `class="swc-theme--adaptive"` to the document element to follow the user's color
 scheme. The JavaScript bundle does not automatically load this stylesheet.
 
+Site widgets use `swc/components/styles.css` instead of the raw generated
+stylesheet. It places vendor CSS in a cascade layer and resets document defaults
+within that layer, preserving Hub's typography and color scheme.
+
 The bundle uses the pinned `@adobe/spectrum-wc` 2.0.0-beta.8 package. It includes
-tabs, tab, tab panel, tooltip, badge, close button, and 13 AI Toolkit elements:
-conversation thread, conversation turn, message feedback, message sources,
+tabs, tab, tab panel, tooltip, badge, button, action button, close button, the
+AI Chat Conversation icon, and 14 AI Toolkit elements:
+AI Button, conversation thread, conversation turn, message feedback, message sources,
 pixel loader, prompt field, response status, response status step, suggestion
 group, suggestion item, system message, upload attachment, and user message.
-AI Button and Thread Alert are not included in this bundle.
+Thread Alert is not included in this bundle.
 
 Preserve esbuild's generated upstream license comments in both JavaScript and
 CSS outputs.

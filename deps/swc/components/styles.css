@@ -1,0 +1,8 @@
+@import url("./dist/index.css") layer(spectrum-chat-toolkit);
+
+@layer spectrum-chat-toolkit {
+  /* Preserve SWC tokens without replacing the site's document defaults. */
+  :root {
+    all: revert-layer;
+  }
+}

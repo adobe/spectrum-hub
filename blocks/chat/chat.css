@@ -1,33 +1,27 @@
-@import url("../../deps/swc/components/dist/index.css") layer(spectrum-chat-toolkit);
-
-@layer spectrum-chat-toolkit {
-  /* Keep toolkit tokens and registrations, not its document-wide defaults. */
-  :root {
-    all: revert-layer;
-  }
-}
+@import url("../../deps/swc/components/styles.css");
 
 .chat {
   --chat-gutter: var(--s2-spacing-300);
+  --swc-sans-font-family-stack: var(--s2-font-family);
 
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 300;
   overflow: clip;
   pointer-events: none;
 
   se-dialog::part(dialog) {
     position: fixed;
-    inset: calc(var(--sh-header-height) + var(--chat-gutter)) var(--chat-gutter) auto auto;
+    inset: var(--chat-viewport-top, 0) 0 auto;
     box-sizing: border-box;
-    inline-size: min(34rem, calc(100% - 2 * var(--chat-gutter)));
-    block-size: calc(100dvh - var(--sh-header-height) - 2 * var(--chat-gutter));
+    inline-size: 100%;
+    block-size: var(--chat-viewport-height, 100dvh);
     max-inline-size: none;
     max-block-size: none;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--s2-gray-300);
-    border-radius: var(--s2-corner-radius-800);
+    border: 0;
+    border-radius: 0;
     background: var(--s2-gray-25);
     color: var(--s2-gray-900);
     font-family: var(--s2-font-family);
@@ -57,27 +51,15 @@
     inline-size: 100%;
     block-size: 100%;
     max-block-size: none;
-    padding: var(--s2-spacing-300);
+    padding:
+      max(var(--s2-spacing-300), env(safe-area-inset-top))
+      max(var(--s2-spacing-300), env(safe-area-inset-right))
+      max(var(--s2-spacing-300), env(safe-area-inset-bottom))
+      max(var(--s2-spacing-300), env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     gap: var(--s2-spacing-100);
     overflow: hidden;
-  }
-
-  .chat-heading,
-  .chat-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--s2-spacing-75);
-  }
-
-  .chat-heading {
-    flex-wrap: wrap;
-    min-inline-size: 0;
-  }
-
-  .chat-actions {
-    flex-shrink: 0;
   }
 
   .chat-header {
@@ -88,40 +70,118 @@
     gap: var(--s2-spacing-300);
   }
 
-  .chat-title {
+  /* h1 {
     margin: 0;
-    font-size: var(--s2-heading-size-s);
-    font-weight: var(--s2-heading-font-weight);
-  }
-
-  .chat-beta {
-    padding: var(--s2-spacing-50) var(--s2-spacing-100);
-    border-radius: var(--s2-corner-radius-100);
-    background: var(--s2-gray-100);
-    font-size: var(--s2-body-size-xs);
-  }
-
-  h1 {
-    margin-block-start: 0;
     font-size: var(--s2-heading-size-m);
-  }
+  } */
 
   h2 {
+    margin: 0;
+    font-size: var(--s2-heading-size-l);
+    font-family: var(--s2-font-family);
+    font-weight: 800;
+    line-height: 32px;
+  }
+
+  h3[slot="heading"] {
+    margin: 0;
     font-size: var(--s2-heading-size-s);
   }
 
   .chat-status {
+    flex-shrink: 0;
     margin: 0 0 var(--s2-spacing-300);
     font-size: var(--s2-body-size-s);
     overflow-wrap: anywhere;
   }
 
   .chat-body {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
+  }
+
+  algolia-instant-search {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .chat-thread,
+  .chat-welcome-region,
+  .chat-welcome {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .chat-thread {
+    min-block-size: 100%;
+  }
+
+  .chat-greeting {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s2-spacing-300);
+    padding-block: var(--s2-spacing-300);
+    text-align: center;
+  }
+
+  /* Match the supplied 28px artwork's gradient without changing the shared SVG. */
+  .chat-mark {
+    position: relative;
+    inline-size: 28px;
+    block-size: 28px;
+    flex-shrink: 0;
+    background: #ff513d;
+    mask: url("../../img/icons/s2-icon-aimark-20-n.svg") center / contain no-repeat;
+  }
+
+  .chat-mark::before {
+    position: absolute;
+    inset: -100%;
+    background: radial-gradient(ellipse 26.163px 52.3259px, #ec69ff 8%, transparent);
+    content: "";
+    transform: translate(-9.5px, -11.5px) rotate(45deg);
+  }
+
+  swc-suggestion-group {
+    margin-block-start: auto;
+    padding-block-start: var(--s2-spacing-300);
+  }
+
+  algolia-chat {
+    --algolia-font-sans: var(--s2-font-family);
+    --algolia-surface: var(--s2-gray-25);
+
+    font-family: var(--s2-font-family);
+  }
+
+  algolia-chat::part(chat-content) {
+    --algolia-border: transparent;
+
+    background: var(--s2-gray-25);
+    color: inherit;
+    font: inherit;
+  }
+
+  algolia-chat::part(thread-viewport) {
+    padding: 0;
+  }
+
+  algolia-chat .chat-header {
+    margin-block-end: var(--s2-spacing-100);
+  }
+
+  algolia-chat[data-has-conversation] .chat-welcome-region,
+  algolia-chat:not([data-has-conversation]) swc-conversation-thread {
+    display: none;
   }
 
   swc-suggestion-item {
@@ -131,6 +191,7 @@
 
   swc-prompt-field {
     flex-shrink: 0;
+    inline-size: 100%;
     min-inline-size: 0;
   }
 
@@ -151,15 +212,6 @@
     cursor: default;
   }
 
-  .chat-close {
-    display: grid;
-    place-items: center;
-    inline-size: 44px;
-    padding: 0;
-    border-color: transparent;
-    background: transparent;
-  }
-
   button:focus-visible,
   .chat-body:focus-visible {
     outline: 2px solid var(--s2-blue-900);
@@ -171,8 +223,18 @@
   .chat {
     --chat-gutter: var(--s2-spacing-500);
 
+    z-index: 100;
+
+    se-dialog::part(dialog) {
+      inset: auto var(--s2-spacing-300) var(--s2-spacing-300) auto;
+      inline-size: 392px;
+      block-size: calc(100dvh - var(--sh-header-height) - 2 * var(--chat-gutter));
+      border-radius: 24px;
+      box-shadow: var(--swc-drop-shadow-elevated);
+    }
+
     se-dialog::part(content) {
-      padding: var(--s2-spacing-400);
+      padding: var(--s2-spacing-300);
     }
   }
 }

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { chatAiMark, chatWelcome as welcome } from '../a11y/mocks.js';
 
 const runtime = readFileSync(new URL('../../deps/algolia-chat/algolia-chat.js', import.meta.url));
 const runtimeHash = createHash('sha256').update(runtime).digest('hex');
@@ -15,9 +17,6 @@ const localConfig = {
   agentId: 'local-agent',
 };
 const fixture = readFileSync(new URL('../a11y/fixtures/chat.html', import.meta.url));
-const welcome = '<div><h1>Ask about Spectrum.</h1></div><div><ul>'
-  + '<li>What is Spectrum?</li><li>How do I use tokens?</li>'
-  + '<li>Where do I start?</li></ul></div>';
 const contentTypes = {
   '.js': 'text/javascript',
   '.css': 'text/css',
@@ -141,6 +140,12 @@ test.beforeEach(async ({ page }, testInfo) => {
     }
     if (url.pathname === '/test/chat-poc/fixture.html') {
       await route.fulfill({ contentType: 'text/html', body: fixture });
+    } else if (url.pathname === '/test/chat-poc/dist/index.css') {
+      // axe resolves the compatibility stylesheet's nested import against the page URL.
+      await route.fulfill({
+        path: fileURLToPath(new URL('deps/swc/components/dist/index.css', root)),
+        contentType: 'text/css',
+      });
     } else if (url.pathname === '/blocks/chat/chat.local.json') {
       configRequests.push(url.pathname);
       await route.fulfill({
@@ -153,6 +158,8 @@ test.beforeEach(async ({ page }, testInfo) => {
           + '<div><ul><li><a href="/tools/widgets/action-button#chat" title="audience:private">'
           + 'Ask Spectrum AI</a></li></ul></div></main>',
       });
+    } else if (url.pathname === '/img/icons/s2-icon-aimark-20-n.svg') {
+      await route.fulfill({ contentType: 'image/svg+xml', body: chatAiMark });
     } else if (url.pathname === '/fragments/private/ai-chat.plain.html') {
       await route.fulfill({
         status: welcomeStatus,
@@ -214,6 +221,7 @@ test('embeds one real inline engine after activation without a nested dialog', a
   expect(await page.evaluate(() => Boolean(customElements.get('algolia-chat')))).toBe(false);
   await openPoc(page);
   await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Add attachments?/ })).toHaveCount(0);
   await expect(page.locator('algolia-chat')).toHaveCount(1);
   await expect(page.locator('algolia-chat')).toHaveAttribute('default-open-mode', 'inline');
   await expect(page.locator('algolia-chat')).toHaveAttribute('app-id', localConfig.appId);
@@ -223,9 +231,37 @@ test('embeds one real inline engine after activation without a nested dialog', a
     .toHaveAttribute('agent-id', localConfig.agentId);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ask Spectrum.' })).toBeVisible();
   expect(runtimeRequests).toHaveLength(1);
   expect(runtimeRequests[0]).toBe(`${origin}${runtimePathname}`);
+});
+
+test('file drops cannot add prompt attachments while the feature is deferred', async ({ page }) => {
+  await openPoc(page);
+  const result = await page.locator('swc-prompt-field').evaluate(async (prompt) => {
+    let uploads = 0;
+    prompt.addEventListener('swc-prompt-field-drop', () => { uploads += 1; });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['Deferred attachment'], 'notes.txt', { type: 'text/plain' }));
+    const textarea = prompt.shadowRoot.querySelector('textarea');
+    const events = ['dragover', 'drop'].map((type) => new DragEvent(type, {
+      bubbles: true, composed: true, cancelable: true, dataTransfer,
+    }));
+    for (const event of events) {
+      textarea.dispatchEvent(event);
+      await prompt.updateComplete;
+    }
+    return {
+      uploads,
+      cancelled: events.every((event) => event.defaultPrevented),
+      effect: dataTransfer.dropEffect,
+    };
+  });
+  expect(result).toEqual({ uploads: 0, cancelled: true, effect: 'none' });
+  await ask(page, 'Explain tokens.', 1);
+  await answer(page, 0, 'Tokens name design decisions.');
+  await expect(page.locator('.chat-answer')).toHaveText('Tokens name design decisions.');
+  await expect(page.getByRole('button', { name: /Add attachments?/ })).toHaveCount(0);
 });
 
 test('keeps the disconnected shell when local configuration is absent', async ({ page }) => {
@@ -251,14 +287,14 @@ test('preserves welcome retry controls across connection and New chat', async ({
   await expect(page.getByRole('dialog')).not.toContainText('Private welcome response');
   welcomeStatus = 200;
   await page.getByRole('button', { name: 'Retry welcome content' }).click();
-  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ask Spectrum.' })).toBeVisible();
   await ask(page, 'Check the recovered welcome.', 1);
   await answer(page, 0, 'Welcome recovered.');
   await expect(page.locator('.chat-answer')).toHaveText('Welcome recovered.');
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
-  await page.getByRole('button', { name: 'What is Spectrum?', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('What is Spectrum?');
+  await expect(page.getByRole('heading', { name: 'Ask Spectrum.' })).toBeVisible();
+  await page.getByRole('button', { name: 'How do tags and badges differ?', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('How do tags and badges differ?');
   expect(await page.evaluate(() => window.pocTransport.requests.length)).toBe(1);
 });
 
@@ -320,10 +356,10 @@ test('shows a runtime load failure without enabling Send', async ({ page }) => {
 
 test('prefills suggestions and streams answers with citations and engine-owned context', async ({ page }) => {
   await openPoc(page);
-  await page.getByRole('button', { name: 'What is Spectrum?', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('What is Spectrum?');
+  await page.getByRole('button', { name: 'How do tags and badges differ?', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toHaveValue('How do tags and badges differ?');
   expect(await page.evaluate(() => window.pocTransport.requests.length)).toBe(0);
-  await ask(page, 'What is Spectrum?', 1);
+  await ask(page, 'How do tags and badges differ?', 1);
   await answer(page, 0, 'Spectrum uses **design tokens**.', {
     finish: false,
     sources: [{
@@ -345,6 +381,116 @@ test('prefills suggestions and streams answers with citations and engine-owned c
   await expect(page.locator('.chat-answer').last()).toHaveText('They name reusable design decisions.');
 });
 
+for (const colorScheme of ['light', 'dark']) {
+  test(`the engine surface uses gray-25 in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await openPoc(page);
+    await page.locator('.chat').evaluate((chat) => {
+      chat.style.setProperty('--s2-gray-25', 'rgb(24 32 40)');
+    });
+    const colors = await page.locator('algolia-chat').evaluate((engine) => {
+      const sample = document.createElement('span');
+      engine.append(sample);
+      sample.style.backgroundColor = 'var(--s2-gray-25)';
+      const expected = getComputedStyle(sample).backgroundColor;
+      sample.style.backgroundColor = 'var(--algolia-surface)';
+      const surface = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      const slot = engine.shadowRoot.querySelector('slot[name="composer"]');
+      if (!slot) { throw new Error('The engine must expose its composer slot.'); }
+      for (let el = slot.parentElement; el; el = el.parentElement) {
+        const composer = getComputedStyle(el).backgroundColor;
+        if (composer !== 'rgba(0, 0, 0, 0)') { return { expected, surface, composer }; }
+      }
+      throw new Error('The composer must have a painted surface.');
+    });
+    expect(colors.surface).toBe(colors.expected);
+    expect(colors.composer).toBe(colors.expected);
+  });
+}
+
+test('all chat interface text uses the site Adobe Clean Spectrum VF stack', async ({ page }) => {
+  await openPoc(page);
+  const mismatches = await page.evaluate(() => {
+    const sample = document.createElement('span');
+    sample.style.fontFamily = 'var(--s2-font-family)';
+    document.body.append(sample);
+    const expected = getComputedStyle(sample).fontFamily;
+    sample.remove();
+    const different = [];
+    const visit = (el) => {
+      if (el.matches('style, script, template')) { return; }
+      const hasText = [...el.childNodes].some((node) => (
+        node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+      ));
+      if ((hasText || el.matches('input, textarea')) && el.getClientRects().length) {
+        const style = getComputedStyle(el);
+        if (style.visibility !== 'hidden' && style.fontFamily !== expected) {
+          different.push({ element: el.tagName, font: style.fontFamily });
+        }
+      }
+      [...el.children, ...(el.shadowRoot?.children || [])].forEach(visit);
+    };
+    document.querySelectorAll('.chat, swc-ai-button.action-button').forEach(visit);
+    return different;
+  });
+  expect(mismatches).toEqual([]);
+});
+
+test('welcome-only suggestions stay above the composer and return after an icon-only reset', async ({ page }) => {
+  await openPoc(page);
+  await expect(page.locator('.chat dialog')).toHaveCSS('transform', 'none');
+  const suggestions = page.getByRole('group', { name: 'What would you like to do next?' });
+  await expect(page.locator('.chat-mark')).toBeInViewport({ ratio: 1 });
+  const reset = page.getByRole('button', { name: 'New chat', exact: true });
+  await expect(page.locator('.chat-header swc-action-button.chat-new')).toHaveCount(1);
+  await expect(page.locator('.chat-header swc-close-button.chat-close')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Close chat' })).toBeFocused();
+  await expect(suggestions).toBeVisible();
+  const group = await suggestions.boundingBox();
+  const prompt = await page.locator('swc-prompt-field').boundingBox();
+  const content = await page.locator('.chat se-dialog [part="content"]').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      x: box.x + parseFloat(style.paddingLeft),
+      width: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    };
+  });
+  expect(prompt.x).toBeCloseTo(content.x, 1);
+  expect(prompt.width).toBeCloseTo(content.width, 1);
+  const panel = await page.getByRole('dialog', { name: 'AI Assistant' }).boundingBox();
+  const borders = await page.locator('algolia-chat').evaluate((engine) => {
+    const slot = engine.shadowRoot.querySelector('slot[name="composer"]');
+    if (!slot) { throw new Error('The engine must expose its composer slot.'); }
+    const visible = [];
+    for (let el = slot.parentElement; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none'
+        && style.borderTopColor !== 'rgba(0, 0, 0, 0)') {
+        visible.push(style.borderTopColor);
+      }
+    }
+    return visible;
+  });
+  expect(borders, 'No visible separator should sit above the composer').toEqual([]);
+  expect(panel.y + panel.height - prompt.y - prompt.height).toBeLessThanOrEqual(48);
+  expect(prompt.y - group.y - group.height).toBeGreaterThanOrEqual(0);
+  expect(prompt.y - group.y - group.height).toBeLessThanOrEqual(32);
+  await ask(page, 'Explain tokens.', 1);
+  await expect(suggestions).not.toBeVisible();
+  await answer(page, 0, 'Tokens name design decisions.');
+  await expect(suggestions).not.toBeVisible();
+  await reset.click();
+  await expect(suggestions).toBeVisible();
+  await expect(page.locator('.chat-mark')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.chat-answer')).toHaveCount(0);
+  const newGroup = await suggestions.boundingBox();
+  const newPrompt = await page.locator('swc-prompt-field').boundingBox();
+  expect(newPrompt.y - newGroup.y - newGroup.height).toBeLessThanOrEqual(32);
+  await expect(page.locator('swc-prompt-field [slot="legal"]')).toContainText('Live Algolia preview.');
+});
+
 test('keeps streaming while hidden and reopens the same engine without another request', async ({ page }) => {
   await openPoc(page);
   await ask(page, 'Explain tokens.', 1);
@@ -364,6 +510,114 @@ test('keeps streaming while hidden and reopens the same engine without another r
   expect(runtimeRequests).toHaveLength(1);
 });
 
+test('response status follows real steps through streaming and keeps a collapsed completion summary', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openPoc(page);
+  await expect(page.locator('swc-response-status')).toHaveCount(0);
+  await ask(page, 'Explain tokens.', 1);
+  const status = page.locator('swc-response-status');
+  const steps = status.locator('swc-response-status-step');
+  await expect(status).toBeVisible();
+  await expect(status).toHaveAttribute('status', 'active');
+  await expect(steps).toHaveCount(1);
+  const loader = status.locator('swc-pixel-loader');
+  await expect(loader).toBeVisible();
+  await expect.poll(() => loader.evaluate((element) => (
+    element.shadowRoot.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running')
+  ))).toBe(true);
+
+  await page.evaluate(() => window.pocTransport.emit(0, [
+    { type: 'tool-input-available', toolCallId: 'status-search', toolName: 'search_catalogue', input: {} },
+  ]));
+  await expect(steps).toHaveCount(2);
+  await expect(steps.first()).toHaveAttribute('status', 'active');
+  await expect(steps.first()).toContainText(/search/i);
+  await page.evaluate(() => window.pocTransport.emit(0, [
+    { type: 'tool-output-available', toolCallId: 'status-search', output: { hits: [] } },
+  ]));
+  await expect(steps.first()).toHaveAttribute('status', 'complete');
+  await answer(page, 0, 'Tokens are named design values.', { finish: false });
+  await expect(page.locator('.chat-answer')).toHaveText('Tokens are named design values.');
+  await expect(status).toHaveAttribute('status', 'active');
+  await expect(steps.last()).toHaveAttribute('status', 'active');
+  await expect(loader).toBeVisible();
+  await expect(status.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
+  const activeScan = await new AxeBuilder({ page }).include('.chat')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+  expect(activeScan.violations).toEqual([]);
+
+  await page.evaluate(() => window.pocTransport.finish(0));
+  await expect(status).toHaveAttribute('status', 'complete');
+  const summary = status.getByRole('button', { name: 'Response complete', exact: true });
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(loader).toHaveCount(0);
+  await expect(status.locator('swc-response-status-step[status="active"]')).toHaveCount(0);
+  await summary.focus();
+  await summary.press('Enter');
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(steps.first()).toBeVisible();
+  await summary.press('Enter');
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await ask(page, 'How do I use them?', 2);
+  await expect(status).toHaveCount(2);
+  await expect(status.first()).toHaveAttribute('status', 'complete');
+  await expect(status.first().getByRole('button').first()).toHaveAttribute('aria-expanded', 'false');
+  await expect(status.last()).toHaveAttribute('status', 'active');
+  await answer(page, 1, 'Use the named values.');
+  await expect(status.last()).toHaveAttribute('status', 'complete');
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await expect(status).toHaveCount(0);
+});
+
+test('response status respects reduced motion while waiting for the agent', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPoc(page);
+  await ask(page, 'Explain tokens.', 1);
+  const status = page.locator('swc-response-status');
+  const loader = status.locator('swc-pixel-loader');
+  await expect(loader).toBeVisible();
+  await expect.poll(() => loader.evaluate((element) => {
+    const animations = element.shadowRoot.getAnimations({ subtree: true });
+    return animations.length > 0 && animations.every((animation) => (
+      animation.effect.getKeyframes().every((frame) => !frame.translate && !frame.scale)
+    ));
+  })).toBe(true);
+  await answer(page, 0, 'Use named values.');
+  await expect(status).toHaveAttribute('status', 'complete');
+  await expect(loader).toHaveCount(0);
+});
+
+for (const [name, error] of [
+  ['errorText', { errorText: 'Authentication failed for the model provider.' }],
+  ['JSON errorText', {
+    errorText: JSON.stringify({
+      message: 'Authentication failed for the model provider. Please check your API credentials.',
+      type: 'AuthorizationError',
+      statusCode: 401,
+    }),
+  }],
+  ['message', { message: 'Authentication failed for the model provider.' }],
+  ['error', { error: { message: 'Authentication failed for the model provider.' } }],
+]) {
+  test(`an HTTP 200 stream with ${name} shows the provider error and supports retry`, async ({ page }) => {
+    await openPoc(page);
+    await ask(page, 'Explain tokens.', 1);
+    await expect(page.locator('swc-response-status')).toHaveAttribute('status', 'active');
+    await page.evaluate((fields) => {
+      window.pocTransport.emit(0, [{ type: 'error', ...fields }]);
+      window.pocTransport.finish(0);
+    }, error);
+    await expect(page.getByRole('alert')).toContainText('Authentication failed for the model provider');
+    await expect(page.locator('swc-response-status')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.pocTransport.requests.length)).toBe(2);
+    await answer(page, 1, 'Recovered answer.');
+    await expect(page.locator('.chat-answer')).toHaveText('Recovered answer.');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('swc-response-status')).toHaveAttribute('status', 'complete');
+  });
+}
+
 test('Stop cancels the real engine request and leaves the partial answer usable', async ({ page }) => {
   await openPoc(page);
   await ask(page, 'Explain tokens.', 1);
@@ -380,6 +634,9 @@ test('Stop cancels the real engine request and leaves the partial answer usable'
   await expect(prompt).toBeEnabled();
   await expect(prompt).toHaveValue('A draft for later.');
   await expect(page.locator('.chat-answer')).toHaveText('Partial answer.');
+  await expect(page.locator('swc-response-status')).toHaveAttribute('status', 'stopped');
+  await expect(page.locator('swc-response-status swc-pixel-loader')).toHaveCount(0);
+  await expect(page.locator('swc-response-status').getByRole('button').first()).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('New chat cancels generation and clears engine context before another question', async ({ page }) => {
@@ -390,7 +647,7 @@ test('New chat cancels generation and clears engine context before another quest
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.pocTransport.requests[0].aborted)).toBe(true);
   await expect(page.locator('.chat-answer')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ask Spectrum.' })).toBeVisible();
   await ask(page, 'Start fresh.', 2);
   expect(await page.evaluate(() => window.pocTransport.requests[1].messages)).toEqual([
     { role: 'user', parts: [{ type: 'text', text: 'Start fresh.' }] },
@@ -404,11 +661,14 @@ test('renders a service failure and retries through the engine action', async ({
   await page.evaluate(() => { window.pocTransport.nextStatus = 403; });
   await ask(page, 'Explain tokens.', 1);
   await expect(page.getByRole('alert')).toContainText('403');
+  await expect(page.locator('swc-response-status')).not.toBeVisible();
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.pocTransport.requests.length)).toBe(2);
+  await expect(page.locator('swc-response-status')).toHaveAttribute('status', 'active');
   await answer(page, 1, 'Recovered answer.');
   await expect(page.locator('.chat-answer').last()).toHaveText('Recovered answer.');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('swc-response-status')).toHaveAttribute('status', 'complete');
 });
 
 test('preserves host styles and panel-local Escape after embedding the engine', async ({ page }) => {

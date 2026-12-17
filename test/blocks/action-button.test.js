@@ -154,38 +154,55 @@ describe('action-button block', () => {
   });
 
   describe('#chat — ask ai', () => {
-    it('replaces the anchor with a <button>', async () => {
+    it('renders the chat launcher as an SWC AI Button', async () => {
       const a = makeAnchor({ href: '/tools/widgets/ask-ai#chat' });
       document.body.append(a);
       await actionButton(a);
-      expect(document.body.querySelector('button')).to.not.be.null;
+      const launcher = document.body.querySelector('swc-ai-button');
+      expect(launcher).to.exist;
+      expect(launcher.textContent).to.equal('Click');
+      expect(launcher.shadowRoot.querySelector('button')).to.exist;
     });
 
     it('identifies the chat launcher as a dialog action without eagerly creating chat', async () => {
       const a = makeAnchor({ href: '/tools/widgets/ask-ai#chat' });
       document.body.append(a);
       await actionButton(a);
-      const button = document.body.querySelector('button');
+      const button = document.body.querySelector('swc-ai-button').shadowRoot.querySelector('button');
       expect(button.getAttribute('aria-haspopup')).to.equal('dialog');
       expect(document.querySelector('.chat')).to.be.null;
+    });
+
+    it('uses the accessible label for an icon-only chat launcher', async () => {
+      const a = makeAnchor({ href: '/tools/widgets/action-button#chat', text: 'Ask Spectrum AI' });
+      a.dataset.label = 'hide';
+      document.body.append(a);
+      await actionButton(a);
+      const launcher = document.body.querySelector('swc-ai-button');
+      expect(launcher.textContent).to.equal('');
+      expect(launcher.shadowRoot.querySelector('button').getAttribute('aria-label'))
+        .to.equal('Ask Spectrum AI');
     });
 
     it('opens one chat dialog on repeated activation', async () => {
       const a = makeAnchor({ href: '/tools/widgets/action-button#chat' });
       const fetchStub = sinon.stub(window, 'fetch').callThrough();
+      fetchStub.withArgs('/blocks/chat/chat.local.json').resolves(new Response('', { status: 404 }));
       fetchStub.withArgs('/fragments/private/ai-chat.plain.html')
-        .resolves(new Response('<div><h1>Hello.</h1></div><div><ul><li>Question?</li></ul></div>'));
+        .resolves(new Response('<div><h2>Hello.</h2></div><div><h3>Pick a question.</h3><ul><li>Question?</li></ul></div>'));
       document.body.append(a);
       await actionButton(a);
-      const button = document.body.querySelector('button');
+      const launcher = document.body.querySelector('swc-ai-button');
+      const button = launcher.shadowRoot.querySelector('button');
       try {
-        button.click();
-        button.click();
+        launcher.click();
+        launcher.click();
         for (let i = 0; i < 100 && !document.querySelector('.chat se-dialog[data-state]'); i += 1) {
           await new Promise((resolve) => { setTimeout(resolve, 10); });
         }
         expect(document.querySelectorAll('.chat se-dialog[open]')).to.have.length(1);
         expect(document.querySelector('.chat se-dialog').dataset.state).to.equal('ready');
+        expect(button.ariaControlsElements).to.deep.equal([document.querySelector('.chat se-dialog')]);
         document.querySelector('.chat se-dialog').close();
       } finally {
         fetchStub.restore();
@@ -198,7 +215,7 @@ describe('action-button block', () => {
       document.body.append(a);
       try {
         await actionButton(a);
-        expect(document.querySelector('a, button')).to.be.null;
+        expect(document.querySelector('a, button, swc-ai-button')).to.be.null;
         expect(document.querySelector('.chat')).to.be.null;
       } finally {
         setConfig({ log: logStub });

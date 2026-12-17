@@ -49,8 +49,19 @@ const handleSearch = async (e) => {
   });
 };
 
+function showChatError(button, error) {
+  log(error);
+  const notice = document.createElement('span');
+  notice.className = 'chat-launch-error';
+  notice.setAttribute('role', 'alert');
+  notice.textContent = 'Chat could not load. Reload the page to try again.';
+  button.parentElement.querySelector('.chat-launch-error')?.remove();
+  button.after(notice);
+}
+
 async function handleAi(event) {
-  const button = event.currentTarget;
+  const launcher = event.currentTarget;
+  const button = launcher.shadowRoot.querySelector('button');
   if (chatLoading.has(button)) { return; }
   chatLoading.add(button);
   button.setAttribute('aria-busy', 'true');
@@ -59,13 +70,7 @@ async function handleAi(event) {
     chatLoading.delete(button);
     await openChat(button);
   } catch (error) {
-    log(error);
-    const notice = document.createElement('span');
-    notice.className = 'chat-launch-error';
-    notice.setAttribute('role', 'alert');
-    notice.textContent = 'Chat could not load. Reload the page to try again.';
-    button.parentElement.querySelector('.chat-launch-error')?.remove();
-    button.after(notice);
+    showChatError(launcher, error);
   } finally {
     button.removeAttribute('aria-busy');
     chatLoading.delete(button);
@@ -108,18 +113,43 @@ export default async function actionButton(a) {
   // Hash-based widgets (#action, #scheme, ...) key off the hash; path-based
   // widgets (e.g. search) carry no hash and key off the widget name.
   const buttonProps = BUTTONS[a.hash.replace('#', '')] ?? BUTTONS[widget];
-  if (buttonProps?.click === handleAi) {
+  const chat = buttonProps?.click === handleAi;
+  if (chat) {
     await removeForAudience({ privateEl: a });
     if (!a.isConnected) { return; }
+    try {
+      const { default: loadStyles } = await import('../../scripts/utils/stylesheet.js');
+      await Promise.all([
+        import('../../deps/swc/components/dist/index.js'),
+        loadStyles('/deps/swc/components/styles.css'),
+      ]);
+    } catch (error) {
+      showChatError(a, error);
+      a.remove();
+      return;
+    }
   }
   if (buttonProps) {
-    const button = document.createElement('button');
+    const button = document.createElement(chat ? 'swc-ai-button' : 'button');
     button.className = a.className;
     button.dataset.widget = widget;
-    if (buttonProps.click === handleAi) {
-      button.type = 'button';
-      button.setAttribute('aria-haspopup', 'dialog');
-      button.setAttribute('aria-expanded', 'false');
+    if (chat) {
+      button.setAttribute('size', 'm');
+      if (a.dataset.label === 'hide') {
+        button.setAttribute('accessible-label', span.textContent);
+      } else {
+        button.append(span);
+      }
+    } else {
+      button.append(...a.childNodes);
+    }
+    a.replaceWith(button);
+    if (chat) {
+      await button.updateComplete;
+      // SWC beta.8 does not forward dialog ARIA to its native button.
+      const control = button.shadowRoot.querySelector('button');
+      control.setAttribute('aria-haspopup', 'dialog');
+      control.setAttribute('aria-expanded', 'false');
     }
     if (buttonProps.click) {
       button.addEventListener('click', buttonProps.click);
@@ -127,7 +157,5 @@ export default async function actionButton(a) {
     if (buttonProps.lazy) {
       setTimeout(buttonProps.lazy, LAZY_TIMEOUT);
     }
-    button.append(...a.childNodes);
-    a.replaceWith(button);
   }
 }

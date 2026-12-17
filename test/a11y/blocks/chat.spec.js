@@ -2,15 +2,14 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '../axe-test.js';
 import { gotoBlock, formatViolations } from '../block-a11y.js';
+import { chatAiMark, chatWelcome as welcome } from '../mocks.js';
 
-const welcome = '<div><h1>Ask about Spectrum.</h1></div><div><ul>'
-  + '<li>What is Spectrum?</li><li>How do I use tokens?</li>'
-  + '<li>Where do I start?</li></ul></div>';
 const block = {
   name: 'chat',
   path: '/test/a11y/fixtures/chat.html',
   readySelector: 'body[data-ready="true"]',
   routes: [
+    { url: '**/img/icons/s2-icon-aimark-20-n.svg', contentType: 'image/svg+xml', body: chatAiMark },
     {
       url: '**/test/a11y/fixtures/chat.html*',
       contentType: 'text/html',
@@ -44,6 +43,28 @@ async function openChat(page) {
   await expect(page.locator('.chat dialog')).toHaveCSS('transform', 'none');
 }
 
+test('the SWC AI Button opens chat with the keyboard and receives focus when it closes', async ({ page }) => {
+  await gotoBlock(page, block);
+  await expect(page.locator('swc-ai-button')).toHaveCount(1);
+  const launcher = page.getByRole('button', { name: 'Ask Spectrum AI' });
+  const bounds = await launcher.boundingBox();
+  expect(bounds.width).toBeGreaterThanOrEqual(24);
+  expect(bounds.height).toBeGreaterThanOrEqual(24);
+  await expect(launcher).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+  await launcher.focus();
+  await launcher.press('Enter');
+  await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');
+  await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+  expect(await launcher.evaluate((button) => (
+    button.ariaControlsElements?.[0] === document.querySelector('.chat se-dialog')
+  ))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(launcher).toBeFocused();
+  await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('chat block in light/default mode has no WCAG 2.2 AA violations', async ({ page, makeAxeBuilder }) => {
   await openChat(page);
   const results = await makeAxeBuilder().analyze();
@@ -55,22 +76,18 @@ test('chat block matches its expected accessibility tree', async ({ page }, test
   await openChat(page);
   await expect(page.getByRole('dialog')).toMatchAriaSnapshot(`
     - dialog "AI Assistant":
-      - heading "AI Assistant" [level=2]
-      - text: Beta
       - button "New chat" [disabled]
       - button "Close chat"
       - region "Conversation":
         - status: Chat is not connected yet. Sending messages will be available after the Algolia integration is configured.
-        - group "System message":
-          - heading "Ask about Spectrum." [level=1]
-          - group "Example questions":
-            - heading "Example questions" [level=2]
-            - button "What is Spectrum?"
-            - button "How do I use tokens?"
-            - button "Where do I start?"
+        - heading "Ask Spectrum." [level=2]
+        - group "What would you like to do next?":
+          - heading "What would you like to do next?" [level=3]
+          - button "How do tags and badges differ?"
+          - button "Where can I find color transparency tokens?"
+          - button "Do pickers always present options in the menu component, or can it trigger other containers?"
       - textbox "Message Spectrum AI" [disabled]:
         - /placeholder: Ask about Spectrum
-      - button "Add attachments" [disabled]
       - button "Send message" [disabled]
       - text: Messages cannot be sent in this preview.
   `);
@@ -97,6 +114,7 @@ test('header activation is lazy and repeated opens reuse one initialized panel',
   await gotoBlock(page, block);
   await page.clock.fastForward(5000);
   expect(requests.filter((url) => /\/blocks\/chat\/|\/ai-toolkit\/|\/fragments\/private\/ai-chat/.test(url))).toEqual([]);
+  expect(requests.filter((url) => url.endsWith('/deps/swc/components/dist/index.js'))).toHaveLength(1);
   expect(requests.filter((url) => url.endsWith('/fragments/nav/ai-chat-header'))).toHaveLength(1);
   await page.clock.resume();
   await expect(page.locator('.chat')).toHaveCount(0);
@@ -105,7 +123,8 @@ test('header activation is lazy and repeated opens reuse one initialized panel',
   await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
   await expect(page.locator('.chat-welcome swc-suggestion-item')).toHaveText([
-    'What is Spectrum?', 'How do I use tokens?', 'Where do I start?',
+    'How do tags and badges differ?', 'Where can I find color transparency tokens?',
+    'Do pickers always present options in the menu component, or can it trigger other containers?',
   ]);
   await page.getByRole('button', { name: 'Close chat' }).click();
   await expect(launcher).toBeFocused();
@@ -113,6 +132,7 @@ test('header activation is lazy and repeated opens reuse one initialized panel',
   await expect(page.locator('.chat dialog[open]')).toHaveCount(1);
   expect(requests.filter((url) => url.endsWith('/fragments/private/ai-chat.plain.html'))).toHaveLength(1);
   expect(errors).toEqual([]);
+  expect(requests.filter((url) => url.endsWith('/deps/swc/components/dist/index.js'))).toHaveLength(1);
   expect(requests.filter((url) => /algolia(net|\.com)|algolia-chat/.test(url))).toEqual([]);
 });
 
@@ -219,7 +239,7 @@ test('closing chat does not steal focus from the page', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ask Spectrum AI' })).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('the right-aligned panel stays below the header without reflowing the page', async ({ page }) => {
+test('the panel uses the specified desktop geometry and fills the mobile viewport without reflowing the page', async ({ page }) => {
   await gotoBlock(page, block);
   const before = await page.locator('main').boundingBox();
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
@@ -229,24 +249,104 @@ test('the right-aligned panel stays below the header without reflowing the page'
   const panel = await dialog.boundingBox();
   const header = await page.locator('header').boundingBox();
   const viewport = page.viewportSize();
-  expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
-  expect(viewport.width - panel.x - panel.width).toBeLessThanOrEqual(32);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height - 16);
   expect(await page.locator('main').boundingBox()).toEqual(before);
   if (viewport.width < 800) {
-    expect(panel.width).toBeGreaterThanOrEqual(viewport.width - 32);
+    expect(panel.x).toBe(0);
+    expect(panel.y).toBe(0);
+    expect(panel.width).toBe(viewport.width);
+    expect(panel.height).toBe(viewport.height);
   } else {
+    expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(panel.width).toBe(392);
+    expect(viewport.width - panel.x - panel.width).toBe(16);
+    expect(viewport.height - panel.y - panel.height).toBe(16);
+    await expect(dialog).toHaveCSS('border-radius', '24px');
+    await expect(page.locator('.chat se-dialog [part="content"]')).toHaveCSS('padding', '16px');
+    const shadow = await dialog.evaluate((el) => {
+      const sample = document.createElement('span');
+      sample.style.boxShadow = 'var(--swc-drop-shadow-elevated)';
+      el.append(sample);
+      const value = getComputedStyle(sample).boxShadow;
+      sample.remove();
+      return value;
+    });
+    expect(shadow).not.toBe('none');
+    await expect(dialog).toHaveCSS('box-shadow', shadow);
     expect(panel.x).toBeGreaterThan(viewport.width / 2);
   }
-  await expect(page.getByText('Beta', { exact: true })).toBeVisible();
+  await expect(page.getByText('Beta', { exact: true })).toHaveCount(0);
+  const prompt = await page.locator('swc-prompt-field').boundingBox();
+  const content = await page.locator('.chat se-dialog [part="content"]').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      x: box.x + parseFloat(style.paddingLeft),
+      width: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    };
+  });
+  expect(prompt.x).toBeCloseTo(content.x, 1);
+  expect(prompt.width).toBeCloseTo(content.width, 1);
+  await expect(page.locator('.chat-header swc-action-button')).toHaveCount(1);
+  await expect(page.locator('.chat-header swc-close-button')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'New chat' })).toBeDisabled();
+});
+
+test('welcome suggestions sit immediately above the composer while the authored heading is centered', async ({ page }) => {
+  await openChat(page);
+  const heading = page.getByRole('heading', { name: 'Ask Spectrum.' });
+  const suggestions = page.getByRole('group', { name: 'What would you like to do next?' });
+  const prompt = page.locator('swc-prompt-field');
+  const region = await page.locator('.chat-body').boundingBox();
+  await suggestions.scrollIntoViewIfNeeded();
+  const title = await heading.boundingBox();
+  const group = await suggestions.boundingBox();
+  const composer = await prompt.boundingBox();
+  expect(Math.abs(title.x + title.width / 2 - region.x - region.width / 2)).toBeLessThanOrEqual(1);
+  expect(group.y).toBeGreaterThan(title.y + title.height);
+  expect(region.y + region.height).toBeLessThanOrEqual(composer.y);
+  expect(composer.y - group.y - group.height).toBeGreaterThanOrEqual(0);
+  expect(composer.y - group.y - group.height).toBeLessThanOrEqual(32);
+});
+
+test('the existing AI mark receives the chat gradient and is centered above the heading', async ({ page }) => {
+  const requested = page.waitForResponse('**/img/icons/s2-icon-aimark-20-n.svg');
+  await openChat(page);
+  expect((await requested).ok()).toBe(true);
+  const image = page.locator('.chat-mark');
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute('aria-hidden', 'true');
+  await expect(image).toHaveCSS('background-color', 'rgb(255, 81, 61)');
+  expect(await image.evaluate((mark) => getComputedStyle(mark, '::before').backgroundImage))
+    .toContain('rgb(236, 105, 255)');
+  const mark = await image.boundingBox();
+  const heading = await page.locator('.chat-greeting h2').boundingBox();
+  expect(mark.y + mark.height).toBeLessThan(heading.y);
+  expect(Math.abs(mark.x + mark.width / 2 - heading.x - heading.width / 2)).toBeLessThanOrEqual(1);
+});
+
+test('mobile chat follows the visual viewport when the keyboard reduces the available space', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openChat(page);
+  await page.evaluate(() => {
+    Object.defineProperties(window.visualViewport, {
+      height: { configurable: true, value: 420 },
+      offsetTop: { configurable: true, value: 30 },
+    });
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const panel = await page.locator('.chat dialog').boundingBox();
+  expect(panel.y).toBe(30);
+  expect(panel.height).toBe(420);
+  const composer = await page.locator('swc-prompt-field').boundingBox();
+  expect(composer.y + composer.height).toBeLessThanOrEqual(450);
+  await expect(page.getByRole('button', { name: 'Close chat' })).toBeInViewport();
 });
 
 test('conversation scrolling keeps the header and composer in place', async ({ page }) => {
   await gotoBlock(page, block);
   await page.route('**/fragments/private/ai-chat.plain.html', (route) => route.fulfill({
     contentType: 'text/html',
-    body: `<div><h1>Ask about Spectrum.</h1></div><div><ul>
+    body: `<div><h2>Ask about Spectrum.</h2></div><div><h3>What would you like to do next?</h3><ul>
       ${Array.from({ length: 25 }, (_, i) => `<li>Question ${i + 1}?</li>`).join('')}
       </ul></div>`,
   }));
@@ -272,17 +372,17 @@ test('conversation scrolling keeps the header and composer in place', async ({ p
 test('suggestion buttons prefill without submitting and retain the selection after reopening', async ({ page }) => {
   await openChat(page);
   const composer = page.getByRole('textbox', { name: 'Message Spectrum AI' });
-  await page.getByRole('button', { name: 'What is Spectrum?', exact: true }).click();
-  await expect(composer).toHaveValue('What is Spectrum?');
-  const second = page.getByRole('button', { name: 'How do I use tokens?', exact: true });
+  await page.getByRole('button', { name: 'How do tags and badges differ?', exact: true }).click();
+  await expect(composer).toHaveValue('How do tags and badges differ?');
+  const second = page.getByRole('button', { name: 'Where can I find color transparency tokens?', exact: true });
   await second.focus();
   await page.keyboard.press('Enter');
-  await expect(composer).toHaveValue('How do I use tokens?');
+  await expect(composer).toHaveValue('Where can I find color transparency tokens?');
   await expect(composer).toBeDisabled();
-  await expect(page.locator('swc-conversation-turn')).toHaveCount(1);
+  await expect(page.locator('swc-conversation-turn')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close chat' }).click();
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
-  await expect(composer).toHaveValue('How do I use tokens?');
+  await expect(composer).toHaveValue('Where can I find color transparency tokens?');
 });
 
 test('the panel slides and fades closed while its controls become inert', async ({ page }) => {
@@ -391,7 +491,7 @@ test('long authored content fits a narrow viewport without hiding the close cont
   await gotoBlock(page, block);
   await page.route('**/fragments/private/ai-chat.plain.html', (route) => route.fulfill({
     contentType: 'text/html',
-    body: `<div><h1>Hello.</h1></div><div><ul><li>${'Question'.repeat(80)}</li></ul></div>`,
+    body: `<div><h2>Hello.</h2></div><div><h3>What would you like to do next?</h3><ul><li>${'Question'.repeat(80)}</li></ul></div>`,
   }));
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');
@@ -428,13 +528,13 @@ test('a failed chat module import shows a launcher error and clears its busy sta
 test('a failed vendor load shows a recoverable error instead of an unhandled rejection', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await gotoBlock(page, block);
   await page.route('**/deps/swc/components/dist/index.js', (route) => route.abort());
-  await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
+  await gotoBlock(page, block);
   await expect(page.getByRole('alert')).toContainText('could not load');
-  await expect(page.getByRole('button', { name: 'Close chat' })).toBeEnabled();
+  await expect(page.locator('swc-ai-button, .chat')).toHaveCount(0);
   await page.unroute('**/deps/swc/components/dist/index.js');
-  await page.getByRole('button', { name: 'Reload page' }).click();
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');
   expect(errors).toEqual([]);
@@ -447,7 +547,7 @@ test('anonymous CDN visitors do not receive a launcher or load chat resources', 
   await expect(page.getByRole('link', { name: 'Spectrum', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ask Spectrum AI' })).toHaveCount(0);
   await expect(page.locator('.chat')).toHaveCount(0);
-  expect(requests.filter((url) => /\/blocks\/chat\/|\/ai-toolkit\/|\/fragments\/private\/ai-chat/.test(url))).toEqual([]);
+  expect(requests.filter((url) => /\/blocks\/chat\/|\/deps\/swc\/components\/|\/fragments\/private\/ai-chat/.test(url))).toEqual([]);
 });
 
 for (const status of [401, 403]) {
@@ -458,7 +558,7 @@ for (const status of [401, 403]) {
     await page.route('**/fragments/private/ai-chat.plain.html', (route) => route.fulfill({
       status,
       contentType: 'text/html',
-      body: '<div><h1>Protected welcome</h1></div><div><ul><li>Protected question</li></ul></div>',
+      body: '<div><h2>Protected welcome</h2></div><div><h3>Pick a question.</h3><ul><li>Protected question</li></ul></div>',
     }));
     await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
     await expect(page.locator('.chat-content-notice')).toContainText('could not load');

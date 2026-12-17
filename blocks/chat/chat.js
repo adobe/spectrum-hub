@@ -1,41 +1,29 @@
 import { getConfig, removeForAudience } from '../../scripts/ak.js';
+import loadStyles from '../../scripts/utils/stylesheet.js';
 import '../../deps/se/se.js';
 
 const instances = new WeakMap();
 let toolkit;
 let styles;
 
-function loadStyles(path) {
-  const { href } = new URL(path, getConfig().codeBase);
-  const existing = [...document.querySelectorAll('link[rel="stylesheet"]')]
-    .find((link) => link.href === href);
-  if (existing?.sheet) { return Promise.resolve(); }
-  return new Promise((resolve, reject) => {
-    const link = existing || document.createElement('link');
-    link.addEventListener('load', resolve, { once: true });
-    link.addEventListener('error', () => reject(new Error(`Could not load chat styles: ${path}`)), { once: true });
-    if (!existing) {
-      link.rel = 'stylesheet';
-      link.href = href;
-      document.head.append(link);
-    }
-  });
-}
-
 function parseWelcome(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const content = doc.querySelector('main') || doc.body;
   const sections = [...content.children];
-  const headings = [...(sections[0]?.querySelectorAll('h1') || [])];
+  const headings = [...(sections[0]?.querySelectorAll('h2') || [])];
+  const labels = [...(sections[1]?.querySelectorAll('h3') || [])]
+    .filter((heading) => !heading.closest('ul, ol'));
   const lists = [...(sections[1]?.querySelectorAll('ul') || [])];
   const greeting = headings[0]?.textContent.trim();
+  const label = labels[0]?.textContent.trim();
   const questions = [...(lists[0]?.querySelectorAll(':scope > li') || [])]
     .map((item) => item.textContent.trim());
-  if (sections.length !== 2 || headings.length !== 1 || lists.length !== 1 || !greeting
+  if (sections.length !== 2 || headings.length !== 1 || labels.length !== 1
+    || lists.length !== 1 || !greeting || !label
     || !questions.length || questions.some((question) => !question)) {
-    throw new Error('Chat welcome content must contain an H1 in the first section and a nonempty question list in the second section.');
+    throw new Error('Chat welcome content must contain an H2 in the first section, with an H3 label and a nonempty question list in the second section.');
   }
-  return { greeting, questions };
+  return { greeting, label, questions };
 }
 
 async function loadWelcome(region) {
@@ -47,15 +35,19 @@ async function loadWelcome(region) {
     const path = `${getConfig().locale.prefix}/fragments/private/ai-chat.plain.html`;
     const response = await fetch(path);
     if (!response.ok) { throw new Error(`Could not load chat welcome content (${response.status}): ${path}`); }
-    const { greeting, questions } = parseWelcome(await response.text());
-    const turn = document.createElement('swc-conversation-turn');
-    turn.type = 'system';
-    const message = document.createElement('swc-system-message');
+    const { greeting, label, questions } = parseWelcome(await response.text());
+    const message = document.createElement('div');
     message.className = 'chat-welcome';
-    const welcome = document.createElement('h1');
+    const introduction = document.createElement('div');
+    introduction.className = 'chat-greeting';
+    const mark = document.createElement('span');
+    mark.className = 'chat-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    const welcome = document.createElement('h2');
     welcome.textContent = greeting;
-    const heading = document.createElement('h2');
-    heading.textContent = 'Example questions';
+    introduction.append(mark, welcome);
+    const heading = document.createElement('h3');
+    heading.textContent = label;
     heading.slot = 'heading';
     const suggestions = document.createElement('swc-suggestion-group');
     suggestions.append(heading);
@@ -64,10 +56,8 @@ async function loadWelcome(region) {
       item.textContent = question;
       suggestions.append(item);
     }
-    suggestions.slot = 'suggestions';
-    message.append(welcome, suggestions);
-    turn.append(message);
-    content = turn;
+    message.append(introduction, suggestions);
+    content = message;
   } catch (error) {
     getConfig().log(error);
     const notice = document.createElement('div');
@@ -85,10 +75,25 @@ async function loadWelcome(region) {
   const restoreFocus = retry === document.activeElement;
   region.replaceChildren(content);
   const dialog = region.closest('se-dialog');
-  const template = dialog.querySelector('template[slot="welcome"]');
-  if (template) { template.content.replaceChildren(region.cloneNode(true)); }
   if (restoreFocus && dialog.open) {
     (region.querySelector('button') || dialog.querySelector('.chat-close')).focus();
+  }
+}
+
+// Attachments are deferred. SWC currently has no public option to hide its upload control.
+async function disableAttachments(prompt) {
+  await prompt.updateComplete;
+  const actions = prompt.shadowRoot.querySelector('.swc-PromptField-leading-actions');
+  if (!actions) { throw new Error('The chat attachment override no longer matches the SWC prompt field.'); }
+  actions.style.display = 'none';
+  for (const type of ['dragover', 'drop']) {
+    prompt.addEventListener(type, (event) => {
+      const transfer = event.dataTransfer;
+      if (!transfer || (!transfer.types.includes('Files') && !transfer.files.length)) { return; }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      transfer.dropEffect = 'none';
+    }, { capture: true });
   }
 }
 
@@ -96,19 +101,19 @@ async function populate(el, state) {
   const status = el.querySelector('.chat-status');
   const region = el.querySelector('.chat-welcome-region');
   try {
-    await (toolkit ??= import('../../deps/swc/components/dist/index.js'));
     const prompt = document.createElement('swc-prompt-field');
     prompt.setAttribute('accessible-label', 'Message Spectrum AI');
     prompt.setAttribute('send-accessible-label', 'Send message');
-    prompt.setAttribute('upload-accessible-label', 'Add attachments');
+    // prompt.setAttribute('upload-accessible-label', 'Add attachments');
     prompt.setAttribute('placeholder', 'Ask about Spectrum');
-    prompt.setAttribute('variant', 'subtle');
+    prompt.setAttribute('variant', 'balanced');
     prompt.setAttribute('disabled', '');
     const legal = document.createElement('span');
     legal.slot = 'legal';
     legal.textContent = 'Messages cannot be sent in this preview.';
     prompt.append(legal);
     state.dialog.append(prompt);
+    await disableAttachments(prompt);
     region.addEventListener('swc-suggestion', ({ detail }) => { prompt.value = detail.label; });
     status.textContent = 'Chat is not connected yet. Sending messages will be available after the Algolia integration is configured.';
     await loadWelcome(region);
@@ -139,21 +144,12 @@ async function init(el) {
   dialog.setAttribute('manual', '');
   dialog.setAttribute('accessible-label', 'AI Assistant');
   dialog.setAttribute('aria-busy', 'true');
-  // TODO: get swc's close button vendored to use as the close button
   dialog.innerHTML = `
     <div class="chat-header">
-      <div class="chat-heading">
-        <h2 class="chat-title">AI Assistant</h2>
-        <span class="chat-beta">Beta</span>
-      </div>
-      <div class="chat-actions">
-        <button class="chat-new" type="button" disabled>New chat</button>
-        <button class="chat-close" type="button" aria-label="Close chat" autofocus>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          </svg>
-        </button>
-      </div>
+      <swc-action-button class="chat-new" accessible-label="New chat" size="m" quiet disabled>
+        <swc-icon-ai-chat-conversation slot="icon" aria-hidden="true"></swc-icon-ai-chat-conversation>
+      </swc-action-button>
+      <swc-close-button class="chat-close" accessible-label="Close chat" size="m"></swc-close-button>
     </div>
     <div class="chat-body" role="region" aria-label="Conversation" tabindex="0">
       <p class="chat-status" role="status" aria-atomic="true">Loading chat...</p>
@@ -189,6 +185,20 @@ async function init(el) {
   return state.ready;
 }
 
+function trackViewport(dialog) {
+  const viewport = window.visualViewport;
+  if (!viewport) { return; }
+  const controller = new AbortController();
+  const update = () => {
+    dialog.style.setProperty('--chat-viewport-height', `${viewport.height}px`);
+    dialog.style.setProperty('--chat-viewport-top', `${viewport.offsetTop}px`);
+  };
+  update();
+  viewport.addEventListener('resize', update, { signal: controller.signal });
+  viewport.addEventListener('scroll', update, { signal: controller.signal });
+  dialog.addEventListener('close', () => controller.abort(), { once: true });
+}
+
 export async function openChat(opener) {
   let el = document.querySelector('.chat');
   if (!el) {
@@ -199,16 +209,22 @@ export async function openChat(opener) {
   await removeForAudience({ privateEl: el });
   if (!el.isConnected) { return; }
   await (styles ??= loadStyles('/blocks/chat/chat.css'));
+  await (toolkit ??= import('../../deps/swc/components/dist/index.js'));
   const ready = init(el);
   const state = instances.get(el);
   state.opener?.setAttribute('aria-expanded', 'false');
   state.opener = opener;
-  opener.setAttribute('aria-controls', state.dialog.id);
+  opener.ariaControlsElements = [state.dialog];
   await state.dialog.updateComplete;
   state.dialog.inert = false;
-  if (!state.dialog.open) { state.dialog.show(); }
+  if (!state.dialog.open) {
+    state.dialog.show();
+    trackViewport(state.dialog);
+  }
   await state.dialog.updateComplete;
   opener.setAttribute('aria-expanded', 'true');
-  state.dialog.querySelector('.chat-close').focus();
+  const close = state.dialog.querySelector('.chat-close');
+  await close.updateComplete;
+  close.focus();
   await ready;
 }

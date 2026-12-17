@@ -60,10 +60,10 @@ describe('vendored AI Toolkit', () => {
     }
   }
 
-  it('registers toolkit, tabs, tooltip, badge, and close button from one SWC bundle', async () => {
+  it('registers toolkit and shared controls from one SWC bundle', async () => {
     await load(swcOutput);
     expectRegistered([
-      ...tags, 'swc-tooltip', 'swc-tabs', 'swc-tab', 'swc-tab-panel',
+      ...tags, 'swc-ai-button', 'swc-button', 'swc-tooltip', 'swc-tabs', 'swc-tab', 'swc-tab-panel',
       'swc-badge', 'swc-close-button', 'swc-ui-icon',
     ]);
   });

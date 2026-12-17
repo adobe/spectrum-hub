@@ -4,7 +4,8 @@ import { getConfig, setConfig } from '../../scripts/ak.js';
 import '../../deps/se/se.js';
 
 const WELCOME_PATH = '/fragments/private/ai-chat.plain.html';
-const WELCOME = '<div><h1>Ask about <strong>Spectrum</strong>.</h1></div><div><ul>'
+const WELCOME = '<div><h2>Ask about <strong>Spectrum</strong>.</h2></div>'
+  + '<div><h3>Choose your <strong>next step</strong>.</h3><ul>'
   + '<li>First question?</li><li>Second question?</li><li>Third <em>question</em>?</li>'
   + '</ul></div>';
 
@@ -45,17 +46,46 @@ describe('chat widget', function chatTests() {
       .to.equal('ready');
   });
 
-  it('renders authored text as an H1 and SWC suggestions without authored HTML', async () => {
+  it('renders authored text as an H2 and SWC suggestions without authored HTML', async () => {
     await openChat(opener);
     const welcome = document.querySelector('.chat-welcome');
-    expect(welcome.querySelector('h1').textContent).to.equal('Ask about Spectrum.');
+    expect(Boolean(welcome), 'The fragment supports an H2 greeting and H3 suggestions label').to.be.true;
+    expect(welcome.querySelector('h2').textContent).to.equal('Ask about Spectrum.');
     expect([...welcome.querySelectorAll('swc-suggestion-item')].map((item) => item.textContent))
       .to.deep.equal(['First question?', 'Second question?', 'Third question?']);
     expect(welcome.querySelector('strong, em')).to.be.null;
+    const label = welcome.querySelector('h3[slot="heading"]');
+    expect(Boolean(label), 'The suggestions label is an authored H3').to.be.true;
+    expect(label.textContent).to.equal('Choose your next step.');
+  });
+
+  it('uses icon-only SWC controls without a separate title or Beta badge', async () => {
+    await openChat(opener);
+    const reset = document.querySelector('.chat-header swc-action-button.chat-new');
+    const close = document.querySelector('.chat-header swc-close-button.chat-close');
+    expect(reset).to.exist;
+    expect(close).to.exist;
+    await Promise.all([reset.updateComplete, close.updateComplete]);
+    expect(reset.shadowRoot.querySelector('button').getAttribute('aria-label')).to.equal('New chat');
+    expect(reset.shadowRoot.querySelector('button').disabled).to.be.true;
+    expect(reset.querySelector('swc-icon-ai-chat-conversation[slot="icon"]')).to.exist;
+    expect(close.shadowRoot.querySelector('button').getAttribute('aria-label')).to.equal('Close chat');
+    expect(document.querySelector('.chat-title, .chat-beta')).to.be.null;
+  });
+
+  it('renders the existing AI mark as a decorative gradient above the greeting', async () => {
+    await openChat(opener);
+    const mark = document.querySelector('.chat-mark');
+    expect(Boolean(mark), 'The decorative AI mark is present').to.be.true;
+    expect(mark.getAttribute('aria-hidden')).to.equal('true');
+    expect(getComputedStyle(mark).maskImage).to.contain('/img/icons/s2-icon-aimark-20-n.svg');
+    expect(getComputedStyle(mark, '::before').backgroundImage).to.contain('radial-gradient');
+    expect(mark.compareDocumentPosition(document.querySelector('.chat-welcome h2')))
+      .to.equal(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('accepts question paragraph wrappers without truncating extra authored prompts', async () => {
-    welcomeFetch.resolves(new Response('<div><h1>Hello.</h1></div><div><ul>'
+    welcomeFetch.resolves(new Response('<div><h2>Hello.</h2></div><div><h3>Pick a question.</h3><ul>'
       + '<li><p>First?</p></li><li>Second?</li><li>Third?</li><li>Fourth?</li></ul></div>'));
     await openChat(opener);
     expect(document.querySelectorAll('.chat-welcome swc-suggestion-item')).to.have.length(4);
@@ -74,17 +104,20 @@ describe('chat widget', function chatTests() {
   });
 
   [
-    ['missing H1', '<div><p>Hello.</p></div><div><ul><li>Question?</li></ul></div>'],
-    ['missing section divider', '<div><h1>Hello.</h1><ul><li>Question?</li></ul></div>'],
-    ['missing questions', '<div><h1>Hello.</h1></div><div></div>'],
-    ['empty list', '<div><h1>Hello.</h1></div><div><ul></ul></div>'],
-    ['empty question', '<div><h1>Hello.</h1></div><div><ul><li> </li></ul></div>'],
-    ['reversed sections', '<div><ul><li>Question?</li></ul></div><div><h1>Hello.</h1></div>'],
+    ['missing H2', '<div><p>Hello.</p></div><div><h3>Pick a question.</h3><ul><li>Question?</li></ul></div>'],
+    ['missing section divider', '<div><h2>Hello.</h2><ul><li>Question?</li></ul></div>'],
+    ['missing questions', '<div><h2>Hello.</h2></div><div></div>'],
+    ['missing suggestion label', '<div><h2>Hello.</h2></div><div><ul><li>Question?</li></ul></div>'],
+    ['empty suggestion label', '<div><h2>Hello.</h2></div><div><h3> </h3><ul><li>Question?</li></ul></div>'],
+    ['a label only inside a list item', '<div><h2>Hello.</h2></div><div><ul><li><h3>Question?</h3></li></ul></div>'],
+    ['empty list', '<div><h2>Hello.</h2></div><div><h3>Pick a question.</h3><ul></ul></div>'],
+    ['empty question', '<div><h2>Hello.</h2></div><div><h3>Pick a question.</h3><ul><li> </li></ul></div>'],
+    ['reversed sections', '<div><ul><li>Question?</li></ul></div><div><h2>Hello.</h2></div>'],
   ].forEach(([name, content]) => {
     it(`shows a notice instead of fallback content for ${name}`, async () => {
       welcomeFetch.resolves(new Response(content));
       await openChat(opener);
-      expect(document.querySelector('.chat-welcome')).to.be.null;
+      expect(document.querySelector('.chat-welcome') === null, 'Invalid content is not rendered').to.be.true;
       expect(document.querySelector('.chat-content-notice').textContent).to.contain('could not load');
       expect(document.querySelector('.chat-close')).to.exist;
       expect(log.calledOnce).to.be.true;
