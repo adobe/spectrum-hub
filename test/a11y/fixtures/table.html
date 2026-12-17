@@ -44,7 +44,9 @@
   <script type="module">
     import init from '/blocks/table/table.js';
     const table = document.querySelector('.table');
-    if (new URLSearchParams(location.search).has('data')) {
+    const params = new URLSearchParams(location.search);
+    if (params.has('search')) { table.classList.add('with-search'); }
+    if (params.has('data')) {
       table.innerHTML = '<div><div><a href="/deps/swc/data/swc-text-field.json">Text field properties</a></div></div>';
     }
     await init(table);

@@ -37,6 +37,45 @@ for (const { name, props } of [
   });
 }
 
+for (const source of ['authored', 'data']) {
+  test(`search filters ${source} rows in stacked and desktop layouts`, async ({ page }) => {
+    const requests = [];
+    page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+    await gotoBlock(page, {
+      ...block,
+      path: `${block.path}?search${source === 'data' ? '&data' : ''}`,
+      readySelector: '.table se-input input',
+      routes: source === 'data' ? [{
+        url: '**/deps/swc/data/swc-text-field.json',
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { property: 'size', type: 'string' },
+          { property: 'disabled', type: 'boolean' },
+        ]),
+      }] : [],
+    });
+    expect(requests).toContain('/deps/se/se.js');
+    const table = page.locator('.table');
+    const rows = table.locator('tbody tr');
+    const input = table.getByRole('searchbox', { name: 'Search table', exact: true });
+    const rowCount = source === 'data' ? 2 : 3;
+    for (const [width, display] of [[480, 'grid'], [1200, 'table-row']]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(rows.first()).toHaveCSS('display', display);
+      await input.fill('boolean');
+      await expect(rows.last()).toBeVisible();
+      await expect(rows.first()).toBeHidden();
+      await expect(table.getByRole('row')).toHaveCount(2);
+      await input.fill('no matching value');
+      await expect(rows.filter({ visible: true })).toHaveCount(0);
+      await expect(table.getByRole('row')).toHaveCount(1);
+      await table.getByRole('button', { name: 'Clear search' }).click();
+      await expect(rows.filter({ visible: true })).toHaveCount(rowCount);
+      await expect(table.getByRole('row')).toHaveCount(rowCount + 1);
+    }
+  });
+}
+
 test(`${block.name} block in light/default mode has no WCAG 2.2 AA violations`, async ({ page, makeAxeBuilder }) => {
   await gotoBlock(page, block);
 

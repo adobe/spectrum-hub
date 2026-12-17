@@ -55,6 +55,10 @@
     }
   }
 
+  tbody tr[hidden] {
+    display: none;
+  }
+
   tbody td {
     display: grid;
     grid-template-columns: subgrid;
