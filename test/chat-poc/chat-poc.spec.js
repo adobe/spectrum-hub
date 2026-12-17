@@ -1,25 +1,18 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 
-const runtimePath = process.env.SPECTRUM_CHAT_RUNTIME;
-if (!runtimePath) {
-  throw new Error('Set SPECTRUM_CHAT_RUNTIME to the approved local spectrum-chat/public/widget-bundles/algolia-chat.js artifact. This suite never downloads or vendors it.');
-}
-const runtime = readFileSync(resolve(runtimePath));
+const runtime = readFileSync(new URL('../../deps/algolia-chat/algolia-chat.js', import.meta.url));
 const runtimeHash = createHash('sha256').update(runtime).digest('hex');
 const root = new URL('../../', import.meta.url);
 const localOrigin = 'http://localhost:3000';
-const runtimeUrl = 'http://localhost:5173/widget-bundles/algolia-chat.js';
+const runtimePathname = '/deps/algolia-chat/algolia-chat.js';
 const localConfig = {
   appId: 'local-poc',
   apiKey: 'fake-local-search-key',
   indexName: 'local-public-docs',
   agentId: 'local-agent',
-  runtimeUrl,
 };
 const fixture = readFileSync(new URL('../a11y/fixtures/chat.html', import.meta.url));
 const welcome = '<div><h1>Ask about Spectrum.</h1></div><div><ul>'
@@ -132,7 +125,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       });
       return;
     }
-    if (url.href === runtimeUrl) {
+    if (url.origin === origin && url.pathname === runtimePathname) {
       runtimeRequests.push(url.href);
       await route.fulfill({
         status: runtimeStatus,
@@ -232,6 +225,7 @@ test('embeds one real inline engine after activation without a nested dialog', a
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ask about Spectrum.' })).toBeVisible();
   expect(runtimeRequests).toHaveLength(1);
+  expect(runtimeRequests[0]).toBe(`${origin}${runtimePathname}`);
 });
 
 test('keeps the disconnected shell when local configuration is absent', async ({ page }) => {
@@ -241,6 +235,13 @@ test('keeps the disconnected shell when local configuration is absent', async ({
   await expect(page.locator('.chat-status')).toContainText('Chat is not connected yet.');
   expect(configRequests).toHaveLength(1);
   expect(runtimeRequests).toEqual([]);
+});
+
+test('ignores obsolete runtime URLs and always loads the checked-in engine', async ({ page }) => {
+  configBody = JSON.stringify({ ...localConfig, runtimeUrl: 'http://localhost:5199/obsolete.js' });
+  await openPoc(page);
+  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeEnabled();
+  expect(runtimeRequests).toEqual([`${origin}${runtimePathname}`]);
 });
 
 test('preserves welcome retry controls across connection and New chat', async ({ page }) => {
@@ -264,7 +265,6 @@ test('preserves welcome retry controls across connection and New chat', async ({
 [
   ['invalid JSON', '{'],
   ['a missing key', JSON.stringify({ ...localConfig, apiKey: '' })],
-  ['a nonlocal runtime', JSON.stringify({ ...localConfig, runtimeUrl: 'https://example.com/engine.js' })],
 ].forEach(([label, body]) => {
   test(`shows a configuration error for ${label} without loading the engine`, async ({ page }) => {
     configBody = body;
@@ -294,19 +294,28 @@ test('shows a runtime load failure without enabling Send', async ({ page }) => {
   expect(runtimeRequests).toHaveLength(1);
 });
 
-test('never requests local configuration or the engine on a remote host', async ({ page }) => {
-  origin = 'https://chat-poc.test';
-  const modules = [];
-  page.on('request', (request) => {
-    if (/\/blocks\/chat\/(?:local|engine)\.js$/.test(request.url())) { modules.push(request.url()); }
+[
+  'https://chat-poc.test',
+  'https://main--spectrum-hub--adobe.aem.page',
+  'https://algolia-chat--spectrum-hub--adobe.aem.page',
+  'https://another-branch--spectrum-hub--adobe.aem.page',
+  'https://algolia-chat--spectrum-hub--adobe.aem.live',
+  'https://spectrum.adobe.com',
+].forEach((remoteOrigin) => {
+  test(`never requests connection configuration or the engine on ${remoteOrigin}`, async ({ page }) => {
+    origin = remoteOrigin;
+    const modules = [];
+    page.on('request', (request) => {
+      if (/\/blocks\/chat\/(?:local|engine)\.js$/.test(request.url())) { modules.push(request.url()); }
+    });
+    await page.goto(`${origin}/test/chat-poc/fixture.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+    await openPoc(page);
+    await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
+    expect(configRequests).toEqual([]);
+    expect(runtimeRequests).toEqual([]);
+    expect(modules).toEqual([]);
   });
-  await page.goto(`${origin}/test/chat-poc/fixture.html`);
-  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await openPoc(page);
-  await expect(page.getByRole('textbox', { name: 'Message Spectrum AI' })).toBeDisabled();
-  expect(configRequests).toEqual([]);
-  expect(runtimeRequests).toEqual([]);
-  expect(modules).toEqual([]);
 });
 
 test('prefills suggestions and streams answers with citations and engine-owned context', async ({ page }) => {

@@ -34,12 +34,11 @@ test('generates complete local configuration without an example file or logged c
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   const config = JSON.parse(readFileSync(output, 'utf8'));
-  assert.deepEqual(Object.keys(config).sort(), ['agentId', 'apiKey', 'appId', 'indexName', 'runtimeUrl']);
+  assert.deepEqual(Object.keys(config).sort(), ['agentId', 'apiKey', 'appId', 'indexName']);
   assert.equal(config.apiKey, searchKey);
   for (const value of Object.values(config)) {
     assert.ok(typeof value === 'string' && value.trim(), 'Connection fields must be nonempty strings.');
   }
-  assert.equal(new URL(config.runtimeUrl).hostname, 'localhost');
   assert.equal(statSync(output).mode.toString(8).slice(-3), '600');
   assert.ok(!`${result.stdout}${result.stderr}`.includes(searchKey));
   assert.ok(!`${result.stdout}${result.stderr}`.includes(writeKey));

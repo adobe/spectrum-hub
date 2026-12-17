@@ -3,7 +3,8 @@
 Chat is a click-created widget, not a page-authored block. It opens from the
 shared header and reuses the vendored SWC AI Toolkit. Deployed pages remain
 disconnected. On localhost, an optional configuration enables the
-[live Algolia connection](#localhost-live-connection). Chat does not collect
+[live Algolia connection](#localhost-live-connection), using the engine now
+self-hosted in Hub. No separate `spectrum-chat` server is needed. Chat does not collect
 feedback or restore conversations across navigation.
 
 ## Header entry point
@@ -93,26 +94,24 @@ can be retried without reloading the page.
 See the [migration design](../../.ai/docs/specs/2026-12-07-spectrum-chat-migration-design.md)
 for the confirmed release requirements and unresolved external questions.
 
-## Local-only engine feasibility
+## Self-hosted engine tests
 
-The opt-in suite exercises the actual localhost connector and real sibling POC
+The suite exercises the actual localhost connector and self-hosted POC
 engine inside this panel in isolated test pages. Its transport is mocked. It
-does not copy or modify the Algolia runtime or connect to a live agent.
+does not modify the Algolia runtime or connect to a live agent.
 
-From the repository root, provide the external runtime explicitly:
+From the repository root:
 
 ```sh
-SPECTRUM_CHAT_RUNTIME=../spectrum-chat/public/widget-bundles/algolia-chat.js \
-  npx playwright test --config=test/chat-poc/playwright.config.js
+npm run test:chat
 ```
 
 The suite uses the existing raw header fixture, real Hub modules, and shared
 vendored SWC bundle. Playwright fulfills local resources from disk and mocks
 search and streaming completion responses. Known external font requests are
 blocked; other unexpected external requests fail the suite. No development
-server, `.env`, or real credentials are needed. A missing runtime path fails
-explicitly. This suite is separate from normal CI because it requires the
-unvendored sibling artifact.
+server, sibling checkout, `.env`, or real credentials are needed. The suite reads
+the checked-in `deps/algolia-chat/algolia-chat.js` directly.
 
 Coverage includes inline embedding, prompt prefilling, streamed answers,
 absolute citation links, conversation context, hidden-panel continuation, draft
@@ -120,9 +119,7 @@ preservation, Stop, reset, service-error retry, host styles, and focus/Escape.
 It also checks optional configuration, invalid configuration, runtime failure,
 and isolation on remote hosts. The runtime SHA-256 is recorded in test annotations.
 
-The target component version is beta.8. The dependency pin and vendor build
-remain unchanged for the automated dependency update; rerun the suite against
-that build before claiming beta.8 compatibility. These tests do not establish
+The shared component bundle uses SWC beta.8. These tests do not establish
 runtime distribution rights, supported restoration, real retrieval quality,
 production authorization, complete generated-content safety, or accessibility
 of the final connected design. Relative citation URL/title mapping still needs
@@ -134,7 +131,7 @@ for scope, implementation steps, and recorded results.
 ## Localhost live connection
 
 This is a real connection, separate from the mocked tests above. The browser
-loads the existing engine from a local `spectrum-chat` server and sends prompts
+loads `/deps/algolia-chat/algolia-chat.js` from Hub and sends prompts
 directly to the configured live Algolia agent. There is no mock fallback.
 
 1. Set `ALGOLIA_SEARCH_API_KEY` in the repository's ignored `.env` file to
@@ -150,26 +147,24 @@ directly to the configured live Algolia agent. There is no mock fallback.
 3. Confirm `appId`, `agentId`, and `indexName` against the working POC.
    The generator uses its checked-in primary agent, also confirmed by the
    integration snippet supplied on 2026-12-09.
-4. Run your existing `spectrum-chat` development server. Its checked-in Vite
-   configuration prefers port 5199 but can select another port if occupied.
-   Set `runtimeUrl` to the actual local
-   `/widget-bundles/algolia-chat.js` URL. No bundle copy or build is needed.
-5. Run Hub locally with `npx aem up --no-open`. Open a page with the development
+4. Run Hub locally with `npx aem up --no-open`. Open a page with the development
    header configured as described above, then activate **Ask Spectrum AI**.
    The composer identifies this as a live Algolia preview. After configuration
    changes, reload the page.
 
 Run `npm run chat:configure` again after changing the key. It replaces the local
 configuration with the generator's defaults and the current search key, so reapply
-any local runtime or agent overrides afterward. Node's `--env-file` gives an
+any local agent overrides afterward. Older local files may still contain
+`runtimeUrl`; that field is ignored because the engine path is now fixed.
+Node's `--env-file` gives an
 already exported `ALGOLIA_SEARCH_API_KEY` precedence over the `.env` value.
 The browser must receive the search key to call Algolia directly. Using `.env`
 keeps it out of Git; it does not make the browser key secret.
 
 Only exact loopback hostnames (`localhost`, `127.0.0.1`, and `[::1]`) load the
 local connector. Remote previews and deployed pages do not request the local
-configuration or engine. `runtimeUrl` must also use a loopback host. Do not
-expose either local server through a tunnel or public network.
+configuration or engine. Do not expose the local configuration through a tunnel
+or public network.
 
 An absent configuration leaves the disconnected shell intact. Invalid JSON,
 missing fields, configuration-service errors, and unavailable runtime scripts
@@ -180,6 +175,44 @@ Closing hides the panel without stopping generation. Stop cancels explicitly;
 draft editing remains available during generation, but Enter does not submit
 another question. New chat clears the current engine conversation.
 No messages are restored after navigation or reload.
+
+### What is needed for a shared branch preview
+
+Self-hosting removes the second local server. It does not enable live chat on
+deployed pages. Main, production, and branch previews still show the disconnected
+shell where a launcher is authored.
+
+Before sharing a working preview:
+
+1. **Confirm the agent works with browser-safe access.** On 2026-12-17, a completion
+   request using Hub's existing public search key reached the configured agent.
+   The HTTP response was 200, but the stream contained an error:
+   `Authentication failed for the model provider. Please check your API credentials.`
+   Its error type was `AuthorizationError`, with status code 401. No answer was
+   returned. Ask Algolia to check the agent's model-provider credentials and
+   confirm the correct published agent/version and browser-key permissions.
+   This response does not establish that republishing or changing the browser
+   key will fix it. Model-provider credentials must never go in Hub.
+2. **Choose preview configuration.** Supply the approved browser-safe key,
+   application, index, and agent through a configuration available to preview
+   visitors. The ignored `chat.local.json` does not deploy with a Git push.
+   Keep admin and write-capable keys out of browser configuration.
+3. **Enable only the intended branch preview.** Extend the localhost-only
+   connection gate for the exact
+   `algolia-chat--spectrum-hub--adobe.aem.page` hostname. Keep main, other
+   branches, branch `.aem.live` URLs, and production disabled.
+4. **Verify the entry point and real answers.** Make the development header and
+   private welcome fragment available to authorized preview visitors. Configure
+   the preview page's `header-path` or a branch-only default. Unauthenticated
+   checks of the preview homepage and development header returned HTTP 401.
+   Their content and access to the private welcome fragment remain unverified.
+   Then verify a real answer, a context-dependent
+   follow-up, citation destinations, and error recovery in a browser.
+
+The source and checksum of the copied engine are recorded in
+[`deps/algolia-chat/README.md`](../../deps/algolia-chat/README.md).
+Production support, redistribution terms, and update ownership remain questions
+for Algolia. No production deployment or DA publication is performed here.
 
 ### Agent sources and live proof
 

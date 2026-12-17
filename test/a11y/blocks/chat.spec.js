@@ -153,16 +153,16 @@ test('opening and closing chat preserves page styles and rem-based layout', asyn
   expect(await pageStyles()).toEqual(before);
 });
 
-test('a failed toolkit stylesheet load produces a visible error', async ({ page }) => {
+test('a failed chat stylesheet load produces a visible error', async ({ page }) => {
   await gotoBlock(page, block);
   let release;
   const pending = new Promise((resolve) => { release = resolve; });
-  await page.route('**/deps/components/dist/patterns/ai-toolkit/index.css', async (route) => {
+  await page.route('**/blocks/chat/chat.css', async (route) => {
     await pending;
     await route.abort();
   });
   const launcher = page.getByRole('button', { name: 'Ask Spectrum AI' });
-  const requested = page.waitForRequest('**/deps/components/dist/patterns/ai-toolkit/index.css');
+  const requested = page.waitForRequest('**/blocks/chat/chat.css');
   try {
     await launcher.click();
     await requested;
@@ -429,11 +429,11 @@ test('a failed vendor load shows a recoverable error instead of an unhandled rej
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await gotoBlock(page, block);
-  await page.route('**/deps/components/dist/patterns/ai-toolkit/index.js', (route) => route.abort());
+  await page.route('**/deps/swc/components/dist/index.js', (route) => route.abort());
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.getByRole('alert')).toContainText('could not load');
   await expect(page.getByRole('button', { name: 'Close chat' })).toBeEnabled();
-  await page.unroute('**/deps/components/dist/patterns/ai-toolkit/index.js');
+  await page.unroute('**/deps/swc/components/dist/index.js');
   await page.getByRole('button', { name: 'Reload page' }).click();
   await page.getByRole('button', { name: 'Ask Spectrum AI' }).click();
   await expect(page.locator('.chat se-dialog')).toHaveAttribute('data-state', 'ready');

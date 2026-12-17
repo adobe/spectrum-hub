@@ -2,12 +2,13 @@ import loadScript from '../../scripts/utils/script.js';
 
 export default async function mount(dialog, config) {
   if (!customElements.get('algolia-chat')) {
-    await loadScript(config.runtimeUrl).catch(() => {
-      throw new Error('Could not load the local spectrum-chat runtime. Check that its server is running.');
+    const runtimeUrl = new URL('../../deps/algolia-chat/algolia-chat.js', import.meta.url).href;
+    await loadScript(runtimeUrl).catch(() => {
+      throw new Error('Could not load the self-hosted chat runtime.');
     });
   }
   if (!customElements.get('algolia-chat')) {
-    throw new Error('The local runtime did not register the algolia-chat element.');
+    throw new Error('The chat runtime did not register the algolia-chat element.');
   }
   const engine = document.createElement('algolia-chat');
   engine.className = 'chat-body';

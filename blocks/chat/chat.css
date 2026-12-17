@@ -1,4 +1,4 @@
-@import url("../../deps/components/dist/patterns/ai-toolkit/index.css") layer(spectrum-chat-toolkit);
+@import url("../../deps/swc/components/dist/index.css") layer(spectrum-chat-toolkit);
 
 @layer spectrum-chat-toolkit {
   /* Keep toolkit tokens and registrations, not its document-wide defaults. */

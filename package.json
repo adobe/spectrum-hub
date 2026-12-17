@@ -16,6 +16,7 @@
     "llms:generate": "node tools/llms/generate.js",
     "test:links:unit": "node --test test/link-check/lib/*.node.test.js",
     "test:watch": "npm run test:unit -- --watch",
+    "test:chat": "node --test test/chat-poc/configure.node.test.js && playwright test --config=test/chat-poc/playwright.config.js",
     "test:file": "wtr --node-resolve --port=2000 --coverage",
     "test:file:watch": "wtr --config ./web-test-runner.config.mjs --node-resolve --port=2000 --coverage --watch",
     "test:a11y": "playwright test",

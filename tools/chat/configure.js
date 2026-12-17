@@ -11,6 +11,5 @@ const config = {
   apiKey,
   indexName: 'spectrum-docs-public',
   agentId: 'b951d96f-46a1-471e-8e14-77b8b0bd381f',
-  runtimeUrl: 'http://localhost:5199/widget-bundles/algolia-chat.js',
 };
 writeFileSync('blocks/chat/chat.local.json', `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });

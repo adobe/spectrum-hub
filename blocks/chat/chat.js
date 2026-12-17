@@ -96,7 +96,7 @@ async function populate(el, state) {
   const status = el.querySelector('.chat-status');
   const region = el.querySelector('.chat-welcome-region');
   try {
-    await (toolkit ??= import('../../deps/components/dist/patterns/ai-toolkit/index.js'));
+    await (toolkit ??= import('../../deps/swc/components/dist/index.js'));
     const prompt = document.createElement('swc-prompt-field');
     prompt.setAttribute('accessible-label', 'Message Spectrum AI');
     prompt.setAttribute('send-accessible-label', 'Send message');

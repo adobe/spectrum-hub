@@ -23,6 +23,7 @@ describe('chat widget', function chatTests() {
   beforeEach(() => {
     setConfig({ log });
     fetchStub = sinon.stub(window, 'fetch').callThrough();
+    fetchStub.withArgs('/blocks/chat/chat.local.json').resolves(new Response('', { status: 404 }));
     welcomeFetch = fetchStub.withArgs(WELCOME_PATH).resolves(new Response(WELCOME));
     opener = document.createElement('button');
     document.body.append(opener);
@@ -40,6 +41,8 @@ describe('chat widget', function chatTests() {
     await openChat(opener);
     expect(document.querySelectorAll('.chat se-dialog')).to.have.length(1);
     expect(document.querySelector('se-dialog').open).to.be.true;
+    expect(document.querySelector('se-dialog').dataset.state, log.firstCall?.args[0]?.message)
+      .to.equal('ready');
   });
 
   it('renders authored text as an H1 and SWC suggestions without authored HTML', async () => {
