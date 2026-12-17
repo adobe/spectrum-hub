@@ -90,6 +90,73 @@ describe('table block', () => {
     });
   });
 
+  describe('with-search', () => {
+    let clock;
+
+    beforeEach(() => {
+      clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    it('mounts an inline search and its live region outside the scroller', async () => {
+      const el = makeEl(MOCK_TABLE);
+      el.className = 'table with-search';
+      document.body.append(el);
+      await init(el);
+      const input = el.querySelector('se-input');
+      expect(input).not.to.be.null;
+      await input.updateComplete;
+      const region = el.querySelector('[role="status"]');
+      expect(region).not.to.be.null;
+      expect(region.isConnected).to.be.true;
+      expect(el.querySelector('.table-scroll').contains(input)).to.be.false;
+      expect(el.querySelector('.table-search-toggle')).to.be.null;
+      input.value = 'plain';
+      input.dispatchEvent(new Event('input'));
+      clock.tick(300);
+      expect(region.textContent).to.include('1 component');
+    });
+
+    it('matches values across authored cells without matching mobile header labels', async () => {
+      const el = makeEl(MOCK_TABLE);
+      el.className = 'table with-search';
+      document.body.append(el);
+      await init(el);
+      const input = el.querySelector('se-input');
+      await input.updateComplete;
+      const rows = [...el.querySelectorAll('tbody tr')];
+      input.value = '  LINK  ';
+      input.dispatchEvent(new Event('input'));
+      expect(rows.map((row) => row.hidden)).to.deep.equal([false, true]);
+      input.value = 'Name';
+      input.dispatchEvent(new Event('input'));
+      expect(rows.every((row) => row.hidden)).to.be.true;
+      await input.focus();
+      input.handleClear();
+      await input.updateComplete;
+      expect(rows.every((row) => !row.hidden)).to.be.true;
+      expect(input.shadowRoot.activeElement).to.equal(input.input);
+    });
+
+    it('filters JSON-backed table values after loading the data', async () => {
+      sandbox.stub(window, 'fetch').callThrough().withArgs(sinon.match(/\/search-props\.json$/)).resolves(
+        new Response(JSON.stringify([
+          { property: 'size', type: 'string' },
+          { property: 'disabled', type: 'boolean' },
+        ]), { status: 200 }),
+      );
+      const el = makeEl('<div><div><a href="/search-props.json">data</a></div></div>');
+      el.className = 'table with-search';
+      document.body.append(el);
+      await init(el);
+      const input = el.querySelector('se-input');
+      await input.updateComplete;
+      input.value = 'boolean';
+      input.dispatchEvent(new Event('input'));
+      expect([...el.querySelectorAll('tbody tr')].map((row) => row.hidden))
+        .to.deep.equal([true, false]);
+    });
+  });
+
   // Below the block's 650px container width the thead is clipped out of view, so each
   // body cell repeats its column header beside the value.
   describe('the stacked layout labels', () => {

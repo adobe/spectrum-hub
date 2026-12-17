@@ -250,6 +250,64 @@ const watchScrollHint = (el, scroller, instructions) => {
   document.fonts?.ready.then(update);
 };
 
+/**
+ * A visually-hidden polite live region plus an `announce` fn that writes into it.
+ *
+ * WAI-ARIA APG live-region pattern via `role="status"` (WCAG 4.1.3 Status Messages):
+ * `role="status"` carries an implicit `aria-live="polite"` + `aria-atomic="true"`
+ */
+const buildAnnouncer = () => {
+  const region = document.createElement('div');
+  region.className = 'visually-hidden';
+  region.setAttribute('role', 'status');
+  const announce = (message) => { region.textContent = message; };
+  return { region, announce };
+};
+
+/**
+ * A search control that filters the table down to rows by search term.
+ */
+const buildSearch = (table, announce) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'table-search-wrap';
+
+  const input = document.createElement('se-input');
+  input.className = 'table-search';
+  input.setAttribute('type', 'search');
+  // Keep the label as the field's accessible name, but hide it visually — the search
+  // icon and placeholder make the field self-evident.
+  input.setAttribute('label', 'Search table');
+  input.setAttribute('hide-label', '');
+  input.setAttribute('placeholder', 'Search table…');
+
+  const instructions = document.createElement('p');
+  instructions.className = 'table-search-instructions visually-hidden';
+  instructions.textContent = 'Type to filter table.';
+  input.descriptionElement = instructions;
+
+  let announcementTimeout;
+  const filter = (query) => {
+    let visible = 0;
+    for (const row of table.querySelectorAll('tbody tr')) {
+      const matches = [...row.querySelectorAll('.table-cell-value')]
+        .some((cell) => cell.textContent.toLowerCase().includes(query));
+      row.hidden = query !== '' && !matches;
+      if (!row.hidden) { visible += 1; }
+    }
+    const count = `${visible} component${visible === 1 ? '' : 's'}`;
+    const message = query ? `Table filtered to ${count}.` : `Table reset. ${count}.`;
+    clearTimeout(announcementTimeout);
+    announce('');
+    announcementTimeout = setTimeout(() => announce(message), 300);
+  };
+
+  input.addEventListener('input', () => filter((input.value ?? '').trim().toLowerCase()));
+  input.addEventListener('clear', () => filter(''));
+
+  wrap.append(input, instructions);
+  return wrap;
+};
+
 export default async function init(el) {
   const dataHref = el.querySelector('a[href$=".json"]')?.href;
 
@@ -278,7 +336,10 @@ export default async function init(el) {
   });
   if (table && labelIds.length) { table.setAttribute('aria-labelledby', labelIds.join(' ')); }
   if (table) {
-    if (table.querySelector('se-disclosure')) { await import('../../deps/se/se.js'); }
+    const withSearch = el.classList.contains('with-search');
+    if (withSearch || table.querySelector('se-disclosure')) {
+      await import('../../deps/se/se.js');
+    }
     const scroller = buildScroller(table, labelIds);
     const instructions = document.createElement('span');
     instructions.id = `table-scroll-instructions-${Math.random().toString(36).slice(2)}`;
@@ -286,6 +347,11 @@ export default async function init(el) {
     instructions.textContent = 'Scrollable table. Use the left and right arrow keys to view more.';
     instructions.hidden = true;
     el.replaceChildren(scroller, instructions);
+    if (withSearch) {
+      const { region, announce } = buildAnnouncer();
+      el.prepend(buildSearch(table, announce));
+      el.append(region);
+    }
     watchScrollHint(el, scroller, instructions);
   }
 }
