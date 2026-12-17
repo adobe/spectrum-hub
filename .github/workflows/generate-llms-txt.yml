@@ -106,7 +106,7 @@ jobs:
             echo "Every entry points at the page's Markdown twin; pages marked"
             echo "\`audience: private\` and private sections are excluded."
             echo
-            echo "- Pages listed: $(grep -c '^- \[' llms.txt)"
+            echo "- Links listed: $(grep -c '^- \[' llms.txt)"
             echo "- Generator tests: \`$TEST_OUTCOME\`"
             echo
             echo "[Workflow run]($RUN_URL)"
