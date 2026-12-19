@@ -178,6 +178,15 @@
             "context": "Preview"
           }
         },
+        "android": {
+          "figma": {
+            "status": "available",
+            "figmaPageSource": "AI button",
+            "figmaSource": "s2-android",
+            "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+            "figmaPageId": "8086:7741"
+          }
+        },
         "ios": {
           "figma": {
             "status": "available",
@@ -187,14 +196,47 @@
             "figmaPageId": "20524:32"
           },
           "upstreamName": "AIButton"
-        },
+        }
+      }
+    },
+    {
+      "name": "AIExtendedFAB",
+      "label": "AI Extended FAB",
+      "platforms": {
         "android": {
           "figma": {
             "status": "available",
-            "figmaPageSource": "AI button",
             "figmaSource": "s2-android",
             "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
-            "figmaPageId": "8086:7741"
+            "figmaPageId": "7973:13498"
+          }
+        }
+      }
+    },
+    {
+      "name": "AIFAB",
+      "label": "AI FAB",
+      "platforms": {
+        "android": {
+          "figma": {
+            "status": "available",
+            "figmaSource": "s2-android",
+            "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+            "figmaPageId": "7970:13038"
+          }
+        }
+      }
+    },
+    {
+      "name": "AIIconButton",
+      "label": "AI Icon Button",
+      "platforms": {
+        "android": {
+          "figma": {
+            "status": "available",
+            "figmaSource": "s2-android",
+            "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+            "figmaPageId": "7968:9924"
           }
         }
       }
