@@ -15,6 +15,15 @@
       "context": "Preview"
     }
   },
+  "android": {
+    "figma": {
+      "status": "available",
+      "figmaPageSource": "AI button",
+      "figmaSource": "s2-android",
+      "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+      "figmaPageId": "8086:7741"
+    }
+  },
   "ios": {
     "figma": {
       "status": "available",
@@ -24,14 +33,5 @@
       "figmaPageId": "20524:32"
     },
     "upstreamName": "AIButton"
-  },
-  "android": {
-    "figma": {
-      "status": "available",
-      "figmaPageSource": "AI button",
-      "figmaSource": "s2-android",
-      "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
-      "figmaPageId": "8086:7741"
-    }
   }
 }
