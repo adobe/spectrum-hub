@@ -3,6 +3,34 @@
     "source": "s2-android",
     "platform": "android",
     "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+    "name": "AI button",
+    "figmaPageId": "7844:6030"
+  },
+  {
+    "source": "s2-android",
+    "platform": "android",
+    "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+    "name": "AI extended FAB",
+    "figmaPageId": "7973:13498"
+  },
+  {
+    "source": "s2-android",
+    "platform": "android",
+    "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+    "name": "AI FAB",
+    "figmaPageId": "7970:13038"
+  },
+  {
+    "source": "s2-android",
+    "platform": "android",
+    "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
+    "name": "AI icon button",
+    "figmaPageId": "7968:9924"
+  },
+  {
+    "source": "s2-android",
+    "platform": "android",
+    "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
     "name": "Button",
     "figmaPageId": "2002:3805"
   },
@@ -117,6 +145,13 @@
     "figmaFile": "Yzbd4jgLTo6KhEPZKwv1WA",
     "name": "Toggle button (same content)",
     "figmaPageId": "3987:38598"
+  },
+  {
+    "source": "s2-ios",
+    "platform": "ios",
+    "figmaFile": "OQExiy8bX0pRqee71eAWX6",
+    "name": "AI Button",
+    "figmaPageId": "20589:5147"
   },
   {
     "source": "s2-ios",
